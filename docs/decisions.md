@@ -41,3 +41,7 @@ P10 puts UTM inside the approved snapshot and never guesses a source. See [ADR 0
 ## P13 LinkedIn
 
 [ADR 0015](adr/0015-linkedin.md) records the local-only scope, per-author limits, legacy campaign handling and separation of the two simulator stores.
+
+## P13 Google Business Profile
+
+[ADR 0016](adr/0016-google-business.md) records the location binding, the button link, the simulator limits and what a live adapter still needs.

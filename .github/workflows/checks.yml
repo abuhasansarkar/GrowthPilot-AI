@@ -27,8 +27,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: p13-linkedin-evidence-${{ github.sha }}
-          path: docs/evidence/P13-LinkedIn/
+          name: p13-google-evidence-${{ github.sha }}
+          path: docs/evidence/P13-Google/
       - name: Prepare reviewed release source
         if: github.event_name == 'workflow_dispatch'
         run: |

@@ -70,3 +70,7 @@ The API records short-lived minute buckets in Redis. The local operator combines
 ## P13 LinkedIn local
 
 The API social-demo service serializes owner actions per workspace for LinkedIn and Instagram. Network-specific contracts restrict authors. The LinkedIn provider prepares approved text, CTA and an optional JPEG. The UI distinguishes a fictional member from a company page. See [ADR 0015](adr/0015-linkedin.md).
+
+## P13 Google Business local
+
+The social-demo service handles three networks from one list in packages/contracts/demo.ts. The Google provider separates the approved text from the button link and prepares an optional JPEG. Links use utm_source=google_business, so Insights attributes leads to this channel. See [ADR 0016](adr/0016-google-business.md).

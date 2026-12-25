@@ -228,7 +228,7 @@ function Overview() {
               channels.data?.map(({ name, mode }, i) => (
                 <div className="channel" key={name}>
                   <span>
-                    {i === 0 ? "W" : i === 1 ? "f" : <Camera size={19} />}
+                    {["W", "f", <Camera key="ig" size={19} />, "in", "G"][i]}
                   </span>
                   {name}
                   <small>

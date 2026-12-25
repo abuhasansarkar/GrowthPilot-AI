@@ -116,7 +116,7 @@ Reviewed [Meta Content Publishing](https://developers.facebook.com/documentation
 | @studio_demo  | Single 1080 square JPEG with alt text | Manual simulation only / none | 3 per rolling 24 h | Neither       | Neither                   | Workspace owner, no OAuth | Local only, $0 |
 | @harbor_demo  | Single 1080 square JPEG with alt text | Manual simulation only / none | 3 per rolling 24 h | Neither       | Neither                   | Workspace owner, no OAuth | Local only, $0 |
 
-Other formats, including videos, Stories and carousels, are unsupported. Exporting a caption remains available without connecting. Google Business Profile, Threads, Pinterest, TikTok, Shorts, X, Bluesky, Mastodon and Substack are queued under the one-adapter-at-a-time rule.
+Other formats, including videos, Stories and carousels, are unsupported. Exporting a caption remains available without connecting. Threads, Pinterest, TikTok, Shorts, X, Bluesky, Mastodon and Substack are queued under the one-adapter-at-a-time rule.
 
 ## P13 LinkedIn simulator - 2026-12-25
 
@@ -128,3 +128,23 @@ Reviewed [LinkedIn Posts API, 2026-09 documentation](https://learn.microsoft.com
 | @harbor_company (company) | Text with tracked URL, optional Studio JPEG | Manual simulation, no reminder, 3 per rolling 24 h | Neither       | Neither                   | Workspace owner, local $0 |
 
 No external grants, tokens, quota checks, scheduled sends, remote reads, rich article previews, documents, carousels or videos. No public permalink. Local UTM attribution is separate from native analytics.
+
+## P13 Google Business Profile simulator - 2026-12-25
+
+Reviewed the official pages for [posts](https://developers.google.com/my-business/content/posts-data), [local post fields](https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts), [create](https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts/create), [access](https://developers.google.com/my-business/content/prereqs), [limits](https://developers.google.com/my-business/content/limits), [content policy](https://support.google.com/business/answer/7213077) and [managing posts](https://support.google.com/business/answer/7662907). No update date was visible in the text that was read.
+
+- Creating a post uses the v4 localPosts endpoint of one location and the business.manage scope.
+- Access needs approval by Google. The applicant must own or manage a verified profile that has been active for at least 60 days and have a website for that business. A quota of 0 queries per minute means not approved. 300 means approved.
+- Edits are limited to 10 per minute per profile. The limits page has no separate row for posts.
+- Google reviews posts after publishing. States include processing, live and rejected. Posts older than six months are archived unless a date range is set.
+- A photo is given as a public address. Offer and event posts need event dates. Hotels cannot create offer posts.
+- A phone number in the text can lead to rejection when Google cannot connect it to the business.
+
+Not confirmed: price, text length limit, photo formats and sizes. The [photo rules page](https://support.google.com/business/answer/7411351) returned 404.
+
+| Demo location   | Formats                                                  | Delivery and quota                                 | Edit / delete | Analytics / first comment | Permission and cost       |
+| --------------- | -------------------------------------------------------- | -------------------------------------------------- | ------------- | ------------------------- | ------------------------- |
+| @harbor_tampa   | Standard update, Learn more button, optional Studio JPEG | Manual simulation, no reminder, 3 per rolling 24 h | Neither       | Neither                   | Workspace owner, local $0 |
+| @harbor_orlando | Standard update, Learn more button, optional Studio JPEG | Manual simulation, no reminder, 3 per rolling 24 h | Neither       | Neither                   | Workspace owner, local $0 |
+
+Before any live work the owner applies for API access, and the price, limits and photo rules are checked again.

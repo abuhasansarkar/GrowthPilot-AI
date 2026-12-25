@@ -80,3 +80,9 @@ Apply pnpm migrate and pnpm generate. Stop writers before rollback and retain a 
 linkedin_demo_accounts keeps the active handle, actor, revision and connection state. linkedin_demo_posts stores a local ID, caption, alt text, approved hash and zero or more JPEG bytes. The workspace and review form a unique key and reference a review in the same workspace. Owner-only RLS, insert-only runtime posts and a rolling usage index match the private simulator model. Use synthetic content and keep backups private.
 
 Apply pnpm migrate and pnpm generate. For rollback freeze writes and retain a verified dump. Revert app code to 13ee755 while preserving additive tables. Older code cannot interpret LinkedIn briefs and snapshots, so isolate affected workspaces until forward recovery or restore a pre-phase backup separately. Do not discard newer approvals or receipts.
+
+## P13 migration 0018_google_demo
+
+google_demo_accounts and google_demo_posts match the LinkedIn tables, with a button and url column on posts. Forced RLS limits both to the owner. Runtime can insert posts but not change them. No existing row changes.
+
+Apply pnpm migrate and pnpm generate. On Windows stop the preview first, because it locks the generated client. For rollback freeze writes, keep a verified dump and return to c055645 while keeping the tables. Older code cannot read Google Business briefs and reviews, so isolate those workspaces until forward recovery.

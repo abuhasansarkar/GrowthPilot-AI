@@ -17,6 +17,7 @@ export const limits = {
   Facebook: 2000,
   Instagram: 2200,
   LinkedIn: 3000,
+  "Google Business": 1500,
 };
 export const item = z.strictObject({
   channel: z.enum(channels),
@@ -96,8 +97,10 @@ export function blocks(text: string): Item["blocks"] {
 }
 export const body = (v: Item) =>
   v.blocks.content.map((p) => p.content[0]!.text).join("\n\n");
+// A Google Business post carries its link in a button, outside the text.
 export const lengthOf = (v: Item) =>
-  Array.from(body(v) + "\n\n" + v.cta).length;
+  Array.from(body(v) + (v.channel === "Google Business" ? "" : "\n\n" + v.cta))
+    .length;
 export function generate(s: Snapshot, index: number, previous?: Item): Item {
   const p = s.plan!;
   const slot = p.weeks.flatMap((w) => w.items)[index]!;

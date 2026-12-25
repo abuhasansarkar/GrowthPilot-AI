@@ -28,7 +28,13 @@ export function settings(
 export function demoDestinations(env: ReturnType<typeof settings>) {
   if (env.APP_ENV !== "local" || !env.DEMO_ENABLED || env.LIVE_PUBLISH_ENABLED)
     throw Error("Disabled");
-  return ["WordPress", "Facebook Page", "Instagram"].map((name) => ({
+  return [
+    "WordPress",
+    "Facebook Page",
+    "Instagram",
+    "LinkedIn",
+    "Google Business",
+  ].map((name) => ({
     name,
     mode: "preview only",
     connected: false,

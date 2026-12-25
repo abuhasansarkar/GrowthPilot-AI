@@ -51,6 +51,7 @@ export function PlanScreen({
         Facebook: 2,
         Instagram: 2,
         LinkedIn: 0,
+        "Google Business": 0,
       },
     );
     setMessage("");
@@ -71,7 +72,13 @@ export function PlanScreen({
     // Workspace routes remount on id changes.
   }, [root]);
   if (!library || !brief)
-    return <p role="status">{message || "Loading planner..."}</p>;
+    return (
+      <main className="planner">
+        <a href="/workspace">Back to workspace</a>
+        <h1>Campaign planner</h1>
+        <p role="status">{message || "Loading planner..."}</p>
+      </main>
+    );
   const b = brief,
     lib = library,
     plan = campaign?.snapshot.plan,

@@ -114,7 +114,9 @@ export function Editor({ wid, cid }: { wid: string; cid: string }) {
   return (
     <main className="planner studio">
       <a href={"/workspace/plan/" + wid}>Campaign planner</a>
-      <p className="tag">{data?.name} / Draft only</p>
+      <p className="tag">
+        {data ? data.name + " / Draft only" : error ? "Unavailable" : "Loading"}
+      </p>
       <h1>Content Studio</h1>
       {(error || problem) && (
         <p role="alert" className="notice">
@@ -245,8 +247,10 @@ export function Editor({ wid, cid }: { wid: string; cid: string }) {
                 />
               </label>
               <small>
-                {lengthOf(item)} / {limits[item.channel]} characters including
-                CTA
+                {lengthOf(item)} / {limits[item.channel]} characters
+                {item.channel === "Google Business"
+                  ? ", link not counted"
+                  : " including CTA"}
               </small>
               <div className="tools">
                 <Button

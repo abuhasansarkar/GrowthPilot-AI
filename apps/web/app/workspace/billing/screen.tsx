@@ -33,6 +33,7 @@ export function BillingScreen({ id }: { id: string }) {
     return (
       <main className="planner">
         <a href="/workspace">Workspace</a>
+        <h1>Billing &amp; usage</h1>
         <p role="status">{message || "Loading billing..."}</p>
       </main>
     );

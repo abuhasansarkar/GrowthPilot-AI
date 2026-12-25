@@ -25,7 +25,9 @@ export async function request<T = unknown>(
     )
       location.replace("/account");
     throw Error(
-      result?.message || "Unable to complete this request. Try again.",
+      result?.message === "Forbidden"
+        ? "You do not have access to this. Ask the workspace owner."
+        : result?.message || "Unable to complete this request. Try again.",
     );
   }
   return result;

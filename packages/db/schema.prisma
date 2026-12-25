@@ -34,7 +34,9 @@ model Workspace {
   instagram_demo_accounts  instagram_demo_accounts?
   instagram_demo_posts     instagram_demo_posts[]
   invitations              invitations[]
+  google_demo_accounts     google_demo_accounts?
   linkedin_demo_accounts   linkedin_demo_accounts?
+  google_demo_posts        google_demo_posts[]
   linkedin_demo_posts      linkedin_demo_posts[]
   memberships              memberships[]
   metric_daily             metric_daily[]
@@ -365,6 +367,7 @@ model reviews {
   updated_at           DateTime              @default(now()) @db.Timestamptz(6)
   batch_items          batch_items[]
   instagram_demo_posts instagram_demo_posts?
+  google_demo_posts    google_demo_posts?
   linkedin_demo_posts  linkedin_demo_posts?
   publications         publications?
   studio_versions      studio_versions       @relation(fields: [workspace_id, campaign_id, revision], references: [workspace_id, campaign_id, revision], onDelete: NoAction, onUpdate: NoAction)
@@ -758,4 +761,36 @@ model linkedin_demo_posts {
 
   @@id([workspace_id, review_id])
   @@index([workspace_id, handle, created_at], map: "linkedin_window")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model google_demo_accounts {
+  workspace_id String    @id @db.Uuid
+  actor        String
+  handle       String
+  connected    Boolean
+  revision     Int       @default(1)
+  workspaces   Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model google_demo_posts {
+  workspace_id  String    @db.Uuid
+  review_id     String    @db.Uuid
+  handle        String
+  media_id      String    @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  caption       String
+  button        String
+  url           String
+  alt           String
+  jpeg          Bytes
+  approved_hash String
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  workspaces    Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reviews       reviews   @relation(fields: [workspace_id, review_id], references: [workspace_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([workspace_id, review_id])
+  @@index([workspace_id, handle, created_at], map: "google_window")
 }

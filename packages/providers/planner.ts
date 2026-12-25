@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   channels,
+  channelList,
   day,
   planSchema,
   Correction,
@@ -52,7 +53,7 @@ export function compile(
     "Use comma-separated YYYY-MM-DD blackout dates.",
   );
   const total = channels.reduce((n, c) => n + (b[c] ?? 0), 0);
-  requireInput(total, "Select WordPress, Facebook, Instagram or LinkedIn.");
+  requireInput(total, "Select " + channelList + ".");
   requireInput(
     total <= b.budget,
     "Insufficient credits. Raise the draft budget or reduce deliverables.",
@@ -171,6 +172,7 @@ const intent = z.strictObject({
   Facebook: z.int(),
   Instagram: z.int(),
   LinkedIn: z.int(),
+  GoogleBusiness: z.int(),
 });
 export async function interpret(
   command: string,
@@ -180,7 +182,8 @@ export async function interpret(
   for (const repair of [false, true]) {
     const raw = await send(repair);
     try {
-      return intent.parse(JSON.parse(raw));
+      const { GoogleBusiness, ...rest } = intent.parse(JSON.parse(raw));
+      return { ...rest, "Google Business": GoogleBusiness };
     } catch {
       /* one schema repair */
     }

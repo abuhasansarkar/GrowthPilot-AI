@@ -108,7 +108,9 @@ test("LinkedIn author binding, concurrent post, verification, revoke and reconne
     expect((await review()).snapshot.linkedin).toBe("alex_demo");
     await p.goto("/workspace/calendar/" + wid);
     await expect(
-      p.getByText("Instagram and LinkedIn scheduling is unavailable."),
+      p.getByText(
+        "Instagram, LinkedIn and Google Business scheduling is unavailable.",
+      ),
     ).toBeVisible();
   } finally {
     await db.end();

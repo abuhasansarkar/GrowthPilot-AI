@@ -1,9 +1,15 @@
 "use client";
 import { useState, useEffect } from "react";
 import { LinkedIn } from "./linkedin";
-import { linkedInProblem } from "../../../../../packages/contracts/linkedin";
+import { GoogleBusiness } from "./google";
+import {
+  boundNetwork,
+  demoName,
+  networkFor,
+  networks,
+  type Network,
+} from "../../../../../packages/contracts/demo";
 import { Instagram } from "./instagram";
-import { imageProblem } from "../../../../../packages/contracts/instagram";
 import { Facebook } from "./facebook";
 import type { SocialState } from "../../../../../packages/contracts/social";
 import { request } from "../../request";
@@ -106,43 +112,37 @@ export function ReviewQueue({
   async function refresh() {
     setQueue(await request<QueueData>(root));
   }
-  const network = item?.channel === "LinkedIn" ? "linkedin" : "instagram";
-  const selectedProfile = queue?.[network];
+  const network = networkFor(item?.channel);
+  const selectedProfile = network && queue?.[network];
   const useDemo =
-    (item?.channel === "Instagram" || item?.channel === "LinkedIn") &&
-    selectedProfile?.connected &&
-    destination === selectedProfile.handle;
-  const problem =
-    useDemo &&
-    item &&
-    (network === "linkedin" ? linkedInProblem(item) : imageProblem(item));
-  const bound = row?.snapshot.linkedin ? "linkedin" : "instagram";
-  const approvedHandle = row?.snapshot[bound];
-  const channelLabel = bound === "linkedin" ? "LinkedIn" : "Instagram";
-  const receipt = row?.delivery?.[bound];
-  const account = queue?.[bound];
-  const runChannel =
-    (key: "instagram" | "linkedin") => (action: string, handle?: string) =>
-      void execute(async () => {
-        const payload =
-          action === "connect" || action === "revoke"
-            ? { action, handle, revision: queue?.[key]?.revision }
-            : action === "verify"
-              ? { action, id: row?.id }
-              : {
-                  action,
-                  id: row?.id,
-                  version: row?.version,
-                  revision: queue?.[key]?.revision,
-                };
-        const result = await request<{ message: string }>(
-          root + "/" + key + (action === "revoke" ? "/revoke" : ""),
-          payload,
-        );
-        if (action === "connect" || action === "revoke") setDestination("");
-        await refresh();
-        notify(result.message);
-      });
+    selectedProfile?.connected && destination === selectedProfile.handle;
+  const problem = useDemo && item && network && networks[network].problem(item);
+  const bound = boundNetwork(row?.snapshot);
+  const approvedHandle = bound && row?.snapshot[bound];
+  const channelLabel = bound && networks[bound].channel;
+  const receipt = bound && row?.delivery?.[bound];
+  const account = bound && queue?.[bound];
+  const runChannel = (key: Network) => (action: string, handle?: string) =>
+    void execute(async () => {
+      const payload =
+        action === "connect" || action === "revoke"
+          ? { action, handle, revision: queue?.[key]?.revision }
+          : action === "verify"
+            ? { action, id: row?.id }
+            : {
+                action,
+                id: row?.id,
+                version: row?.version,
+                revision: queue?.[key]?.revision,
+              };
+      const result = await request<{ message: string }>(
+        root + "/" + key + (action === "revoke" ? "/revoke" : ""),
+        payload,
+      );
+      if (action === "connect" || action === "revoke") setDestination("");
+      await refresh();
+      notify(result.message);
+    });
   function submit() {
     void execute(async () => {
       const target =
@@ -159,8 +159,7 @@ export function ReviewQueue({
         campaign,
         slot,
         revision: version?.revision,
-        instagram: useDemo && network === "instagram" ? destination : undefined,
-        linkedin: useDemo && network === "linkedin" ? destination : undefined,
+        ...(useDemo && network ? { [network]: destination } : {}),
         reviewer: reviewer || undefined,
         facebook:
           item?.channel === "Facebook"
@@ -241,6 +240,12 @@ export function ReviewQueue({
           <div>
             {queue?.linkedin && (
               <LinkedIn account={queue.linkedin} run={runChannel("linkedin")} />
+            )}
+            {queue?.google && (
+              <GoogleBusiness
+                account={queue.google}
+                run={runChannel("google")}
+              />
             )}
             {queue?.instagram && (
               <Instagram
@@ -432,22 +437,20 @@ export function ReviewQueue({
                     Link to the WordPress article once it is published
                   </label>
                 )}
-                {(item.channel === "Instagram" ||
-                  item.channel === "LinkedIn") &&
-                  selectedProfile?.connected && (
-                    <label>
-                      {item.channel} destination
-                      <select
-                        value={useDemo ? destination : ""}
-                        onChange={(e) => setDestination(e.target.value)}
-                      >
-                        <option value="">Export only</option>
-                        <option value={selectedProfile.handle!}>
-                          Simulate @{selectedProfile.handle}
-                        </option>
-                      </select>
-                    </label>
-                  )}
+                {selectedProfile?.connected && (
+                  <label>
+                    {item.channel} destination
+                    <select
+                      value={useDemo ? destination : ""}
+                      onChange={(e) => setDestination(e.target.value)}
+                    >
+                      <option value="">Export only</option>
+                      <option value={selectedProfile.handle!}>
+                        Simulate @{selectedProfile.handle}
+                      </option>
+                    </select>
+                  </label>
+                )}
                 {problem && <p role="alert">{problem}</p>}
                 <Button disabled={!!problem} onClick={submit}>
                   Submit selected
@@ -496,11 +499,7 @@ export function ReviewQueue({
                       row.snapshot.facebook.name +
                       " / " +
                       row.snapshot.facebook.id
-                    : row.snapshot.linkedin
-                      ? "LinkedIn demo @" + row.snapshot.linkedin
-                      : row.snapshot.instagram
-                        ? "Instagram demo @" + row.snapshot.instagram
-                        : "Export only"}
+                    : (demoName(row.snapshot) ?? "Export only")}
               </p>
               <small>Snapshot {row.hash}</small>
               {row.snapshot.item.graphic && (
@@ -623,11 +622,17 @@ export function ReviewQueue({
                   Export caption
                 </a>
               )}
-              {approvedHandle && (
+              {bound && approvedHandle && (
                 <div className="week">
                   <h3>
                     {channelLabel} demo @{approvedHandle}
                   </h3>
+                  {bound === "google" && (
+                    <p>
+                      Learn more button opens{" "}
+                      <code className="break-all">{row.snapshot.item.cta}</code>
+                    </p>
+                  )}
                   {receipt && <p>Simulated receipt {receipt.media}</p>}
                   {account &&
                     (!account.connected || account.handle !== approvedHandle ? (

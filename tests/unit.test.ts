@@ -606,3 +606,85 @@ it.each(["square", "wide"] as const)(
     await expect(prepareLinkedIn(item)).rejects.toThrow(/unavailable/);
   },
 );
+
+import { googleAction, googleProblem } from "../packages/contracts/google";
+import { boundNetwork, demoName } from "../packages/contracts/demo";
+import { prepareGoogle } from "../packages/providers/google-business";
+const google = {
+  ...article,
+  channel: "Google Business" as const,
+  graphic: null,
+};
+it("plans Google Business posts and keeps older briefs valid", () => {
+  const counts = parseCommand("Plan two Google Business posts to /quote");
+  expect(counts).toMatchObject({ "Google Business": 2, LinkedIn: 0 });
+  expect(() =>
+    parseCommand("Post on Google Business for /quote"),
+  ).not.toThrow();
+  expect(() => parseCommand("Post on Google Ads for /quote")).toThrow(
+    /Google Business/,
+  );
+  const plan = compile(
+    {
+      ...brief,
+      ...counts,
+      start: brief.start,
+      time: brief.time,
+      goal: "Leads",
+    },
+    [approved],
+    ["/quote"],
+  );
+  expect(plan.weeks.flatMap((w) => w.items.map((i) => i.channel))).toEqual([
+    "Google Business",
+    "Google Business",
+  ]);
+  expect(
+    compile({ ...brief, "Google Business": undefined }, [approved], ["/quote"])
+      .credits,
+  ).toBe(5);
+});
+it("reads the Google Business count from model output", async () => {
+  const output = {
+    goal: "Leads",
+    start: "",
+    time: "",
+    cta: "/quote",
+    WordPress: 0,
+    Facebook: 0,
+    Instagram: 0,
+    LinkedIn: 0,
+    GoogleBusiness: 3,
+  };
+  const fields = await interpret(sample, async () => JSON.stringify(output));
+  expect(fields["Google Business"]).toBe(3);
+  expect(fields).not.toHaveProperty("GoogleBusiness");
+});
+it("keeps the Google Business link in the button and out of the text", async () => {
+  const post = await prepareGoogle(google);
+  expect(post).toMatchObject({ button: "LEARN_MORE", url: google.cta });
+  expect(post.caption).not.toContain(google.cta);
+  expect(post.jpeg).toHaveLength(0);
+  expect(googleProblem({ ...google, cta: "x".repeat(1501) })).toBeUndefined();
+  expect(
+    googleProblem({ ...google, blocks: blocks("x".repeat(1501)) }),
+  ).toMatch(/1,500/);
+  expect(googleProblem({ ...google, channel: "LinkedIn" })).toBeTruthy();
+  const saved = { ...post, handle: "harbor_tampa", approved_hash: "a" };
+  expect(fingerprint({ ...saved, url: "https://other.test/" })).not.toBe(
+    fingerprint(saved),
+  );
+});
+it("accepts only known Google Business locations and commands", () => {
+  const connect = { action: "connect", handle: "harbor_tampa", revision: 0 };
+  expect(googleAction.safeParse(connect).success).toBe(true);
+  for (const change of [{ handle: "alex_demo" }, { url: "https://x.test" }])
+    expect(googleAction.safeParse({ ...connect, ...change }).success).toBe(
+      false,
+    );
+  expect(boundNetwork({ google: "harbor_tampa" })).toBe("google");
+  expect(demoName({ google: "harbor_tampa" })).toBe(
+    "Google Business demo @harbor_tampa",
+  );
+  expect(demoName({})).toBeUndefined();
+});

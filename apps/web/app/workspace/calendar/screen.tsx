@@ -277,7 +277,9 @@ export function CalendarScreen({ wid }: { wid: string }) {
     <main className="planner calendar">
       <a href="/workspace">Workspace</a> /{" "}
       <a href={"/workspace/reviews/" + wid}>Approval queue</a>
-      <p className="tag">{data?.name ?? "Loading"}</p>
+      <p className="tag">
+        {data?.name ?? (message ? "Unavailable" : "Loading")}
+      </p>
       <h1>Calendar</h1>
       {message && (
         <p role="alert" className="notice">
@@ -543,8 +545,8 @@ export function CalendarScreen({ wid }: { wid: string }) {
                 {!chosen && (
                   <p>
                     Approve a Facebook post, or create a simulated WordPress
-                    draft, in the Approval queue. Instagram and LinkedIn
-                    scheduling is unavailable.
+                    draft, in the Approval queue. Instagram, LinkedIn and Google
+                    Business scheduling is unavailable.
                   </p>
                 )}
                 {chosen && (

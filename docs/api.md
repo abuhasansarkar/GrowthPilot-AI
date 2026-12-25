@@ -148,3 +148,9 @@ POST /v1/workspaces/:wid/reviews/instagram supports connect (handle and account 
 GET /v1/workspaces/:wid/reviews exposes linkedin state to demo workspace owners. Select linkedin on /reviews/submit to bind a connected author to a LinkedIn item. Absence keeps export-only behavior.
 
 POST /v1/workspaces/:wid/reviews/linkedin accepts connect with handle and account revision, publish with review id, review version and account revision, verify with review id, or revoke with account revision. Use /linkedin/revoke relative to /reviews for revocation during read-only access. Commands are strict. Invalid author or stale approval returns 409, inaccessible reviews return 404. Client-supplied replacement content is rejected. A replay verifies the saved receipt.
+
+## P13 Google Business local
+
+GET /v1/workspaces/:wid/reviews exposes google state to demo workspace owners. Pass google with the connected location to /reviews/submit for a Google Business item. Without it the item is export-only.
+
+POST /v1/workspaces/:wid/reviews/google takes the same connect, publish, verify and revoke commands as LinkedIn. Use /google/revoke for revocation during read-only access. A location other than the approved one, a stale revision or a full quota returns 409. Another workspace returns 404. Only the owner can call it.

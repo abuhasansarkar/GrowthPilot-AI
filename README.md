@@ -79,3 +79,7 @@ See the [Instagram walkthrough](docs/testing.md#p13-owner-check). Use fictional 
 ## P13 local LinkedIn rehearsal
 
 Follow the [LinkedIn owner check](docs/testing.md#p13-linkedin-owner-check). Use a fictional member or organization and test content only. No LinkedIn credentials or external posting are needed.
+
+## P13 local Google Business Profile rehearsal
+
+Run pnpm migrate and pnpm generate before building. Follow the [Google Business owner check](docs/testing.md#p13-google-business-owner-check). Locations are fictional. No Google credentials or public posts are needed.

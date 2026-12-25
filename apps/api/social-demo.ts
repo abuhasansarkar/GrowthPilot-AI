@@ -7,7 +7,6 @@ import type { Prisma } from "@prisma/client";
 import {
   type InstagramState,
   demoLimit,
-  instagramAction,
 } from "../../packages/contracts/instagram";
 import type { Review, Delivery } from "../../packages/contracts/review";
 import { currentApproval, graphic, Held } from "../../packages/db/delivery";
@@ -20,21 +19,44 @@ import { settings } from "../../packages/providers";
 import { pending } from "../../packages/contracts/calendar";
 import { audit, parse } from "./workspaces";
 import type { Actor } from "./identity";
-import { linkedInAction } from "../../packages/contracts/linkedin";
+import { networks, type Network } from "../../packages/contracts/demo";
+import { prepareGoogle } from "../../packages/providers/google-business";
 import { prepareLinkedIn } from "../../packages/providers/linkedin";
-type Network = "instagram" | "linkedin";
 type Tx = Prisma.TransactionClient;
+const prepare = {
+  instagram: prepareInstagram,
+  linkedin: prepareLinkedIn,
+  google: prepareGoogle,
+};
+type Post = Awaited<ReturnType<(typeof prepare)[Network]>> & {
+  handle: string;
+  media_id: string;
+  approved_hash: string;
+  created_at: Date;
+};
+type Stores = {
+  accounts: Pick<Tx["linkedin_demo_accounts"], "findUnique" | "upsert">;
+  posts: {
+    count: (args: object) => Promise<number>;
+    findUnique: (args: object) => Promise<Post | null>;
+    create: (args: object) => Promise<Post>;
+  };
+};
+// The tables share their columns. Google posts also keep the button link.
+const stores = (tx: Tx, network: Network) =>
+  ({
+    accounts: tx[`${network}_demo_accounts`],
+    posts: tx[`${network}_demo_posts`],
+  }) as unknown as Stores;
 export async function profile(
   tx: Tx,
   workspace_id: string,
   actor: string,
-  network: Network = "instagram",
+  network: Network,
 ): Promise<InstagramState> {
   const where = { workspace_id };
-  const row =
-    network === "linkedin"
-      ? await tx.linkedin_demo_accounts.findUnique({ where })
-      : await tx.instagram_demo_accounts.findUnique({ where });
+  const { accounts, posts } = stores(tx, network);
+  const row = await accounts.findUnique({ where });
   const handle = row?.actor === actor ? row.handle : null;
   const filter = {
     where: {
@@ -43,11 +65,7 @@ export async function profile(
       created_at: { gt: new Date(Date.now() - 86400000) },
     },
   };
-  const used = !handle
-    ? 0
-    : network === "linkedin"
-      ? await tx.linkedin_demo_posts.count(filter)
-      : await tx.instagram_demo_posts.count(filter);
+  const used = handle ? await posts.count(filter) : 0;
   return {
     handle,
     connected: !!(handle && row?.connected),
@@ -63,9 +81,9 @@ export async function simulate(
   network: Network,
 ) {
   if (!settings().DEMO_ENABLED) throw new NotFoundException();
-  const linked = network === "linkedin";
-  const name = linked ? "LinkedIn" : "Instagram";
-  const input = parse(linked ? linkedInAction : instagramAction, raw);
+  const { accounts, posts } = stores(tx, network);
+  const { channel: name, action } = networks[network];
+  const input = parse(action, raw);
   const account = await profile(tx, workspace_id, actor.id, network);
   const conflict = () =>
     new ConflictException(
@@ -81,13 +99,11 @@ export async function simulate(
       connected: input.action === "connect",
       revision: account.revision + 1,
     };
-    const args = {
+    await accounts.upsert({
       where: { workspace_id },
       create: { workspace_id, ...data },
       update: data,
-    };
-    if (linked) await tx.linkedin_demo_accounts.upsert(args);
-    else await tx.instagram_demo_accounts.upsert(args);
+    });
     await audit(tx, actor, workspace_id, network + "_demo_" + input.action);
     return {
       message: data.connected
@@ -104,12 +120,9 @@ export async function simulate(
     throw conflict();
   const receipt = row.delivery?.[network];
   if (input.action === "verify" || receipt) {
-    const where = {
-      workspace_id_review_id: { workspace_id, review_id: row.id },
-    };
-    const post = linked
-      ? await tx.linkedin_demo_posts.findUnique({ where })
-      : await tx.instagram_demo_posts.findUnique({ where });
+    const post = await posts.findUnique({
+      where: { workspace_id_review_id: { workspace_id, review_id: row.id } },
+    });
     if (
       !post ||
       !receipt ||
@@ -137,8 +150,7 @@ export async function simulate(
     throw new ConflictException("Demo quota reached for this account.");
   try {
     await currentApproval(tx, workspace_id, row);
-    const prepare = !linked ? prepareInstagram : prepareLinkedIn;
-    const media = await prepare(
+    const media = await prepare[network](
       row.snapshot.item,
       await graphic(tx, workspace_id, row),
     );
@@ -149,9 +161,7 @@ export async function simulate(
       approved_hash: row.hash,
       ...media,
     };
-    const post = linked
-      ? await tx.linkedin_demo_posts.create({ data })
-      : await tx.instagram_demo_posts.create({ data });
+    const post = await posts.create({ data });
     const delivery: Delivery = {
       status: "published",
       [network]: {

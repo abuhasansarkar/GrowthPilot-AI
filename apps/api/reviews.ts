@@ -14,8 +14,12 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 import { simulate, profile } from "./social-demo";
-import { linkedInProblem } from "../../packages/contracts/linkedin";
-import { imageProblem } from "../../packages/contracts/instagram";
+import {
+  boundNetwork,
+  networkIds,
+  networks,
+  type Network,
+} from "../../packages/contracts/demo";
 import { frozen } from "../../packages/providers/release";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
@@ -129,18 +133,17 @@ export class Reviews {
               select: { id: true, user: { select: { email: true } } },
             })
           : [];
+      const accounts: Partial<
+        Record<Network, Awaited<ReturnType<typeof profile>>>
+      > = {};
+      if (m.role === "owner" && settings().DEMO_ENABLED)
+        for (const n of networkIds)
+          accounts[n] = await profile(tx, id, actor.id, n);
       return {
         role: m.role,
         membership: m.id,
         reviewers: reviewers.map((x) => ({ id: x.id, email: x.user.email })),
-        linkedin:
-          m.role === "owner" && settings().DEMO_ENABLED
-            ? await profile(tx, id, actor.id, "linkedin")
-            : undefined,
-        instagram:
-          m.role === "owner" && settings().DEMO_ENABLED
-            ? await profile(tx, id, actor.id)
-            : undefined,
+        ...accounts,
         demo: settings().DEMO_ENABLED,
         staging: m.role === "owner" ? staging(id) : "",
         rows: await tx.reviews.findMany({
@@ -166,7 +169,7 @@ export class Reviews {
       return new StreamableFile(png, { type: "image/png" });
     });
   }
-  @Post(["linkedin", "linkedin/revoke", "instagram", "instagram/revoke"])
+  @Post(networkIds.flatMap((n) => [n, n + "/revoke"]))
   async channelDemo(
     @Req() req: Request,
     @Param("wid") id: string,
@@ -189,9 +192,7 @@ export class Reviews {
         id,
         actor,
         raw,
-        req.path.toLowerCase().split("/").includes("linkedin")
-          ? "linkedin"
-          : "instagram",
+        networkIds.find((n) => req.path.toLowerCase().split("/").includes(n))!,
       );
     });
   }
@@ -327,42 +328,30 @@ export class Reviews {
           throw new BadRequestException("Choose a WordPress article to link.");
         article = { slot: input.article, title: linked.title };
       }
-      if (input.linkedin !== undefined) {
+      const demo = boundNetwork(input);
+      for (const n of networkIds) {
+        if (input[n] === undefined) continue;
         if (
           m.role !== "owner" ||
           !settings().DEMO_ENABLED ||
-          item.channel !== "LinkedIn"
+          item.channel !== networks[n].channel
         )
           throw new ForbiddenException();
-        const account = await profile(tx, workspace_id, actor.id, "linkedin");
-        if (!account.connected || account.handle !== input.linkedin)
+        const account = await profile(tx, workspace_id, actor.id, n);
+        if (!account.connected || account.handle !== input[n])
           throw new ConflictException(
-            "Select the connected LinkedIn demo account.",
-          );
-      }
-      if (input.instagram !== undefined) {
-        if (
-          m.role !== "owner" ||
-          !settings().DEMO_ENABLED ||
-          item.channel !== "Instagram"
-        )
-          throw new ForbiddenException();
-        const ig = await profile(tx, workspace_id, actor.id);
-        if (!ig.connected || ig.handle !== input.instagram)
-          throw new ConflictException(
-            "Select the connected Instagram demo account.",
+            "Select the connected " + networks[n].channel + " demo account.",
           );
       }
       const { snapshot, hash } = reviewData(version, input.slot, campaign, {
         linkedin: input.linkedin,
         instagram: input.instagram,
+        google: input.google,
         target,
         facebook,
         article,
       });
-      const problem = input.linkedin
-        ? linkedInProblem(snapshot.item)
-        : input.instagram && imageProblem(snapshot.item);
+      const problem = demo && networks[demo].problem(snapshot.item);
       if (problem) throw new BadRequestException(problem);
       const key = { ...where, revision: version.revision, slot: input.slot };
       if (await tx.reviews.findFirst({ where: key }))

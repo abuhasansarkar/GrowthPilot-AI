@@ -110,7 +110,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P13-LinkedIn/brand-" + width + ".png",
+      path: "docs/evidence/P13-Google/brand-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -160,7 +160,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P13-LinkedIn/seo-" + width + ".png",
+      path: "docs/evidence/P13-Google/seo-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -210,7 +210,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P13-LinkedIn/planner-" + width + ".png",
+      path: "docs/evidence/P13-Google/planner-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -305,7 +305,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P13-LinkedIn/studio-" + width + ".png",
+      path: "docs/evidence/P13-Google/studio-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -371,7 +371,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P13-LinkedIn/review-" + width + ".png",
+      path: "docs/evidence/P13-Google/review-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -494,7 +494,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P13-LinkedIn/reconcile-" + width + ".png",
+      path: "docs/evidence/P13-Google/reconcile-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -528,7 +528,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P13-LinkedIn/facebook-" + width + ".png",
+      path: "docs/evidence/P13-Google/facebook-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -747,7 +747,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
         await p.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
       await p.screenshot({
-        path: "docs/evidence/P13-LinkedIn/calendar-" + width + ".png",
+        path: "docs/evidence/P13-Google/calendar-" + width + ".png",
         fullPage: true,
       });
       expect(
@@ -845,7 +845,7 @@ test("private workspaces, invitations, tenant isolation and ownership", async ({
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P13-LinkedIn/workspace-" + width + ".png",
+      path: "docs/evidence/P13-Google/workspace-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -1064,7 +1064,7 @@ test("Google button starts the redirect and cancellation preserves email sign-in
   await page.goto("/account");
   await expect(button(page, "Continue with Google")).toBeVisible();
   await page.screenshot({
-    path: "docs/evidence/P13-LinkedIn/google-button-simulated.png",
+    path: "docs/evidence/P13-Google/google-button-simulated.png",
     fullPage: true,
   });
   await button(page, "Continue with Google").click();
@@ -1083,7 +1083,7 @@ for (const width of [360, 768, 1440])
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await page.screenshot({
-      path: "docs/evidence/P13-LinkedIn/account-" + width + ".png",
+      path: "docs/evidence/P13-Google/account-" + width + ".png",
       fullPage: true,
     });
     expect(

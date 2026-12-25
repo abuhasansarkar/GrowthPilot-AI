@@ -70,3 +70,9 @@ Accepted local P12 at 577fbaf. Added an owner-only Instagram professional simula
 ## P13 - LinkedIn local
 
 Recorded local Instagram acceptance at 13ee755. Added LinkedIn campaign counts, local member and company authors, explicit review binding, approved text with tracked URL and optional single image, usage display, simulated receipts, verification and reconnect. Added migration 0017 and separate CI evidence paths.
+
+## P13 - Google Business Profile local
+
+Recorded local LinkedIn acceptance at c055645. Added Google Business campaign counts, two fictional locations, location-bound approval, a tracked Learn more button, an optional image, simulated receipts, revocation and channel attribution in Insights. Added migration 0018 and one shared channel list for the three simulators.
+
+Checked every page in a browser for each role. Fixed the access messages, planner and billing frames, home channel list, Google Business character label, automation reason and tab icon. Added tests/access.spec.ts.

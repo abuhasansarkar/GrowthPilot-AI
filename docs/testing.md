@@ -135,3 +135,12 @@ Stop preview workers before pnpm verify. The suite stops and restarts local Redi
 3. Open a LinkedIn draft. Optionally attach one rights-cleared Studio graphic with alt text. Choose Send for review, Connect @harbor_company and select Simulate @harbor_company in LinkedIn destination. Submit and approve as the assigned reviewer.
 4. Switch to @alex_demo. Check that the company post cannot be sent as this member. Reconnect the company, select Simulate LinkedIn post and Verify LinkedIn receipt.
 5. Revoke LinkedIn demo, reconnect and verify the same receipt. Use the second draft for the member account. Compare usage. The simulation does not create public posts.
+
+## P13 Google Business owner check
+
+1. Sign in at http://127.0.0.1:3000/account as a workspace owner. Use a disposable workspace with an approved service and CTA.
+2. Open Campaign planner. Set Google Business to two and all other counts to zero, then compile and generate drafts in Studio.
+3. Choose Send for review, Connect @harbor_tampa and select Simulate @harbor_tampa in Google Business destination. Submit and approve. The review shows the address that the Learn more button opens.
+4. Choose Connect @harbor_orlando. The approved post cannot be sent from this location. Reconnect @harbor_tampa, then Simulate Google Business post and Verify Google Business receipt.
+5. Choose Revoke Google Business demo, reconnect and verify the same receipt.
+6. Open Insights and choose Google Business under Channel. Open the tracked link in the demo website, allow measurement and send one request. One lead appears for this channel.

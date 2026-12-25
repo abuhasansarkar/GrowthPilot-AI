@@ -4,7 +4,10 @@ export const channels = [
   "Facebook",
   "Instagram",
   "LinkedIn",
+  "Google Business",
 ] as const;
+export const channelList =
+  channels.slice(0, -1).join(", ") + " or " + channels.at(-1);
 const text = z.string().trim().max(300);
 export const briefSchema = z.strictObject({
   command: z.string().trim().max(3000),
@@ -22,6 +25,7 @@ export const briefSchema = z.strictObject({
   Facebook: z.int().min(0).max(12),
   Instagram: z.int().min(0).max(12),
   LinkedIn: z.int().min(0).max(12).optional(),
+  "Google Business": z.int().min(0).max(12).optional(),
 });
 export type Brief = z.infer<typeof briefSchema>;
 export const sample =
@@ -104,12 +108,10 @@ export function parseCommand(command: string) {
   )
     throw new Correction("Specify one valid local time.");
   const target = command.match(
-    /\b(?:post|publish|share)\s+(?:on|to)\s+([a-z]+)/i,
+    /\b(?:post|publish|share)\s+(?:on|to)\s+(google business|[a-z]+)/i,
   )?.[1];
   if (target && !channels.some((c) => c.toLowerCase() === target.toLowerCase()))
-    throw new Correction(
-      "Unsupported channel. Choose WordPress, Facebook, Instagram or LinkedIn.",
-    );
+    throw new Correction("Unsupported channel. Choose " + channelList + ".");
   if (
     new Set(times.map((m) => m[0])).size > 1 ||
     (/\b(?:midnight|noon)\b/i.test(command) && t)
@@ -120,9 +122,7 @@ export function parseCommand(command: string) {
       command,
     )
   )
-    throw new Correction(
-      "Choose only WordPress, Facebook, Instagram or LinkedIn.",
-    );
+    throw new Correction("Choose only " + channelList + ".");
   const time = t
     ? String(
         (Number(t[1]) % 12) + (t[3]?.toLowerCase() === "pm" ? 12 : 0),
@@ -151,6 +151,7 @@ export function parseCommand(command: string) {
     Facebook: count("Facebook"),
     Instagram: count("Instagram"),
     LinkedIn: count("LinkedIn"),
+    "Google Business": count("Google Business"),
     goal: /quote/i.test(command) ? "Quote requests" : "",
   };
 }

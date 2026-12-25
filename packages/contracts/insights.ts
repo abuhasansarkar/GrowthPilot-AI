@@ -47,6 +47,7 @@ export const channelsTracked = [
   "WordPress",
   "Instagram",
   "LinkedIn",
+  "Google Business",
 ] as const;
 export const query = z
   .strictObject({

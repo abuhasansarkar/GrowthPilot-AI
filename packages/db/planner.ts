@@ -109,6 +109,7 @@ export function reviewData(
   destination: {
     target: import("../contracts/review").Target | null;
     linkedin?: string;
+    google?: string;
     instagram?: string;
     facebook?: import("../contracts/social").PageIdentity;
     article?: { slot: number; title: string };
@@ -118,7 +119,7 @@ export function reviewData(
   const { target, facebook, article } = destination;
   // The reviewer approves the address with its parameters.
   const tracking: Tracking = {
-    utm_source: source.channel.toLowerCase(),
+    utm_source: source.channel.toLowerCase().replaceAll(" ", "_"),
     utm_medium: source.channel === "WordPress" ? "article" : "social",
     utm_campaign: "gp-" + version.campaign_id.slice(0, 8),
     utm_content: createHash("sha256")
@@ -129,6 +130,7 @@ export function reviewData(
   const item = { ...source, cta: tracked(source.cta, tracking) };
   const snapshot = {
     ...(destination.linkedin ? { linkedin: destination.linkedin } : {}),
+    ...(destination.google ? { google: destination.google } : {}),
     ...(destination.instagram ? { instagram: destination.instagram } : {}),
     ...(facebook ? { facebook } : {}),
     ...(article ? { article } : {}),

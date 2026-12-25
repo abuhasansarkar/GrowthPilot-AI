@@ -115,7 +115,9 @@ export function AutomationScreen({ wid }: { wid: string }) {
     <main className="planner reviews">
       <a href="/workspace">Workspace</a> /{" "}
       <a href={"/workspace/calendar/" + wid}>Calendar</a>
-      <p className="tag">{data?.name ?? "Loading"}</p>
+      <p className="tag">
+        {data?.name ?? (message ? "Unavailable" : "Loading")}
+      </p>
       <h1>Automation</h1>
       <p>
         Rules only create drafts. Every new version needs a reviewer&apos;s

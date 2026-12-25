@@ -16,6 +16,7 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { principal, type Actor } from "./identity";
 import { audit, member, parse, scoped } from "./workspaces";
+import { demoName } from "../../packages/contracts/demo";
 import {
   automation,
   defaults,
@@ -121,17 +122,12 @@ export class Agency {
               ? "The published address of: " + article.title
               : item.cta,
             alt: item.graphic?.alt ?? null,
-            destination: r.snapshot.linkedin
-              ? "LinkedIn demo @" + r.snapshot.linkedin
-              : r.snapshot.instagram
-                ? "Instagram demo @" + r.snapshot.instagram
-                : where(r) || "Export only",
-            simulated:
-              r.snapshot.linkedin || r.snapshot.instagram
-                ? true
-                : (facebook?.simulated ??
-                  target?.site.endsWith(".test") ??
-                  false),
+            destination: demoName(r.snapshot) ?? (where(r) || "Export only"),
+            simulated: demoName(r.snapshot)
+              ? true
+              : (facebook?.simulated ??
+                target?.site.endsWith(".test") ??
+                false),
             planned: planned(r),
             timezone: r.snapshot.timezone,
             previous: before

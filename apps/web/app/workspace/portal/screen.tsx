@@ -104,7 +104,9 @@ export function PortalScreen({ wid }: { wid: string }) {
   return (
     <main className="planner reviews">
       <a href="/workspace">Workspace</a>
-      <p className="tag">{data?.name ?? "Loading"}</p>
+      <p className="tag">
+        {data?.name ?? (message ? "Unavailable" : "Loading")}
+      </p>
       <h1>Client portal</h1>
       <p>Only items assigned to you appear here.</p>
       {message && (

@@ -153,7 +153,9 @@ export function InsightsScreen({ wid }: { wid: string }) {
     <main className="planner insights">
       <a href="/workspace">Workspace</a> /{" "}
       <a href={"/workspace/brand/" + wid}>Brand Hub</a>
-      <p className="tag">{data?.name ?? "Loading"}</p>
+      <p className="tag">
+        {data?.name ?? (message ? "Unavailable" : "Loading")}
+      </p>
       <h1>Insights</h1>
       {message && (
         <p role="alert" className="notice">

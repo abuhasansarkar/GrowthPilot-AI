@@ -345,7 +345,7 @@ async function runRule(t: Task, now: number) {
         ? "Monthly cap reached. Remaining drafts were not created."
         : created
           ? null
-          : "No planned items in the next seven days.";
+          : "No new items to draft in the next seven days.";
       await tx.rule_runs.create({
         data: {
           workspace_id,

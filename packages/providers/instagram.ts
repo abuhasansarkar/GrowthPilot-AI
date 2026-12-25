@@ -25,10 +25,18 @@ export function fingerprint(post: {
   alt: string;
   jpeg: Uint8Array;
   approved_hash: string;
+  button?: string;
+  url?: string;
 }) {
   return createHash("sha256")
     .update(
-      JSON.stringify([post.handle, post.caption, post.alt, post.approved_hash]),
+      JSON.stringify([
+        post.handle,
+        post.caption,
+        post.alt,
+        post.approved_hash,
+        ...(post.url ? [post.button, post.url] : []),
+      ]),
     )
     .update(post.jpeg)
     .digest("hex");
