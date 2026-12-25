@@ -110,7 +110,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P10/brand-" + width + ".png",
+      path: "docs/evidence/P11/brand-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -160,7 +160,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P10/seo-" + width + ".png",
+      path: "docs/evidence/P11/seo-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -210,7 +210,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P10/planner-" + width + ".png",
+      path: "docs/evidence/P11/planner-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -305,7 +305,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P10/studio-" + width + ".png",
+      path: "docs/evidence/P11/studio-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -371,7 +371,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P10/review-" + width + ".png",
+      path: "docs/evidence/P11/review-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -494,7 +494,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P10/reconcile-" + width + ".png",
+      path: "docs/evidence/P11/reconcile-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -528,7 +528,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P10/facebook-" + width + ".png",
+      path: "docs/evidence/P11/facebook-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -747,7 +747,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
         await p.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
       await p.screenshot({
-        path: "docs/evidence/P10/calendar-" + width + ".png",
+        path: "docs/evidence/P11/calendar-" + width + ".png",
         fullPage: true,
       });
       expect(
@@ -843,7 +843,7 @@ test("private workspaces, invitations, tenant isolation and ownership", async ({
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P10/workspace-" + width + ".png",
+      path: "docs/evidence/P11/workspace-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -1062,7 +1062,7 @@ test("Google button starts the redirect and cancellation preserves email sign-in
   await page.goto("/account");
   await expect(button(page, "Continue with Google")).toBeVisible();
   await page.screenshot({
-    path: "docs/evidence/P10/google-button-simulated.png",
+    path: "docs/evidence/P11/google-button-simulated.png",
     fullPage: true,
   });
   await button(page, "Continue with Google").click();
@@ -1081,7 +1081,7 @@ for (const width of [360, 768, 1440])
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await page.screenshot({
-      path: "docs/evidence/P10/account-" + width + ".png",
+      path: "docs/evidence/P11/account-" + width + ".png",
       fullPage: true,
     });
     expect(

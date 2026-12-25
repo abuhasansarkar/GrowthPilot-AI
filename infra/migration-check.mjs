@@ -47,6 +47,8 @@ INSERT INTO memberships(workspace_id,user_id,role) SELECT workspace_id,'test','o
   migrate("0011_calendar");
   migrate("0012_agency");
   migrate("0013_insights");
+  migrate("0014_billing");
+  migrate("0015_billing_access");
   sql(`INSERT INTO sites(workspace_id,url,locale,challenge) SELECT workspace_id,'https://example.test/','en-US','demo' FROM workspaces;
     INSERT INTO workspaces(workspace_id,name,timezone,locale,updated_at,organization_id)
     SELECT gen_random_uuid(),'Other brand','UTC','en-US',now(),id FROM organizations;`);

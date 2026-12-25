@@ -12,7 +12,7 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run tests/unit.test.ts tests/crawl.test.ts tests/calendar.test.ts tests/agency.test.ts tests/insights.test.ts",
-    "test:integration": "vitest run tests/integration.test.ts tests/google.test.ts tests/delivery.test.ts && vitest run tests/automation.test.ts tests/measure.test.ts",
+    "test:integration": "vitest run tests/integration.test.ts tests/google.test.ts tests/delivery.test.ts && vitest run tests/automation.test.ts tests/measure.test.ts tests/billing.test.ts",
     "test:e2e": "playwright test",
     "build": "tsc -p tsconfig.server.json && next build apps/web --webpack",
     "smoke": "node infra/smoke.mjs",

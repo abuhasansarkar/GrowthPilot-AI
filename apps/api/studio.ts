@@ -13,6 +13,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from "@nestjs/common";
+import { reserve } from "../../packages/db/billing";
 import { FileInterceptor } from "@nestjs/platform-express";
 import type { Request } from "express";
 import type { Prisma } from "@prisma/client";
@@ -157,6 +158,13 @@ export class StudioApi {
         !input.snapshot
       )
         throw new ConflictException("Use a selected draft to regenerate.");
+      if (!input.snapshot)
+        await reserve(
+          tx,
+          where.workspace_id,
+          p.weeks.flatMap((w) => w.items).length,
+          "studio",
+        );
       const snapshot = parse(
         pack,
         input.snapshot ?? {

@@ -4,6 +4,7 @@ import { Calendar } from "./calendar";
 import { Agency } from "./agency";
 import { GoogleSearch, Insights, SiteEvents } from "./insights";
 import { Reviews } from "./reviews";
+import { Billing } from "./billing";
 import { StudioApi } from "./studio";
 import { Planner } from "./planner";
 import { BrandHub } from "./hub";
@@ -95,6 +96,7 @@ class Api {
     Calendar,
     Agency,
     Insights,
+    Billing,
     SiteEvents,
     GoogleSearch,
   ],

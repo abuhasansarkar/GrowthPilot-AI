@@ -291,6 +291,14 @@ export function Dashboard({ user }: { user: User }) {
                       Client portal
                     </a>
                   )}
+                  {current.role === "owner" && (
+                    <a
+                      className="mt-4 block font-semibold underline"
+                      href={"/workspace/billing/" + current.id}
+                    >
+                      Billing
+                    </a>
+                  )}
                   {current.role !== "reviewer" && (
                     <a
                       className="mt-4 block font-semibold underline"

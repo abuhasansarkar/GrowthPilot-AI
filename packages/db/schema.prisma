@@ -9,28 +9,45 @@ datasource db {
 }
 
 model Workspace {
-  id                 String              @id @map("workspace_id") @db.Uuid
-  name               String
-  timezone           String
-  locale             String
-  service            String?
-  city               String?
-  cta                String?
-  revision           Int                 @default(1)
-  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization_id    String?             @db.Uuid
-  access_events      access_events[]
-  brand_facts        brand_facts[]
-  brand_versions     brand_versions[]
-  campaigns          campaigns[]
-  crawl_runs         crawl_runs[]
-  invitations        invitations[]
-  memberships        memberships[]
-  pages              pages[]
-  sites              sites[]
-  social_connections social_connections?
-  organizations      organizations?      @relation(fields: [organization_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id                       String                     @id @map("workspace_id") @db.Uuid
+  name                     String
+  timezone                 String
+  locale                   String
+  service                  String?
+  city                     String?
+  cta                      String?
+  revision                 Int                        @default(1)
+  createdAt                DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization_id          String?                    @db.Uuid
+  access_events            access_events[]
+  automation_queue         automation_queue[]
+  batches                  batches[]
+  billing_events           billing_events[]
+  brand_facts              brand_facts[]
+  brand_versions           brand_versions[]
+  campaigns                campaigns[]
+  conversion_events        conversion_events[]
+  crawl_runs               crawl_runs[]
+  delivery_controls        delivery_controls?
+  event_keys               event_keys?
+  invitations              invitations[]
+  memberships              memberships[]
+  metric_daily             metric_daily[]
+  notices                  notices[]
+  notification_preferences notification_preferences[]
+  pages                    pages[]
+  publications             publications[]
+  reports                  reports[]
+  rules                    rules[]
+  search_connections       search_connections?
+  sites                    sites[]
+  social_connections       social_connections?
+  subscriptions            subscriptions?
+  tracking_links           tracking_links[]
+  usage_ledger             usage_ledger[]
+  workspace_settings       workspace_settings?
+  organizations            organizations?             @relation(fields: [organization_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@map("workspaces")
 }
@@ -137,25 +154,32 @@ model twoFactor {
 }
 
 model user {
-  id                 String               @id
-  name               String
-  email              String               @unique
-  emailVerified      Boolean
-  image              String?
-  createdAt          DateTime             @default(now()) @db.Timestamptz(6)
-  updatedAt          DateTime             @default(now()) @db.Timestamptz(6)
-  twoFactorEnabled   Boolean?
-  access_events      access_events[]
-  account            account[]
-  brand_versions     brand_versions[]
-  crawl_runs         crawl_runs[]
-  memberships        memberships[]
-  organizations      organizations?
-  session            session[]
-  social_connections social_connections[]
-  studio_assets      studio_assets[]
-  studio_versions    studio_versions[]
-  twoFactor          twoFactor[]
+  id                       String                     @id
+  name                     String
+  email                    String                     @unique
+  emailVerified            Boolean
+  image                    String?
+  createdAt                DateTime                   @default(now()) @db.Timestamptz(6)
+  updatedAt                DateTime                   @default(now()) @db.Timestamptz(6)
+  twoFactorEnabled         Boolean?
+  access_events            access_events[]
+  account                  account[]
+  batches                  batches[]
+  brand_versions           brand_versions[]
+  crawl_runs               crawl_runs[]
+  delivery_controls        delivery_controls[]
+  memberships              memberships[]
+  notices                  notices[]
+  notification_preferences notification_preferences[]
+  organizations            organizations?
+  publications             publications[]
+  rules                    rules[]
+  search_connections       search_connections[]
+  session                  session[]
+  social_connections       social_connections[]
+  studio_assets            studio_assets[]
+  studio_versions          studio_versions[]
+  twoFactor                twoFactor[]
 }
 
 model verification {
@@ -280,6 +304,7 @@ model campaigns {
   previous        Json?
   updated_at      DateTime          @default(now()) @db.Timestamptz(6)
   workspaces      Workspace         @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  rules           rules[]
   studio_assets   studio_assets[]
   studio_versions studio_versions[]
 
@@ -334,10 +359,10 @@ model reviews {
   version         Int             @default(1)
   delivery        Json?
   updated_at      DateTime        @default(now()) @db.Timestamptz(6)
-  studio_versions studio_versions @relation(fields: [workspace_id, campaign_id, revision], references: [workspace_id, campaign_id, revision], onDelete: NoAction, onUpdate: NoAction)
-
-  publications    publications?
   batch_items     batch_items[]
+  publications    publications?
+  studio_versions studio_versions @relation(fields: [workspace_id, campaign_id, revision], references: [workspace_id, campaign_id, revision], onDelete: NoAction, onUpdate: NoAction)
+  tracking_links  tracking_links?
 
   @@unique([workspace_id, campaign_id, revision, slot])
   @@unique([workspace_id, id], map: "reviews_scope")
@@ -364,23 +389,25 @@ model social_connections {
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model publications {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  workspace_id String   @db.Uuid
-  review_id    String   @db.Uuid
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id String    @db.Uuid
+  review_id    String    @db.Uuid
   actor        String
   status       String
   local        String
   timezone     String
-  due_utc      DateTime @db.Timestamptz(6)
+  due_utc      DateTime  @db.Timestamptz(6)
   reason       String?
   receipt      Json?
-  attempt      String?  @db.Uuid
-  history      Json     @default("[]")
-  revision     Int      @default(1)
-  created_at   DateTime @default(now()) @db.Timestamptz(6)
-  updated_at   DateTime @default(now()) @db.Timestamptz(6)
-  reviews      reviews  @relation(fields: [workspace_id, review_id], references: [workspace_id, id], onDelete: NoAction, onUpdate: NoAction)
+  attempt      String?   @db.Uuid
+  history      Json      @default("[]")
+  revision     Int       @default(1)
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
   outbox       outbox?
+  user         user      @relation(fields: [actor], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  workspaces   Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reviews      reviews   @relation(fields: [workspace_id, review_id], references: [workspace_id, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([workspace_id, review_id])
   @@unique([workspace_id, id])
@@ -405,11 +432,13 @@ model outbox {
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model delivery_controls {
-  workspace_id String   @id @db.Uuid
-  paused       Boolean  @default(false)
+  workspace_id String    @id @db.Uuid
+  paused       Boolean   @default(false)
   reason       String?
   actor        String
-  updated_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
+  user         user      @relation(fields: [actor], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  workspaces   Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
@@ -423,27 +452,32 @@ model notices {
   created_at   DateTime  @default(now()) @db.Timestamptz(6)
   read_at      DateTime? @db.Timestamptz(6)
   emailed_at   DateTime? @db.Timestamptz(6)
+  user         user      @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  workspaces   Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([workspace_id, user_id, created_at(sort: Desc)], map: "notices_recent")
 }
 
 model notification_preferences {
-  workspace_id String   @db.Uuid
+  workspace_id String    @db.Uuid
   user_id      String
   mode         String
   digest       String
   quiet_start  String
   quiet_end    String
   timezone     String
-  updated_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
+  user         user      @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  workspaces   Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([workspace_id, user_id])
 }
 
 model workspace_settings {
-  workspace_id     String   @id @db.Uuid
-  default_reviewer String?  @db.Uuid
-  updated_at       DateTime @default(now()) @db.Timestamptz(6)
+  workspace_id     String    @id @db.Uuid
+  default_reviewer String?   @db.Uuid
+  updated_at       DateTime  @default(now()) @db.Timestamptz(6)
+  workspaces       Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
 model batches {
@@ -456,6 +490,8 @@ model batches {
   created_at   DateTime      @default(now()) @db.Timestamptz(6)
   updated_at   DateTime      @default(now()) @db.Timestamptz(6)
   batch_items  batch_items[]
+  user         user          @relation(fields: [actor], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  workspaces   Workspace     @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([workspace_id, id])
 }
@@ -490,6 +526,9 @@ model rules {
   created_at   DateTime    @default(now()) @db.Timestamptz(6)
   updated_at   DateTime    @default(now()) @db.Timestamptz(6)
   rule_runs    rule_runs[]
+  user         user        @relation(fields: [actor], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  campaigns    campaigns   @relation(fields: [workspace_id, campaign_id], references: [workspace_id, id], onDelete: NoAction, onUpdate: NoAction)
+  workspaces   Workspace   @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([workspace_id, id])
 }
@@ -515,26 +554,30 @@ model automation_queue {
   next_at      DateTime  @default(now()) @db.Timestamptz(6)
   lease_token  String?   @db.Uuid
   lease_until  DateTime? @db.Timestamptz(6)
+  workspaces   Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([workspace_id, kind, subject])
   @@index([next_at], map: "automation_due")
 }
 
 model tracking_links {
-  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  workspace_id   String    @db.Uuid
-  review_id      String    @db.Uuid
-  campaign_id    String    @db.Uuid
-  campaign_label String
-  channel        String
-  title          String
-  url            String
-  utm_source     String
-  utm_medium     String
-  utm_campaign   String
-  code           String
-  published_at   DateTime? @db.Timestamptz(6)
-  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id      String              @db.Uuid
+  review_id         String              @db.Uuid
+  campaign_id       String              @db.Uuid
+  campaign_label    String
+  channel           String
+  title             String
+  url               String
+  utm_source        String
+  utm_medium        String
+  utm_campaign      String
+  code              String
+  published_at      DateTime?           @db.Timestamptz(6)
+  created_at        DateTime            @default(now()) @db.Timestamptz(6)
+  conversion_events conversion_events[]
+  workspaces        Workspace           @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reviews           reviews             @relation(fields: [workspace_id, review_id], references: [workspace_id, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([workspace_id, id])
   @@unique([workspace_id, review_id])
@@ -546,22 +589,25 @@ model event_keys {
   version       Int       @default(1)
   last_event_at DateTime? @db.Timestamptz(6)
   updated_at    DateTime  @default(now()) @db.Timestamptz(6)
+  workspaces    Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
 model conversion_events {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  workspace_id    String   @db.Uuid
+  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id    String          @db.Uuid
   source_event_id String
   type            String
   digest          String
-  occurred_at     DateTime @db.Timestamptz(6)
-  received_at     DateTime @default(now()) @db.Timestamptz(6)
+  occurred_at     DateTime        @db.Timestamptz(6)
+  received_at     DateTime        @default(now()) @db.Timestamptz(6)
   consent         Boolean
   visitor         String?
-  link_id         String?  @db.Uuid
-  assists         String[] @default([]) @db.Uuid
+  link_id         String?         @db.Uuid
+  assists         String[]        @default([]) @db.Uuid
   reason          String?
-  simulated       Boolean  @default(false)
+  simulated       Boolean         @default(false)
+  workspaces      Workspace       @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tracking_links  tracking_links? @relation(fields: [workspace_id, link_id], references: [workspace_id, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([workspace_id, source_event_id])
   @@index([workspace_id, type, occurred_at], map: "conversion_time")
@@ -581,27 +627,71 @@ model search_connections {
   last_date    DateTime? @db.Date
   revision     Int       @default(1)
   updated_at   DateTime  @default(now()) @db.Timestamptz(6)
+  user         user      @relation(fields: [actor], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  workspaces   Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
 model metric_daily {
-  workspace_id String   @db.Uuid
+  workspace_id String    @db.Uuid
   property     String
-  date         DateTime @db.Date
+  date         DateTime  @db.Date
   grain        String
   key          String
   key_hash     String
   clicks       Int
   impressions  Int
   position     Float
+  workspaces   Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([workspace_id, property, grain, date, key_hash])
 }
 
 model reports {
-  workspace_id String   @db.Uuid
-  week         DateTime @db.Date
+  workspace_id String    @db.Uuid
+  week         DateTime  @db.Date
   data         Json
-  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  workspaces   Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([workspace_id, week])
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model billing_events {
+  workspace_id String    @db.Uuid
+  event_id     String    @db.Uuid
+  sequence     Int
+  payload      Json
+  outcome      String
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  workspaces   Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([workspace_id, event_id])
+  @@unique([workspace_id, sequence])
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model subscriptions {
+  workspace_id       String    @id @db.Uuid
+  provider_state     Json
+  entitlement        Json
+  sequence           Int       @default(0)
+  checkout           Json?
+  deletion_requested DateTime? @db.Timestamptz(6)
+  updated_at         DateTime  @default(now()) @db.Timestamptz(6)
+  workspaces         Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model usage_ledger {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id String    @db.Uuid
+  cycle        String
+  units        Int
+  reason       String
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  workspaces   Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([workspace_id, cycle], map: "usage_cycle")
 }

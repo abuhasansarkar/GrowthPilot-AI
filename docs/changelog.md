@@ -54,3 +54,7 @@ Owner accepted P09 locally.
 P10 adds tracked links inside the approved content, signed website form events counted once, attribution within seven days with consent, read-only Search Console import with a simulated mode, and an Insights page with filters, equal-range comparison, freshness, weekly summaries, CSV and one next action.
 
 Owner accepted P10 locally.
+
+## P11 - Local billing and support
+
+Accepted P10 locally at 7670d86. Added workspace pricing, metering, simulated checkout and invoices, signed event processing, reconciliation, renewal and cancellation controls, audited diagnostics, JSON export and deletion requests. No live payments.

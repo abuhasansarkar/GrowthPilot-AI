@@ -19,6 +19,7 @@ import { randomUUID, createHash, randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { brand, change, type Change } from "../../packages/contracts/access";
+import { writable } from "../../packages/db/billing";
 import { transaction } from "../../packages/db";
 import { auth, sendLink, principal, origin, type Actor } from "./identity";
 import { limits } from "./limits";
@@ -38,7 +39,17 @@ export function scoped<T>(
   run: (tx: Tx) => Promise<T>,
 ) {
   if (id) parse(z.uuid(), id);
-  return transaction(actor.id, id, run);
+  return transaction(actor.id, id, async (tx) => {
+    if (
+      actor.checkWrite &&
+      id &&
+      (await tx.memberships.count({
+        where: { workspace_id: id, user_id: actor.id },
+      }))
+    )
+      await writable(tx, id);
+    return run(tx);
+  });
 }
 export async function member(tx: Tx, actor: Actor, id: string) {
   const row = await tx.memberships.findUnique({

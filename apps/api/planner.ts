@@ -13,6 +13,7 @@ import {
 import { createHash } from "node:crypto";
 import type { Request } from "express";
 import type { Prisma } from "@prisma/client";
+import { reserve } from "../../packages/db/billing";
 import { z } from "zod";
 import { redis } from "./limits";
 import { principal, type Actor } from "./identity";
@@ -212,6 +213,8 @@ export class Planner {
           });
         }
         try {
+          if (op === "compile" || op === "regenerate")
+            await reserve(tx, workspace_id, 1, "planner");
           snapshot.plan = compile(
             brief,
             sources,

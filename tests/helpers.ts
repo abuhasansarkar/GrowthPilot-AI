@@ -99,7 +99,7 @@ export async function capture(p: Page, name: string) {
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P10/" + name + "-" + width + ".png",
+      path: "docs/evidence/P11/" + name + "-" + width + ".png",
       fullPage: true,
     });
     expect(

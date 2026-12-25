@@ -63,3 +63,7 @@ Run pnpm migrate and pnpm generate before building. In [Workspace](http://127.0.
 ## P10 Insights
 
 Run pnpm migrate and pnpm generate before building. In [Workspace](http://127.0.0.1:3000/workspace) open Insights for tracked links, quote requests, search data, weekly summaries and CSV. The demo website and search data are simulated. See [owner check](docs/testing.md#p10-owner-check), [Search Console setup](docs/providers.md#p10-search-console) and [evidence](docs/evidence/P10/report.md).
+
+## P11 billing sandbox
+
+Open [Workspaces](http://127.0.0.1:3000/workspace) as a workspace owner and choose Billing. With DEMO_ENABLED enabled locally you can exercise checkout, renewals, refunds and expiry without payment details. Trial time starts at workspace creation, including for existing workspaces. Older workspaces can export or use sandbox checkout. See the [owner check](docs/testing.md#p11-owner-check).

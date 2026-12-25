@@ -52,3 +52,7 @@ Local PASS on phase/p09 after P08 acceptance b45ea08. 100 automated tests passed
 ## P10 - Insights and attribution
 
 Local PASS on phase/p10 after P09 acceptance 954a72b. 123 automated tests passed (69 unit, 38 integration, 16 browser). [Evidence](evidence/P10/report.md) and [owner check](testing.md#p10-owner-check). Live Search Console and live website events BLOCKED. Owner accepted P10 locally.
+
+## P11 - Billing and customer lifecycle
+
+Local PASS on phase/p11 after P10 acceptance 7670d86. 129 distinct tests passed across runs (69 unit, 42 integration, 18 browser). [Evidence](evidence/P11/report.md) and [owner check](testing.md#p11-owner-check). Local simulator only. External merchant sandbox and live billing BLOCKED pending provider selection and onboarding. Owner accepted local P11 and authorized P12 on 2026-12-25.

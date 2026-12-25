@@ -54,3 +54,7 @@ The website server posts signed events to the API. The API checks the signature 
 A separate worker loop claims one Search Console import at a time from automation_queue, so a slow Google answer does not delay notices or batches. An import covers up to seven days per task and queues the next part. The answer is dropped if the connection changed meanwhile. A daily task reads the last ten days again. A refused grant ends the connection, removes the saved token and notifies the owner. A limit waits six hours and other failures one hour.
 
 The weekly summary is saved three days after the week ends, so that search data is final. The worker now receives the Google client and the Search Console key to refresh access. It still does not receive the session secret. The local .env watcher reloads only the API, so restart the preview after changing these values.
+
+## P11 subscription boundary
+
+The contracts package defines billing states, limits and commands. The simulator computes transitions. The API owns the signing key and validates owner access. PostgreSQL commits the authoritative sandbox snapshot, applied event and entitlement under the workspace transaction lock. Delayed delivery commits only the snapshot until reconciliation. Redirects have no authority. Planner, Studio and weekly rules reserve credits in the generation transaction. Rollback releases the reservation. Delivery checks entitlement before publishing. See [ADR 0012](adr/0012-billing.md).

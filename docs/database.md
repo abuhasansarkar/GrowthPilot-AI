@@ -58,3 +58,9 @@ To roll back, pause deliveries first: P08 ignores batch pauses, so items held on
 Adds tracking_links, event_keys, conversion_events, search_connections, metric_daily and reports with forced RLS, the track_review trigger, and the insights kind in automation_queue. No existing row changes. Editors and viewers can read links, events, search numbers and reports. Reviewers cannot. Only the owner can read the connection. The Search Console token is encrypted with GSC_TOKEN_KEY, and disconnecting removes it.
 
 To roll back, pause deliveries and stop the worker. The P09 worker treats an unknown queue kind as a rule and would keep failing on it, so remove the queue rows of kind insights. They hold only timing and are created again by P10. Drop the track_review trigger, then run P09 with its own generated client. Keep the added tables. P09 does not add UTM, so items approved under P10 but not yet sent no longer match and need a new review.
+
+## P11 migrations 0014 and 0015
+
+subscriptions stores one row per workspace with separate provider and entitlement snapshots, a pending checkout and deletion request time. billing_events uniquely indexes workspace with event ID and sequence. Runtime cannot update applied events. usage_ledger sums positive units per workspace and cycle. RLS limits billing details to owners and allows editors to account for usage. workspace_entitlement checks membership. Without a row, trial dates derive from workspace creation.
+
+Apply with pnpm migrate. For rollback stop writers, retain a verified backup and revert the application to 7670d86. Leave additive tables intact for recovery. Restore a pre-phase backup into an isolated database for exact schema reversal and compare data before switching.

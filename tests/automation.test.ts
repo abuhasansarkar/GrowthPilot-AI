@@ -87,6 +87,10 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   sent.length = 0;
+  // Each scenario generates its own eight-item pack on a fresh trial.
+  await admin.query("DELETE FROM usage_ledger WHERE workspace_id=$1", [
+    workspace,
+  ]);
   await admin.query("DELETE FROM automation_queue WHERE workspace_id=$1", [
     workspace,
   ]);

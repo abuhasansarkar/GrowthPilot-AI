@@ -80,8 +80,14 @@ export async function graphic(tx: Tx, workspace_id: string, r: Review) {
   if (!photo || (g.logo && !logo)) throw new Held("Missing image rights.");
   return renderGraphic(g, photo.image, logo?.image);
 }
+import { writable } from "./billing";
 export async function currentApproval(tx: Tx, workspace_id: string, r: Review) {
   const { item } = r.snapshot;
+  try {
+    await writable(tx, workspace_id);
+  } catch {
+    throw new Held("Check subscription before delivery.");
+  }
   if (r.state !== "approved")
     throw new Held("Approval changed. Review and schedule again.");
   if (

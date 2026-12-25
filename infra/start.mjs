@@ -19,6 +19,7 @@ function launch(args, keys) {
     "WP_STAGING_WORKSPACE",
     "WP_STAGING_WRITES",
     "SESSION_SECRET",
+    "SANDBOX_WEBHOOK_SECRET",
     "META_APP_ID",
     "META_APP_SECRET",
     "META_TOKEN_KEY",
@@ -61,6 +62,7 @@ function startService(app) {
             "WP_STAGING_WORKSPACE",
             "WP_STAGING_WRITES",
             "SESSION_SECRET",
+            "SANDBOX_WEBHOOK_SECRET",
             "META_APP_ID",
             "META_APP_SECRET",
           ]

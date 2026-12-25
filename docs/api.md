@@ -124,3 +124,11 @@ await fetch(process.env.GROWTHPILOT_EVENT_URL, {
   body,
 });
 ```
+
+## P11 billing
+
+Workspace owner session required under /v1/workspaces/:wid/billing. GET returns the usage meter, checkout preview, invoices, events and entitlement. GET /export downloads workspace.json with workspace, billing, campaigns, drafts, reviews and facts. Media binaries, credentials and a full database backup are outside this export.
+
+POST takes action and current integer sequence. Use checkout with plan solo or agency, then confirm with checkout UUID. Other actions are downgrade, cancel, renew, fail, expire, refund, reconcile, replay (event UUID), support and delete (request only). Optional delay simulates missed delivery. Sandbox mutations require demo mode. Refresh on 409 and reconcile pending events before retrying. Owner actions and exports are audited.
+
+POST /v1/billing/sandbox/webhook accepts raw JSON with x-signature (lowercase hex HMAC-SHA256). Only events matching the recorded provider snapshot and next sequence apply. Invalid signatures return 403. Duplicate deliveries return duplicate.

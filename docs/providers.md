@@ -94,3 +94,9 @@ Only after separate authorization, with a test workspace and a property that the
 3. In Insights choose Connect Search Console, select the property and compare one final week with Search Console itself.
 
 Check Google's current rules for the scope's verification and for how long access lasts while the consent screen is in testing. Neither was verified here. Disconnect removes the local token. The owner can also remove access in the Google Account.
+
+## P11 billing review - 2026-12-25
+
+Only an internal test simulator is implemented. No provider account, OAuth scopes, payment details or network calls are used. DEMO_ENABLED gates simulation. SANDBOX_WEBHOOK_SECRET is optional and API-only. An empty value creates a random process key, so externally prepared signatures expire on restart.
+
+Lemon Squeezy remains a candidate. Its [country list](https://docs.lemonsqueezy.com/help/getting-started/supported-countries) includes Bangladesh bank payouts. [Store activation](https://docs.lemonsqueezy.com/help/getting-started/activate-your-store) and owner entity, product eligibility and bank verification remain open. Review [USD processing](https://docs.lemonsqueezy.com/help/payments/currencies), [tax handling](https://docs.lemonsqueezy.com/help/payments/sales-tax-vat), [refunds](https://docs.lemonsqueezy.com/help/payments/refunds-chargebacks) and [fees](https://docs.lemonsqueezy.com/help/getting-started/fees) before selection. Budget a base 5% plus USD 0.50, with additional subscription and international charges where applicable. Validate [webhook signing](https://docs.lemonsqueezy.com/help/webhooks/signing-requests) against actual test-mode payloads before enabling a merchant adapter. No provider sandbox, payout or live checkout has been verified.

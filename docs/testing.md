@@ -101,3 +101,12 @@ Stop any preview before running the integration suite. The demo website and Goog
 6. Choose Disconnect search. The numbers stay and are marked Stale. Download CSV and compare the totals.
 
 If numbers look wrong, check that the website keeps the UTM parameters after redirects, then the workspace time zone, the event ID, the selected property and Last sync. Search dates use Pacific time. Use Import older days for a range of up to 90 days.
+
+## P11 owner check
+
+1. Sign in at http://127.0.0.1:3000/account using a local test account. For registration verify via http://127.0.0.1:58025 and enroll MFA. Create a disposable workspace and open Billing.
+2. Preview Solo. Refresh and verify trial access remains. Delay the event and confirm checkout. Reconcile to activate Solo. Replay the event and verify one invoice.
+3. Preview Agency and check the prorated difference. Confirm, downgrade next cycle and simulate renewal. Expect Solo and a reset meter.
+4. Run pnpm exec vitest run tests/billing.test.ts against the local test database to exercise the final credit race and rollback. Expect one successful reservation.
+5. Cancel at term end and verify continued access. Advance to term end. Check that generation is denied and Export workspace downloads JSON. Open diagnostics and confirm shortened identifiers. Request deletion only on a disposable workspace. No data is erased.
+6. On a separate sandbox subscription simulate a failed renewal, verify grace, renew and refund. Expect read-only access after refund.

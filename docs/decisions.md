@@ -25,3 +25,7 @@ P08 uses a PostgreSQL outbox with leases and never resends an unknown result. Se
 P09 rules create drafts only, and a batch never replaces the reviewer. See [ADR 0010](adr/0010-agency.md).
 
 P10 puts UTM inside the approved snapshot and never guesses a source. See [ADR 0011](adr/0011-insights.md).
+
+## P11
+
+[ADR 0012](adr/0012-billing.md) records local plan assumptions, signed reconciliation, cost alerts and the merchant verification gate.

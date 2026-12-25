@@ -187,6 +187,11 @@ export async function principal(req: Request) {
   if (!session || session.challenge) throw new UnauthorizedException();
   return {
     ...session.user,
+    checkWrite:
+      req.method !== "GET" &&
+      !/\/(billing|access|render|disconnect|revoke|pause|cancel)$/.test(
+        req.path,
+      ),
     sessionId: session.sessionId,
     google: session.google,
     headers,

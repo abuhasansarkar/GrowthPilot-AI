@@ -185,6 +185,8 @@ async function scheduleItem(t: Task) {
     }
   });
 }
+import { reserve, writable } from "../../packages/db/billing";
+import { ForbiddenException } from "@nestjs/common";
 async function runRule(t: Task, now: number) {
   const { workspace: workspace_id, subject: id } = t;
   try {
@@ -211,6 +213,7 @@ async function runRule(t: Task, now: number) {
         }))
       )
         throw new Held("The reviewer no longer has access. Create a new rule.");
+      await writable(tx, workspace_id);
       const today = wall(now, rule.timezone).slice(0, 10),
         month = today.slice(0, 7),
         end = day(today, 7);
@@ -256,6 +259,12 @@ async function runRule(t: Task, now: number) {
           if (version && version.campaign_revision !== row.revision)
             throw new Held("The plan changed. Open Content Studio first.");
           if (!version) {
+            await reserve(
+              tx,
+              workspace_id,
+              s.plan.weeks.flatMap((w) => w.items).length,
+              "automation",
+            );
             const snapshot = {
               items: s.plan.weeks
                 .flatMap((w) => w.items)
@@ -321,6 +330,7 @@ async function runRule(t: Task, now: number) {
         let start = day(s.brief.start, 28);
         while (day(start, 27) <= today) start = day(start, 28);
         const brief = { ...s.brief, start };
+        await reserve(tx, workspace_id, 1, "planner");
         const { sources, ctas } = await context(tx, workspace_id);
         const snapshot: Snapshot = {
           ...s,
@@ -365,7 +375,12 @@ async function runRule(t: Task, now: number) {
       if (capped) await tell(tx, workspace_id, owner.id, reason!);
     });
   } catch (e) {
-    if (!(e instanceof Held || e instanceof Correction)) throw e;
+    if (!(
+      e instanceof Held ||
+      e instanceof Correction ||
+      e instanceof ForbiddenException
+    ))
+      throw e;
     await asOwner(workspace_id, async (tx, owner) => {
       await tx.rules.update({
         where: { id },
