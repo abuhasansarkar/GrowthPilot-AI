@@ -1,0 +1,10 @@
+# P00 architecture
+
+Browser → Next.js App Router on 3000 → allowlisted same-origin routes → NestJS on 4000 → Prisma / PostgreSQL. TanStack Query separates fixture keys and refreshes readiness every five seconds. Zod validates API responses at the boundary. Tailwind v4, shadcn configuration, a shared button and Radix Select support keyboard use.
+
+The worker consumes only BullMQ probe jobs. Redis holds the queue and a heartbeat expiring after seven seconds. API liveness is independent of Redis. Degraded readiness returns 503 and cached workspace information remains visible. No job can publish.
+
+- apps/web contains UI, translations and API proxy. apps/api owns public probes, OpenAPI and demo routes. apps/worker is a separate process.
+- packages/contracts shares schemas and IDs. packages/db owns migrations and transaction helpers. packages/providers validates flags and returns demo capabilities. packages/ui owns component source. packages/evals holds regression fixtures.
+- infra provides startup, smoke and restore scripts. Compose binds data services to loopback. No external provider secrets are needed.
+- CI installs a frozen lockfile on Linux, scans dependencies and secrets, applies the initial migration twice, runs verification and saves evidence. Manual candidate packaging has no deployment credentials. Prior release migration testing starts with a second migration.

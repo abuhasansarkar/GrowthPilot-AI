@@ -1,0 +1,26 @@
+import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import assert from "node:assert/strict";
+const name = "check_" + randomBytes(6).toString("hex");
+const run = (tool, args, input) =>
+  execFileSync(
+    "docker",
+    ["compose", "exec", "-T", "postgres", tool, "-U", "gp_admin", ...args],
+    { input },
+  );
+const rows = (db) =>
+  run("psql", [
+    "-d",
+    db,
+    "-Atc",
+    "SELECT * FROM workspaces ORDER BY workspace_id",
+  ]);
+run("createdb", [name]);
+try {
+  const backup = run("pg_dump", ["-Fc", "growthpilot"]);
+  run("pg_restore", ["--exit-on-error", "-d", name], backup);
+  assert.deepEqual(rows(name), rows("growthpilot"));
+  console.log("Restored workspace rows match");
+} finally {
+  run("dropdb", [name]);
+}

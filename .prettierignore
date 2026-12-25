@@ -1,0 +1,8 @@
+AI-Marketing-SaaS.md
+pnpm-lock.yaml
+**/.next
+**/next-env.d.ts
+dist
+test-results
+.local
+playwright-report
