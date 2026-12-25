@@ -12,3 +12,7 @@ The worker consumes only BullMQ probe jobs. Redis holds the queue and a heartbea
 ## P01 private application
 
 Next.js checks the database session server-side on /workspace. Same-origin rewrites pass /api/auth and /v1 to loopback Nest. Better Auth handles a restricted endpoint list before body parsing. Private APIs check verified session and write origin. The only browser-persisted workspace preference is an ID per user. Private JSON uses no-store. PostgreSQL remains authoritative for roles and invites. See [identity decisions](adr/0002-identity.md).
+
+## P02 Website to Brand Hub
+
+Next.js guards /workspace/brand/{wid} with a server-side membership request. The API supplies a no-store read model. BullMQ website-scans jobs carry only actor, workspace and run IDs. The worker gets the source and consent from PostgreSQL, checks permission and ownership, traverses eligible links, then saves results transactionally. The scanner and the existing probe worker run in the separate worker process. User-provided text is always data. Read [0003](adr/0003-brand-hub.md) for decisions and limitations.

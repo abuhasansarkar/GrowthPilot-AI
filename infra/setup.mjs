@@ -22,6 +22,8 @@ MIGRATION_DATABASE_URL=postgresql://gp_admin:${admin}@127.0.0.1:55432/growthpilo
 DATABASE_URL=postgresql://gp_runtime:${app}@127.0.0.1:55432/growthpilot
 REDIS_URL=redis://:${redis}@127.0.0.1:56379
 SESSION_SECRET=${key()}
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
 `,
     { flag: "wx", mode: 0o600 },
   );

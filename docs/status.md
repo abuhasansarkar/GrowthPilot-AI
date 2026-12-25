@@ -1,10 +1,10 @@
-# GrowthPilot status · 2026-12-25
+﻿# GrowthPilot status Â· 2026-12-25
 
 **P00 local PASS, owner accepted 2026-12-25.** Local commit `931150d` on phase/p00. See [P00 evidence](evidence/P00/report.md).
 
-## P01 · Identity and workspace
+## P01 Â· Identity and workspace
 
-**Local PASS** on phase/p01. Owner accepted local P01 on 2026-12-25 and authorized P02.
+**Local PASS** on phase/p01, commit `6ed4aeb`. Owner accepted local P01 on 2026-12-25 and authorized P02.
 
 - [P01 evidence](evidence/P01/report.md) includes 6 unit, 14 integration and 13 browser tests. Production build, outage recovery, format, lint, typecheck, dependency audit, migration and restore checks passed.
 
@@ -16,3 +16,7 @@
 ## Google sign-in
 
 33 local tests passed including four Google integration tests and one browser redirect test. Google code exchange, profile and browser consent are simulated. Live sign-in is blocked until server credentials and an authorized callback are configured. [Setup](https://console.cloud.google.com/auth/clients) and [simulated login screenshot](/docs/evidence/P01/google-button-simulated.png).
+
+## P02 - Website and Brand Hub
+
+**Local PASS** on phase/p02. 50 tests passed (21 unit, 15 integration, 14 browser). Migration checks, production build, outage recovery, audit and isolated restore passed. [Evidence](evidence/P02/report.md) and [manual steps](testing.md). Private workspace entry at http://127.0.0.1:3000/workspace. Use the owner role for website verification. The demo fixture has simulated responses. A live domain has not been tested. Owner accepted P02 locally.

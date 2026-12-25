@@ -6,7 +6,7 @@ import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { createOTP } from "@better-auth/utils/otp";
 import { base32 } from "@better-auth/utils/base32";
-import { googleConfig } from "../apps/api/google";
+import { googleConfig, googleIssue } from "../apps/api/google";
 
 const id = "123456-" + randomUUID() + ".apps.googleusercontent.com";
 const env = { GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: randomUUID() };
@@ -45,6 +45,18 @@ afterAll(async () => {
   await app?.close();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
+});
+it("diagnoses missing or malformed Google settings without returning credentials", () => {
+  expect(googleIssue({})).toBe("missing_both");
+  expect(googleIssue({ GOOGLE_CLIENT_ID: id })).toBe("missing_secret");
+  expect(googleIssue({ ...env, GOOGLE_CLIENT_ID: " " })).toBe("missing_id");
+  expect(googleIssue({ ...env, GOOGLE_CLIENT_ID: "invalid" })).toBe(
+    "invalid_id",
+  );
+  expect(googleIssue({ ...env, GOOGLE_CLIENT_SECRET: "mock" })).toBe(
+    "invalid_secret",
+  );
+  expect(googleIssue(env)).toBeNull();
 });
 it("requires both server credentials and a verified Google address", () => {
   expect(googleConfig({})).toBeUndefined();

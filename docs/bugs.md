@@ -14,3 +14,12 @@
 - Local SMTP greeting intermittently timed out. Switched delivery to the Mailpit Send API. Rate-limited test sign-ins honor Retry-After without disabling throttling.
 
 - Opening a password reset fragment in the same tab did not remount the sign-in screen. Handle hashchange as well as page load and assert the reset heading before submitting.
+
+## P02
+
+- A patched Cheerio selector chain crashed on a basic heading. Replaced it with direct parse5 traversal. The extractor tests cover headings, visible text and CTA links.
+- Navigation labels duplicated an offer. Removed label inference while retaining link traversal for navigation-only pages. A regression checks both the 20-page limit and depth two.
+- A hardcoded city in upload help appeared in a second workspace. The private API returned no shared facts. Replaced sample-specific help and kept the cross-workspace browser assertion.
+- The mobile refresh label wrapped inside the action button. Prevented the button from shrinking.
+
+Google configuration diagnostics now distinguish missing and malformed settings without reporting secrets. Verified preview reload in an isolated launcher fixture. The project .env had two blank Google fields during inspection.

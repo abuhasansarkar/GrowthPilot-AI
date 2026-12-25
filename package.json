@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run tests/unit.test.ts",
+    "test": "vitest run tests/unit.test.ts tests/crawl.test.ts",
     "test:integration": "vitest run tests/integration.test.ts tests/google.test.ts",
     "test:e2e": "playwright test",
     "build": "tsc -p tsconfig.server.json && next build apps/web --webpack",
@@ -33,6 +33,7 @@
     "clsx": "2.1.1",
     "dotenv": "18.0.10",
     "ioredis": "5.11.1",
+    "ipaddr.js": "2.5.0",
     "lucide-react": "1.96.0",
     "next": "16.5.3",
     "pg": "8.23.1",
@@ -40,9 +41,11 @@
     "react-dom": "19.3.1",
     "react-hook-form": "7.94.0",
     "reflect-metadata": "0.2.2",
+    "robots-parser": "3.1.2",
     "rxjs": "7.8.2",
     "tailwind-merge": "3.7.3",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "parse5": "8.1.1"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

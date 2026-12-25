@@ -13,3 +13,10 @@ P00 accepted in local commit 931150d. Added Better Auth, TOTP, session revocatio
 Added optional Google sign-in with verified profiles, explicit session MFA checks, token disposal and configuration-aware UI. No automatic account linking.
 
 Owner accepted P01 locally and authorized P02. Google live verification remains pending.
+
+## 2026-12-25 - P02
+
+P01 accepted and committed as 6ed4aeb. Added the authenticated Brand Hub, file proof, explicit crawl consent, restricted HTTP reader, local demo transport, BullMQ scanner, manual facts and text import, review, edit history and locking. Added migration 0004_brand_hub, tenant and crawl tests, responsive captures, and extended restore checks. No public crawl or live publishing during development.
+
+Added local preview API reload for Google settings and a regression test for configuration diagnostics.
+Owner accepted P02 locally.

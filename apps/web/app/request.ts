@@ -1,13 +1,17 @@
 export async function request<T = unknown>(
   path: string,
   data?: unknown,
+  revision?: number,
 ): Promise<T> {
   const response = await fetch(path, {
-    method: data ? "POST" : "GET",
+    method: revision ? "PATCH" : data ? "POST" : "GET",
     cache: "no-store",
     ...(data
       ? {
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(revision ? { "If-Match": '"' + revision + '"' } : {}),
+          },
           body: JSON.stringify(data),
         }
       : {}),

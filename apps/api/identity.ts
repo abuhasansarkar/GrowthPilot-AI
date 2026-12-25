@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { createAuthMiddleware, APIError } from "better-auth/api";
-import { googleConfig } from "./google";
+import { googleConfig, googleIssue } from "./google";
 import { twoFactor } from "better-auth/plugins";
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import { Pool } from "pg";
@@ -139,6 +139,8 @@ export async function identityHandler(req: Request, res: Response) {
     const session = await sessionInfo(fromNodeHeaders(req.headers));
     return res.json({
       googleEnabled: !!google,
+      googleIssue: googleIssue(process.env),
+      googleCallback: origin + "/api/auth/callback/google",
       challenge: session?.challenge ?? false,
       user:
         session && !session.challenge

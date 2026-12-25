@@ -25,3 +25,18 @@ Missing session returns 401. Wrong origin or insufficient permissions returns 40
 ## Google sign-in
 
 GET /api/auth/status returns googleEnabled, challenge and a minimal user profile only when allowed. POST /api/auth/google requires the application Origin, fixes provider, callback and scopes on the server and returns the authorization URL with state cookies. GET /api/auth/callback/google passes the state-bound code to Better Auth. With missing configuration the Google routes return 404. The generic social endpoint remains closed. Google sessions pending a second factor cannot read or write workspace data.
+
+## P02 Brand Hub
+
+All paths below use /v1/workspaces/{wid}. Authentication, membership and same-origin writes are required. Owners manage websites and fact state. Editors can submit manual sources. Other members have read access.
+
+| Method | Path               | Behavior                                                                                                                                                               |
+| ------ | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | /brand             | Site status, owner-only proof tokens, facts with original source and timestamp, ten recent runs with per-page reasons. No shared caching.                              |
+| POST   | /sites             | Previewed HTTPS url and locale (en-US or en-GB). Saves a challenge without crawling.                                                                                   |
+| POST   | /sites/{id}/verify | Check the exact plain text ownership file. Failure clears verification.                                                                                                |
+| POST   | /scans             | siteId and consent set to true. Returns 202 with runId and statusUrl. Poll /brand. Active duplicate returns 409.                                                       |
+| POST   | /brand/manual      | Send field, value and source, or filename and text for a UTF-8 .txt import.                                                                                            |
+| PATCH  | /facts/{id}        | Quoted revision in If-Match. Actions are edit with value, approve, lock, unlock, reject and restore. A stale revision returns 412. Locked facts reject edits with 409. |
+
+No external send operations. Source history shows queued, running, completed, partial or failed. A lost queue job expires after two minutes on the owner's next status check or scan attempt.

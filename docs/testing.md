@@ -21,3 +21,14 @@ Run node infra/migration-check.mjs against local Compose to replay P00 with an e
 ## Google OAuth
 
 Use pnpm test:integration for the local provider boundary tests. The Google code exchange and profile are simulated in Vitest. Browser tests intercept the provider redirect for cancellation. No live credentials are needed for these tests. After configuring a test OAuth client, open /account > Continue with Google. Verify a new Google account reaches /workspace, enroll MFA, sign out, repeat sign-in and confirm a code is required. Check cancel returns to the email form and an existing password identity cannot be auto-linked. Keep secrets and callback URLs containing codes out of evidence.
+
+## P02 website and review
+
+Use the private workspace screen after signing in. Registration, test mail and MFA steps are above. Use an owner account for scanning and an editor account for manual suggestions.
+
+1. Select a workspace and **Open Brand Hub**. Choose **Use local demo site**, **Add site**, **Verify ownership**, check the consent box and select **Scan website**. The approval control is disabled before consent. Source history polls the job and shows the per-URL outcomes.
+2. Expect seven pending facts. Confirm Driveway cleaning. Confirm Tampa, then Lock. Edit Brand voice and reject Audience. Rescan and refresh. Expect the manual edits, approvals, rejection and lock to persist. The scan remains partial because the fixture deliberately includes four failure cases.
+3. Choose a second workspace. Use **Add manual source** without registering a site. Save a fact with a reference or upload UTF-8 text with lines such as "Location: London" and "Tone: Calm". Check no facts from the first workspace appear.
+4. An unverified site returns 403 on scan, omitted consent returns 400, stale revisions return 412, and editing a locked fact returns 409. For network diagnostics inspect the site verification error and source history. Provide static HTML or plain text when robots, redirects or unsupported media prevent collection.
+
+Run pnpm test, pnpm test:integration, pnpm build and pnpm test:e2e, or pnpm verify. The latter stops and restarts project Redis for the outage test. Stop the preview first. Run node infra/migration-check.mjs to check the previous schema, role-scoped reads and a rejected cross-workspace foreign key in a temporary database. No live website is requested by the suite.

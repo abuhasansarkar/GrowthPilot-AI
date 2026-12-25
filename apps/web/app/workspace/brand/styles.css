@@ -1,0 +1,210 @@
+.hub-title button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.hub .wrap {
+  width: min(1160px, 93%);
+}
+.hub-title {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: center;
+  margin: 32px 0 24px;
+}
+.hub .kicker {
+  font-size: 12px;
+  color: #12685d;
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.hub-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.45fr);
+  gap: 22px;
+  align-items: start;
+}
+.hub .panel {
+  min-width: 0;
+  padding: 22px;
+}
+.hub .panel h2 {
+  margin-bottom: 6px;
+}
+.hub .panel p {
+  margin: 6px 0;
+}
+.hub select,
+.hub input {
+  background: white;
+  max-width: 100%;
+  width: 100%;
+  min-width: 0;
+}
+.hub details {
+  border-top: 1px solid #e3eae8;
+  margin-top: 14px;
+  padding-top: 14px;
+}
+.hub form {
+  margin-top: 15px;
+}
+.hub .source {
+  background: #eff8f6;
+  border-radius: 12px;
+  padding: 14px;
+}
+.hub small,
+.hub .result {
+  display: block;
+  font-size: 12px;
+  color: #526675;
+  line-height: 1.65;
+}
+.hub .result {
+  margin-top: 10px;
+  border-left: 2px solid #afd4ca;
+  padding-left: 10px;
+}
+.hub .result strong {
+  display: block;
+  color: #284958;
+}
+.hub label.consent {
+  flex-direction: row;
+  margin: 12px 0;
+  gap: 10px;
+  align-items: flex-start;
+  font-weight: 500;
+}
+.hub .consent input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: #087369;
+}
+.hub .tabs,
+.hub .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 14px;
+}
+.hub .tabs button {
+  font-weight: 600;
+  font-size: 13px;
+  padding: 8px 11px;
+  border: 1px solid #dce7e6;
+  border-radius: 9px;
+  cursor: pointer;
+  color: #37575e;
+}
+.hub .tabs button[aria-pressed="true"] {
+  background: #164450;
+  color: white;
+  border-color: #164450;
+}
+.hub .tabs span {
+  margin-left: 4px;
+}
+.hub .tools {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  margin-block: 16px;
+}
+.hub .tools label:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.hub .tools input {
+  font-size: 14px;
+  font-weight: 400;
+  padding: 10px;
+  border: 1px solid #a9bdbc;
+  border-radius: 9px;
+}
+.hub .tools button {
+  padding-bottom: 10px;
+}
+.hub article {
+  border-top: 1px solid #e3eae8;
+  padding: 18px 0;
+}
+.hub article:last-child {
+  padding-bottom: 0;
+}
+.hub h3 {
+  font-size: 19px;
+  font-weight: 650;
+  margin: 5px 0;
+  letter-spacing: -0.02em;
+}
+.hub .actions button {
+  font-size: 13px;
+  height: 35px;
+  padding: 0 12px;
+  gap: 6px;
+}
+.hub .pill {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 100px;
+}
+.hub .approved {
+  background: #def5e9;
+  color: #075c3b;
+}
+.hub .pending {
+  background: #fff1d4;
+  color: #784509;
+}
+.hub .rejected {
+  background: #f4e7ec;
+  color: #883043;
+}
+.hub .empty {
+  margin-top: 20px;
+  text-align: center;
+  padding: 48px 20px;
+  border-radius: 14px;
+  background: #f2f8f7;
+}
+.hub .empty svg {
+  margin: 0 auto 12px;
+  color: #14685e;
+}
+@media (max-width: 860px) {
+  .hub-grid {
+    grid-template-columns: 1fr;
+  }
+  .hub .panel {
+    padding: 16px;
+  }
+  .hub-title {
+    align-items: start;
+  }
+  .hub .tabs button {
+    padding: 6px;
+  }
+  .hub .actions button {
+    padding: 0 8px;
+  }
+  .hub .tools {
+    flex-wrap: wrap;
+  }
+  .hub .tools label:first-child {
+    min-width: 130px;
+  }
+  .hub-title button {
+    padding: 0 8px;
+  }
+  .hub .tools {
+    gap: 8px;
+  }
+}

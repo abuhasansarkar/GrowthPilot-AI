@@ -94,6 +94,129 @@ test.beforeEach(() => {
   expect(process.env.APP_ENV).toBe("local");
   expect(origin).toBe("http://127.0.0.1:3000");
 });
+test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async ({
+  page: p,
+}) => {
+  test.setTimeout(115000);
+  const password = randomUUID();
+  await register(p, email(), password);
+  await enroll(p, password);
+  const first = await create(p, "Harbor Wash", "Tampa");
+  const second = await create(p, "North Studio", "London");
+  await p.getByLabel("Active workspace").selectOption(first);
+  await expect(p.getByText("Tampa")).toBeVisible();
+  await p.getByRole("link", { name: /Open Brand Hub/ }).click();
+  await button(p, "Use local demo site").click();
+  await button(p, "Add site").click();
+  await expect(button(p, "Verify ownership")).toBeVisible();
+  const base = root + "/" + first;
+  const hub = async () => (await p.request.get(base + "/brand")).json();
+  const [{ id: siteId }] = (await hub()).sites;
+  const scan = async (consent: boolean) =>
+    p.request.post(base + "/scans", { headers, data: { siteId, consent } });
+  expect((await scan(true)).status()).toBe(403);
+  await button(p, "Verify ownership").click();
+  const check = p.getByRole("checkbox");
+  await expect(check).toBeVisible();
+  expect((await scan(false)).status()).toBe(400);
+  await check.check();
+  await button(p, "Scan website").click();
+  const row = (name: string) => p.getByRole("article", { name });
+  const offer = row("Offer · Driveway cleaning"),
+    city = row("Location · Tampa");
+  await expect(offer).toBeVisible({ timeout: 17000 });
+  await expect(p.getByText("Blocked by robots.txt")).toBeVisible();
+  await expect(p.getByText("Redirect blocked")).toBeVisible();
+  await expect(p.getByText("Not an HTML page")).toBeVisible();
+  await expect(p.getByText("Untrusted instructions detected")).toBeVisible();
+  const entries = (await hub()).facts;
+  expect(entries).toHaveLength(7);
+  expect(entries.every((f: { state: string }) => f.state === "pending")).toBe(
+    true,
+  );
+  const click = (name: string, action: string) =>
+    row(name).getByRole("button", { name: action, exact: true }).click();
+  await click("Offer · Driveway cleaning", "Confirm");
+  await expect(offer.getByText("Approved")).toBeVisible();
+  await click("Location · Tampa", "Confirm");
+  await click("Location · Tampa", "Lock");
+  await expect(city.getByText("Locked")).toBeVisible();
+  const tampa = (await hub()).facts.find(
+    (f: { value: string }) => f.value === "Tampa",
+  );
+  const edit = (wid: string, rev: number) =>
+    p.request.patch(root + "/" + wid + "/facts/" + tampa.id, {
+      headers: { origin, "If-Match": '"' + rev + '"' },
+      data: { action: "edit", value: "Changed" },
+    });
+  expect((await edit(first, tampa.revision)).status()).toBe(409);
+  expect((await edit(first, 1)).status()).toBe(412);
+  expect((await edit(second, tampa.revision)).status()).toBe(404);
+  await click("Brand voice · Friendly and practical", "Edit");
+  await p.getByLabel("Edit value").fill("Clear and helpful");
+  await button(p, "Save edit").click();
+  await expect(row("Brand voice · Clear and helpful")).toBeVisible();
+  await click("Audience · Homeowners", "Reject");
+  await expect(
+    row("Audience · Homeowners").getByText("Rejected"),
+  ).toBeVisible();
+  await check.check();
+  await button(p, "Rescan website").click();
+  await expect
+    .poll(
+      async () =>
+        (await hub()).runs.filter(
+          (r: { status: string }) => r.status === "partial",
+        ).length,
+      { timeout: 15000 },
+    )
+    .toBe(2);
+  await p.reload();
+  await expect(city.getByText("Locked")).toBeVisible();
+  await expect(row("Brand voice · Clear and helpful")).toBeVisible();
+  await expect(
+    row("Audience · Homeowners").getByText("Rejected"),
+  ).toBeVisible();
+  await expect(offer.getByText("Approved")).toBeVisible();
+  expect((await hub()).facts).toHaveLength(7);
+  for (const width of [360, 768, 1440]) {
+    await p.setViewportSize({ width, height: 940 });
+    expect(
+      await p.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await p.screenshot({
+      path: "docs/evidence/P02/brand-" + width + ".png",
+      fullPage: true,
+    });
+    expect(
+      (await new AxeBuilder({ page: p }).analyze()).violations.map((v) => [
+        v.id,
+        v.nodes.map((n) => n.target),
+      ]),
+    ).toEqual([]);
+  }
+  await p.goto("/workspace/brand/" + second);
+  await expect(button(p, "Add manual source")).toBeVisible();
+  expect(
+    (await (await p.request.get(root + "/" + second + "/brand")).json()).facts,
+  ).toEqual([]);
+  await button(p, "Add manual source").click();
+  await p.getByLabel("Fact value").fill("Studio portraits");
+  await p.getByLabel("Source or reference").fill("Owner interview");
+  await button(p, "Save manual fact").click();
+  await expect(row("Offer · Studio portraits")).toContainText(
+    "Owner interview",
+  );
+  await p.getByLabel("Plain text file").setInputFiles({
+    name: "notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Tone: Calm\nLocation: London"),
+  });
+  await button(p, "Import text").click();
+  await expect(row("Brand voice · Calm")).toContainText("notes.txt");
+  await expect(row("Location · London")).toBeVisible();
+  await expect(p.getByText("Tampa")).toHaveCount(0);
+});
 test("private workspaces, invitations, tenant isolation and ownership", async ({
   page: p,
   browser,
@@ -123,7 +246,7 @@ test("private workspaces, invitations, tenant isolation and ownership", async ({
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P01/workspace-" + width + ".png",
+      path: "docs/evidence/P02/workspace-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -152,6 +275,17 @@ test("private workspaces, invitations, tenant isolation and ownership", async ({
   await editor.goto(link);
   await button(editor, "Accept invitation").click();
   await expect(editor.getByText("Tampa")).toBeVisible();
+  expect(
+    (await editor.request.get(root + "/" + north + "/brand")).status(),
+  ).toBe(404);
+  expect(
+    (
+      await editor.request.post(root + "/" + harbor + "/sites", {
+        headers,
+        data: { url: "https://harbor-wash.test/", locale: "en-US" },
+      })
+    ).status(),
+  ).toBe(403);
   expect((await post(editor, { action: "accept", token })).status()).toBe(403);
   expect(
     (
@@ -323,7 +457,7 @@ test("Google button starts the redirect and cancellation preserves email sign-in
   await page.goto("/account");
   await expect(button(page, "Continue with Google")).toBeVisible();
   await page.screenshot({
-    path: "docs/evidence/P01/google-button-simulated.png",
+    path: "docs/evidence/P02/google-button-simulated.png",
     fullPage: true,
   });
   await button(page, "Continue with Google").click();
@@ -342,7 +476,7 @@ for (const width of [360, 768, 1440])
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await page.screenshot({
-      path: "docs/evidence/P01/account-" + width + ".png",
+      path: "docs/evidence/P02/account-" + width + ".png",
       fullPage: true,
     });
     expect(

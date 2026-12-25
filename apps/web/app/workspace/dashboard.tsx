@@ -259,6 +259,12 @@ export function Dashboard({ user }: { user: User }) {
                   <span>
                     {current.timezone} · {current.locale}
                   </span>
+                  <a
+                    className="mt-5 flex w-fit items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-teal-900"
+                    href={"/workspace/brand/" + current.id}
+                  >
+                    Open Brand Hub <span aria-hidden>→</span>
+                  </a>
                 </section>
                 <section className="panel">
                   <h2>

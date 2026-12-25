@@ -16,3 +16,9 @@ Better Auth uses user, account, session, verification and twoFactor tables. The 
 Deploy with pnpm migrate after backing up the database. Keep SESSION_SECRET stable and private. For rollback stop application processes, keep all database volumes and restore a reviewed pre-P01 snapshot into an isolated database for P00 commit 931150d. Do not drop identity tables or overwrite the only copy of account data.
 
 Migration 0003_google_identity adds session.google_mfa_verified, false by default. A PostgreSQL trigger discards access, refresh and ID tokens and expiry fields on Google account inserts and updates. Use pnpm migrate, preserve existing sessions and leave additive changes in place if reverting the application. Disable Google access first before rolling back to code without the MFA gate.
+
+## P02 ? 0004_brand_hub
+
+Sites store an HTTPS URL, locale, per-site proof token and verification outcome. crawl_runs records actor, website consent and status. Pages store the source label or URL, checksum, depth and failure reason. brand_facts keeps original and reviewed values, revision, lock, status and a composite reference to the source page. brand_versions records snapshots on owner changes. Every new table enforces RLS using both workspace and membership. A partial index prevents two simultaneous scans of one workspace.
+
+Use pnpm migrate and pnpm generate with the application stopped. The disposable migration test replays all four migrations and checks an earlier workspace and its owner. To roll back the app, stop scan submission, allow active scans to finish, stop the worker and run P01 commit 6ed4aeb with the additive schema retained. Preserve volumes and secrets. Use a separate restored database for destructive recovery rehearsal.

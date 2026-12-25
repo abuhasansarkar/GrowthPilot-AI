@@ -1,14 +1,23 @@
 import { z } from "zod";
-export function googleConfig(env: Record<string, string | undefined>) {
+export function googleIssue(env: Record<string, string | undefined>) {
   const clientId = env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = env.GOOGLE_CLIENT_SECRET?.trim();
+  if (!clientId && !clientSecret) return "missing_both";
+  if (!clientId) return "missing_id";
+  if (!clientSecret) return "missing_secret";
+  if (!/^\d+-[\w-]+\.apps\.googleusercontent\.com$/.test(clientId))
+    return "invalid_id";
   if (
-    !clientId ||
-    !clientSecret ||
-    !/^\d+-[\w-]+\.apps\.googleusercontent\.com$/.test(clientId) ||
-    /^(mock|example|replace|your[-_])/i.test(clientSecret)
+    /^(mock|example|replace|your[-_])/i.test(clientSecret) ||
+    /\s/.test(clientSecret)
   )
-    return undefined;
+    return "invalid_secret";
+  return null;
+}
+export function googleConfig(env: Record<string, string | undefined>) {
+  if (googleIssue(env)) return undefined;
+  const clientId = env.GOOGLE_CLIENT_ID!.trim();
+  const clientSecret = env.GOOGLE_CLIENT_SECRET!.trim();
   return {
     clientId,
     clientSecret,

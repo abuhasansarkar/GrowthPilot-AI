@@ -1,9 +1,11 @@
 import { spawn } from "node:child_process";
 import { parse } from "dotenv";
-import { readFileSync } from "node:fs";
+import { readFileSync, watchFile } from "node:fs";
 const config = { ...parse(readFileSync(".env")), ...process.env };
 const dev = !process.argv.includes("--preview");
-const children = [];
+const children = new Set();
+const googleKeys = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"];
+let api;
 function launch(args, keys) {
   const env = { ...process.env, NEXT_TELEMETRY_DISABLED: "1" };
   for (const key of [
@@ -18,8 +20,12 @@ function launch(args, keys) {
     delete env[key];
   for (const key of keys) if (config[key] !== undefined) env[key] = config[key];
   const child = spawn(process.execPath, args, { stdio: "inherit", env });
-  children.push(child);
-  child.on("exit", (code) => stop(code ?? 1));
+  children.add(child);
+  if (keys.includes("SESSION_SECRET")) api = child;
+  child.on("exit", (code) => {
+    if (children.delete(child)) stop(code ?? 1);
+  });
+  return child;
 }
 function stop(code) {
   for (const child of children) child.kill();
@@ -27,21 +33,14 @@ function stop(code) {
 }
 process.on("SIGINT", () => stop(0));
 process.on("SIGTERM", () => stop(0));
-for (const app of ["worker", "api"])
+function startService(app) {
   launch(
     dev
       ? ["--import", "tsx", "--watch", "apps/" + app + "/main.ts"]
       : ["dist/apps/" + app + "/main.js"],
     [
       "APP_ENV",
-      ...(app === "api"
-        ? [
-            "SESSION_SECRET",
-            "APP_URL",
-            "GOOGLE_CLIENT_ID",
-            "GOOGLE_CLIENT_SECRET",
-          ]
-        : []),
+      ...(app === "api" ? ["SESSION_SECRET", "APP_URL", ...googleKeys] : []),
       "API_URL",
       "DEMO_ENABLED",
       "LIVE_PUBLISH_ENABLED",
@@ -49,6 +48,28 @@ for (const app of ["worker", "api"])
       "REDIS_URL",
     ],
   );
+}
+for (const service of ["worker", "api"]) startService(service);
+// Reload only the local compiled API. Never pass OAuth credentials to Next or the worker.
+if (!dev && config.APP_ENV === "local") {
+  watchFile(".env", { interval: 1200 }, () => {
+    let next;
+    try {
+      next = { ...parse(readFileSync(".env")), ...process.env };
+    } catch {
+      return;
+    }
+    if (
+      !next.DATABASE_URL ||
+      !googleKeys.some((key) => config[key] !== next[key])
+    )
+      return;
+    for (const key of googleKeys) config[key] = next[key];
+    if (!children.delete(api)) return;
+    api.once("exit", () => startService("api"));
+    api.kill();
+  });
+}
 launch(
   [
     "node_modules/next/dist/bin/next",

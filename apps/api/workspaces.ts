@@ -19,29 +19,28 @@ import { randomUUID, createHash, randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { brand, change, type Change } from "../../packages/contracts/access";
-import { db } from "../../packages/db";
+import { transaction } from "../../packages/db";
 import { auth, sendLink, principal, origin, type Actor } from "./identity";
 import { limits } from "./limits";
 
 type Tx = Prisma.TransactionClient;
 const digest = (token: string) =>
   createHash("sha256").update(token).digest("hex");
-function parse<T>(shape: z.ZodType<T>, input: unknown) {
+export function parse<T>(shape: z.ZodType<T>, input: unknown) {
   const result = shape.safeParse(input);
   if (!result.success)
     throw new BadRequestException("Check the form fields and try again.");
   return result.data;
 }
-function scoped<T>(actor: Actor, id: string, run: (tx: Tx) => Promise<T>) {
+export function scoped<T>(
+  actor: Actor,
+  id: string,
+  run: (tx: Tx) => Promise<T>,
+) {
   if (id) parse(z.uuid(), id);
-  return db.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT set_config('app.actor',${actor.id},true),set_config('app.workspace_id',${id},true)`;
-    if (id)
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id},0))::text`;
-    return run(tx);
-  });
+  return transaction(actor.id, id, run);
 }
-async function member(tx: Tx, actor: Actor, id: string) {
+export async function member(tx: Tx, actor: Actor, id: string) {
   const row = await tx.memberships.findUnique({
     where: { workspace_id_user_id: { workspace_id: id, user_id: actor.id } },
   });
@@ -50,7 +49,7 @@ async function member(tx: Tx, actor: Actor, id: string) {
     throw new ForbiddenException("Enable MFA first");
   return row;
 }
-async function audit(
+export async function audit(
   tx: Tx,
   actor: Actor,
   workspace_id: string,

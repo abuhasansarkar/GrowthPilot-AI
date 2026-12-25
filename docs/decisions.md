@@ -7,3 +7,5 @@
 - [0002 Identity, RLS, MFA and billing boundaries](adr/0002-identity.md)
 
 - Google is an optional sign-in method only. Automatic linking by matching email is disabled. Existing password users keep their original login. Google-only users enroll MFA without a password and use an authenticator code for ownership transfer. A per-session gate protects Google users with MFA before workspace access.
+
+- [0003 Website control and fact review](adr/0003-brand-hub.md) records the verification method, parser choice and review policy.

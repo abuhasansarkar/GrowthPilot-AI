@@ -11,6 +11,13 @@ const titles = {
   totp: "Two-step verification",
   backup: "Use a recovery code",
 };
+const googleMessages = {
+  missing_both: "Both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are missing.",
+  missing_id: "GOOGLE_CLIENT_ID is missing.",
+  missing_secret: "GOOGLE_CLIENT_SECRET is missing.",
+  invalid_id: "Check the Google Web application client ID format.",
+  invalid_secret: "The client secret contains whitespace or a placeholder.",
+};
 type Mode = keyof typeof titles;
 const buttons = {
   login: "Sign in",
@@ -28,6 +35,7 @@ export default function Account() {
     [busy, setBusy] = useState(false);
   const [token, setToken] = useState("");
   const [google, setGoogle] = useState<boolean>();
+  const [setup, setSetup] = useState({ message: "", callback: "" });
   const [challenge, setChallenge] = useState(false);
   async function signInGoogle() {
     setBusy(true);
@@ -68,10 +76,17 @@ export default function Account() {
       void request<{
         user: unknown;
         googleEnabled: boolean;
+        googleIssue: keyof typeof googleMessages | null;
+        googleCallback: string;
         challenge: boolean;
       }>("/api/auth/status")
         .then((s) => {
           setGoogle(s.googleEnabled);
+          if (s.googleIssue)
+            setSetup({
+              message: googleMessages[s.googleIssue],
+              callback: s.googleCallback,
+            });
           if (s.challenge) {
             setChallenge(true);
             switchMode("totp");
@@ -252,14 +267,11 @@ export default function Account() {
                 <details className="border border-slate-200 p-3 rounded-lg">
                   <summary>Set up Google sign-in</summary>
                   <p className="mt-2">
-                    Google sign-in is unavailable on this server. Configure the
-                    Google web client in the local environment and restart the
-                    app.
+                    {setup.message} Save the web client settings in the project
+                    .env and refresh this page after the API restarts.
                   </p>
                   <p className="mt-2">Redirect URI</p>
-                  <code className="text-xs">
-                    {location.origin}/api/auth/callback/google
-                  </code>
+                  <code className="text-xs">{setup.callback}</code>
                 </details>
               )}
             </>

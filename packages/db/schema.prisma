@@ -9,21 +9,26 @@ datasource db {
 }
 
 model Workspace {
-  id              String          @id @map("workspace_id") @db.Uuid
+  id              String           @id @map("workspace_id") @db.Uuid
   name            String
   timezone        String
   locale          String
   service         String?
   city            String?
   cta             String?
-  revision        Int             @default(1)
-  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization_id String?         @db.Uuid
+  revision        Int              @default(1)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization_id String?          @db.Uuid
   access_events   access_events[]
+  brand_facts     brand_facts[]
+  brand_versions  brand_versions[]
+  crawl_runs      crawl_runs[]
   invitations     invitations[]
   memberships     memberships[]
-  organizations   organizations?  @relation(fields: [organization_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pages           pages[]
+  sites           sites[]
+  organizations   organizations?   @relation(fields: [organization_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@map("workspaces")
 }
@@ -101,16 +106,16 @@ model organizations {
 }
 
 model session {
-  google_mfa_verified Boolean @default(false)
-  id        String   @id
-  expiresAt DateTime @db.Timestamptz(6)
-  token     String   @unique
-  createdAt DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt DateTime @db.Timestamptz(6)
-  ipAddress String?
-  userAgent String?
-  userId    String
-  user      user     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id                  String   @id
+  expiresAt           DateTime @db.Timestamptz(6)
+  token               String   @unique
+  createdAt           DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime @db.Timestamptz(6)
+  ipAddress           String?
+  userAgent           String?
+  userId              String
+  google_mfa_verified Boolean  @default(false)
+  user                user     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([userId])
 }
@@ -130,16 +135,18 @@ model twoFactor {
 }
 
 model user {
-  id               String          @id
+  id               String           @id
   name             String
-  email            String          @unique
+  email            String           @unique
   emailVerified    Boolean
   image            String?
-  createdAt        DateTime        @default(now()) @db.Timestamptz(6)
-  updatedAt        DateTime        @default(now()) @db.Timestamptz(6)
+  createdAt        DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime         @default(now()) @db.Timestamptz(6)
   twoFactorEnabled Boolean?
   access_events    access_events[]
   account          account[]
+  brand_versions   brand_versions[]
+  crawl_runs       crawl_runs[]
   memberships      memberships[]
   organizations    organizations?
   session          session[]
@@ -155,4 +162,103 @@ model verification {
   updatedAt  DateTime @default(now()) @db.Timestamptz(6)
 
   @@index([identifier])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model brand_facts {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id   String           @db.Uuid
+  page_id        String           @db.Uuid
+  field          String
+  value          String
+  original       String
+  state          String           @default("pending")
+  locked         Boolean          @default(false)
+  edited         Boolean          @default(false)
+  created_at     DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime         @default(now()) @db.Timestamptz(6)
+  revision       Int              @default(1)
+  workspaces     Workspace        @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pages          pages            @relation(fields: [workspace_id, page_id], references: [workspace_id, id], onDelete: NoAction, onUpdate: NoAction)
+  brand_versions brand_versions[]
+
+  @@unique([workspace_id, field, original])
+  @@unique([workspace_id, id])
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model brand_versions {
+  id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id String      @db.Uuid
+  fact_id      String      @db.Uuid
+  revision     Int
+  actor        String
+  snapshot     Json
+  created_at   DateTime    @default(now()) @db.Timestamptz(6)
+  user         user        @relation(fields: [actor], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  brand_facts  brand_facts @relation(fields: [workspace_id, fact_id], references: [workspace_id, id], onDelete: NoAction, onUpdate: NoAction)
+  workspaces   Workspace   @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([workspace_id, fact_id, revision])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model crawl_runs {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id String    @db.Uuid
+  site_id      String?   @db.Uuid
+  actor        String
+  source       String
+  consent_at   DateTime? @db.Timestamptz(6)
+  status       String
+  reason       String?
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
+  revision     Int       @default(1)
+  user         user      @relation(fields: [actor], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  workspaces   Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sites        sites?    @relation(fields: [workspace_id, site_id], references: [workspace_id, id], onDelete: NoAction, onUpdate: NoAction)
+  pages        pages[]
+
+  @@unique([workspace_id, id])
+  @@index([workspace_id, created_at(sort: Desc)], map: "runs_latest")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model pages {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id String        @db.Uuid
+  run_id       String        @db.Uuid
+  url          String
+  depth        Int
+  reason       String?
+  checksum     String?
+  created_at   DateTime      @default(now()) @db.Timestamptz(6)
+  brand_facts  brand_facts[]
+  workspaces   Workspace     @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  crawl_runs   crawl_runs    @relation(fields: [workspace_id, run_id], references: [workspace_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([workspace_id, id])
+  @@index([workspace_id, run_id], map: "pages_run")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model sites {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id String       @db.Uuid
+  url          String
+  locale       String
+  challenge    String
+  verified_at  DateTime?    @db.Timestamptz(6)
+  reason       String?
+  created_at   DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime     @default(now()) @db.Timestamptz(6)
+  revision     Int          @default(1)
+  crawl_runs   crawl_runs[]
+  workspaces   Workspace    @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([workspace_id, id])
+  @@unique([workspace_id, url])
 }
