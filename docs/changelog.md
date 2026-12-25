@@ -42,3 +42,7 @@ P07 adds Facebook Page OAuth, scoped account picker, encrypted token storage, ma
 P07 also adds owner reconciliation of interrupted and uncertain Facebook deliveries, release of stuck WordPress deliveries, and accurate privacy, disconnect and deletion text.
 
 Owner accepted P07 locally.
+
+P08 adds the calendar, scheduled Facebook delivery, simulated scheduled WordPress publishing, article-dependent posts, pause and resume, retries and handling of interrupted sends.
+
+Owner accepted P08 locally.

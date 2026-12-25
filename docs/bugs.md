@@ -35,3 +35,5 @@ P06 fixed a Playwright selector for the Category and Tag dropdowns by using thei
 P07 limitations: first 100 managed Pages only, interactive reconnect at expiry, and manual reconciliation after unknown outcomes. Provider verification remains blocked. Simulated Page IDs and receipts never count as live evidence.
 
 P07 fixed a delivery that stayed in sending after an interruption and blocked the review, Studio saves and Page changes. The owner can release it after five minutes, then record what the Page shows. Nothing is resent automatically. Covered in tests/unit.test.ts and tests/identity.spec.ts. The policy pages wrongly said no social tokens were stored. Corrected, with a check in tests/preview.spec.ts. WordPress uncertain outcomes still need manual inspection and have no closing action.
+
+P08: after moving a delivery the reschedule form kept the earlier date, so saving would have moved it back. Found in a screenshot and covered in tests/identity.spec.ts. A Facebook connection failure before posting was treated as unknown. It is now a safe retry.

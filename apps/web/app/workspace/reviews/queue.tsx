@@ -41,7 +41,8 @@ export function ReviewQueue({
     [cat, category] = useState(""),
     [tag, label] = useState(""),
     [note, comment] = useState(""),
-    [thread, reply] = useState("");
+    [thread, reply] = useState(""),
+    [linked, link] = useState(false);
   useEffect(() => {
     let active = true;
     request<QueueData>(root)
@@ -68,6 +69,11 @@ export function ReviewQueue({
   const version = studio?.versions[0],
     item = version?.snapshot.items[slot];
   const owner = queue?.role === "owner";
+  const article =
+    item?.channel === "Facebook" && social?.page
+      ? (version?.snapshot.items.findIndex((v) => v.channel === "WordPress") ??
+        -1)
+      : -1;
   const rows = queue?.rows ?? [];
   const row = rows.find((r) => r.id === selected) ?? rows[0];
   const assigned = row && queue?.membership === row.reviewer;
@@ -116,6 +122,7 @@ export function ReviewQueue({
           item?.channel === "Facebook"
             ? (social?.page ?? undefined)
             : undefined,
+        article: linked && article >= 0 ? article : undefined,
         target,
       });
       await refresh();
@@ -153,7 +160,8 @@ export function ReviewQueue({
   const demo = target?.site === "https://wordpress-staging.test";
   return (
     <main className="planner reviews">
-      <a href="/workspace">Workspace</a>
+      <a href="/workspace">Workspace</a> /{" "}
+      <a href={"/workspace/calendar/" + wid}>Calendar</a>
       {campaign && (
         <>
           {" "}
@@ -349,6 +357,16 @@ export function ReviewQueue({
                       ? social.page.name + " / " + social.page.id
                       : "HTML export only"}
                 </p>
+                {owner && article >= 0 && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={linked}
+                      onChange={(e) => link(e.target.checked)}
+                    />{" "}
+                    Link to the WordPress article once it is published
+                  </label>
+                )}
                 <Button onClick={submit}>Submit selected</Button>
               </section>
             )}
@@ -534,7 +552,12 @@ export function ReviewQueue({
                         .map((p) => p.content[0]?.text)
                         .join("\n\n")}
                     </p>
-                    <p>{row.snapshot.item.cta}</p>
+                    <p>
+                      {row.snapshot.article
+                        ? "Links to the published address of: " +
+                          row.snapshot.article.title
+                        : row.snapshot.item.cta}
+                    </p>
                   </div>
                   {owner &&
                     row.state === "approved" &&

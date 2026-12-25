@@ -44,6 +44,7 @@ INSERT INTO memberships(workspace_id,user_id,role) SELECT workspace_id,'test','o
   migrate("0008_reviews");
   migrate("0009_review_guards");
   migrate("0010_social");
+  migrate("0011_calendar");
   sql(`INSERT INTO sites(workspace_id,url,locale,challenge) SELECT workspace_id,'https://example.test/','en-US','demo' FROM workspaces;
     INSERT INTO workspaces(workspace_id,name,timezone,locale,updated_at,organization_id)
     SELECT gen_random_uuid(),'Other brand','UTC','en-US',now(),id FROM organizations;`);
@@ -88,6 +89,28 @@ SELECT c.workspace_id,c.id,1,row_number() OVER()::int,m.id,'fixture','{}','[]' F
   assert.equal(connectionCount("test", second), "0");
   assert.equal(connectionCount("test", first), "1");
   assert.equal(campaignCount("review", first), "0");
+  sql(`INSERT INTO publications(workspace_id,review_id,actor,status,local,timezone,due_utc) SELECT workspace_id,id,'test','scheduled','2030-01-08T10:00','UTC',now() FROM reviews;
+INSERT INTO outbox(publication_id,workspace_id,state,next_attempt) SELECT id,workspace_id,'ready',now() FROM publications;`);
+  const count = (table, actor, w, extra = "") =>
+    sql(
+      `SET ROLE gp_runtime; SET app.actor='${actor}'; SET app.workspace_id='${w}'; ${extra} SELECT count(*) FROM ${table}`,
+    );
+  assert.equal(count("publications", "test", first), "2");
+  assert.equal(count("publications", "review", first), "1");
+  assert.equal(count("publications", "test", second), "0");
+  assert.equal(count("publications", "nonmember", first), "0");
+  assert.equal(count("outbox", "nonmember", first), "0");
+  // The dispatcher sees identifiers only, never scheduled content.
+  const dispatcher = "SET app.dispatcher='on';";
+  assert.notEqual(count("outbox", "", first, dispatcher), "0");
+  assert.equal(count("publications", "", first, dispatcher), "0");
+  assert.throws(
+    () =>
+      sql(
+        "INSERT INTO publications(workspace_id,review_id,actor,status,local,timezone,due_utc) SELECT workspace_id,review_id,actor,'scheduled',local,timezone,now() FROM publications",
+      ),
+    (err) => String(err.stderr).includes("duplicate key"),
+  );
   sql("DELETE FROM memberships WHERE user_id='review'");
   assert.equal(visible("review"), "0");
   assert.equal(campaignCount("test", first), "1");

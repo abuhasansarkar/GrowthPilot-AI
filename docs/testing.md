@@ -64,3 +64,13 @@ Follow P02 step 1. Open SEO audit. Expect four findings including Noindex on /qu
 Follow P05 through a saved Facebook variant and optionally attach a rights-confirmed graphic. Select Send for review. In the Facebook Page panel choose Connect simulated Page, then Harbor Wash. Check Page health, confirm the Page shown for the item, Submit selected and Approve selected. Reconnect to North Studio and confirm the wrong account warning. Reconnect Harbor Wash, then Simulate Facebook send. Confirm one labeled receipt, export its JSON and use Export caption. Try Disconnect Page, reconnect and test revocation only with the simulation. Stop preview before pnpm verify. See [Meta setup and live limitations](providers.md#p07-facebook-pages).
 
 The stuck delivery path needs an interrupted send, so it is covered by the browser suite. Compare the reconcile screenshots in docs/evidence/P07.
+
+## P08 owner check
+
+Stop any preview before running the integration suite, because its worker would take the test deliveries.
+
+1. Follow P07 to connect the simulated Harbor Wash Page. In Approval queue, approve one WordPress article and choose Simulate Create staging draft. Approve two Facebook posts. For one, tick Link to the WordPress article before submitting.
+2. Open Calendar. Schedule the items with Use planned time, Find next free slot or an exact time. Local time and UTC are both shown. The linked post reads Waiting for article.
+3. Drag an item to another day in Month or Week, or open it and use One day later. In List, select one item and cancel it.
+4. Set the other two a few minutes ahead, the article first. Restart the preview and wait. Each should be confirmed once. The cancelled one stays cancelled.
+5. Try Pause all, let a time pass, then Resume deliveries. For clock changes use a workspace in America/New_York: 2030-03-10 02:30 does not exist and 2030-11-03 01:30 happens twice.

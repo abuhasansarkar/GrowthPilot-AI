@@ -51,3 +51,7 @@ Run pnpm migrate and pnpm generate before building. Open [Workspace](http://127.
 ## P07 Facebook Page
 
 Run pnpm migrate and pnpm generate. In [Workspace](http://127.0.0.1:3000/workspace), open Approval queue for connection management. To submit an item, open a saved Facebook variant in Studio and choose Send for review. Follow [local steps](docs/testing.md#p07-owner-check) and [provider setup](docs/providers.md#p07-facebook-pages). [Evidence](docs/evidence/P07/report.md). Instagram remains export-only.
+
+## P08 Calendar
+
+Run pnpm migrate and pnpm generate before building. In [Workspace](http://127.0.0.1:3000/workspace) open Calendar to schedule approved items. See [owner check](docs/testing.md#p08-owner-check) and [evidence](docs/evidence/P08/report.md). Live delivery stays disabled.

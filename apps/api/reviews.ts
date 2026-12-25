@@ -16,7 +16,13 @@ import type { Request } from "express";
 import { randomUUID, createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { selected } from "./social";
+import {
+  connection,
+  graphic,
+  Held,
+  preparePage,
+} from "../../packages/db/delivery";
+import { pending } from "../../packages/contracts/calendar";
 import {
   post as sendPage,
   FacebookError,
@@ -24,7 +30,6 @@ import {
 import { principal } from "./identity";
 import { member, scoped, audit, parse } from "./workspaces";
 import { settings } from "../../packages/providers";
-import { renderGraphic } from "../../packages/providers/graphics";
 import {
   auth,
   submit,
@@ -49,6 +54,14 @@ import {
 import { pack } from "../../packages/contracts/studio";
 import type { Snapshot } from "../../packages/contracts/planner";
 type Tx = Prisma.TransactionClient;
+async function conflict<T>(run: () => Promise<T>) {
+  try {
+    return await run();
+  } catch (e) {
+    if (e instanceof Held) throw new ConflictException(e.message);
+    throw e;
+  }
+}
 const staging = (id: string) =>
   process.env.WP_STAGING_WORKSPACE === id
     ? (process.env.WP_STAGING_ORIGIN ?? "")
@@ -83,22 +96,15 @@ async function getRow(tx: Tx, workspace_id: string, id: string) {
   if (!row) throw new NotFoundException();
   return row as unknown as Review;
 }
-async function graphic(tx: Tx, wid: string, r: Review) {
-  const g = r.snapshot.item.graphic;
-  if (!g) return;
-  const assets = await tx.studio_assets.findMany({
-    where: {
-      workspace_id: wid,
-      campaign_id: r.campaign_id,
-      id: { in: r.snapshot.item.assetIds },
-      rights: true,
-    },
-  });
-  const photo = assets.find((a) => a.id === g.photo),
-    logo = assets.find((a) => a.id === g.logo);
-  if (!photo || (g.logo && !logo))
-    throw new ConflictException("Missing image rights.");
-  return renderGraphic(g, photo.image, logo?.image);
+async function unscheduled(tx: Tx, workspace_id: string, review_id: string) {
+  if (
+    await tx.publications.count({
+      where: { workspace_id, review_id, status: { in: pending } },
+    })
+  )
+    throw new ConflictException(
+      "This item is scheduled. Cancel its schedule before sending manually.",
+    );
 }
 @Controller("v1/workspaces/:wid/reviews")
 export class Reviews {
@@ -139,11 +145,8 @@ export class Reviews {
     const actor = await principal(req);
     return scoped(actor, id, async (tx) => {
       await member(tx, actor, id);
-      const png = await graphic(
-        tx,
-        id,
-        await getRow(tx, id, parse(z.uuid(), rid)),
-      );
+      const r = await getRow(tx, id, parse(z.uuid(), rid));
+      const png = await conflict(() => graphic(tx, id, r));
       if (!png) throw new NotFoundException();
       return new StreamableFile(png, { type: "image/png" });
     });
@@ -227,11 +230,9 @@ export class Reviews {
       if (input.facebook) {
         if (m.role !== "owner" || item.channel !== "Facebook" || target)
           throw new ForbiddenException();
-        const account = await selected(
-          tx,
-          workspace_id,
-          actor.id,
-          input.facebook,
+        const page = input.facebook;
+        const account = await conflict(() =>
+          connection(tx, workspace_id, actor.id, page),
         );
         if (!account.simulated && new URL(item.cta).hostname.endsWith(".test"))
           throw new ConflictException(
@@ -243,8 +244,16 @@ export class Reviews {
           simulated: account.simulated,
         };
       }
+      let article;
+      if (input.article !== undefined) {
+        const linked = pack.parse(version.snapshot).items[input.article];
+        if (!facebook || linked?.channel !== "WordPress")
+          throw new BadRequestException("Choose a WordPress article to link.");
+        article = { slot: input.article, title: linked.title };
+      }
       const snapshot = {
         ...(facebook ? { facebook } : {}),
+        ...(article ? { article } : {}),
         item,
         target,
         time: campaign.brief.time,
@@ -304,38 +313,12 @@ export class Reviews {
         throw new ConflictException(
           "Already attempted. Refresh and reconcile before resending.",
         );
-      const account = await selected(tx, id, actor.id, facebook, true);
-      if (
-        !(await tx.memberships.count({
-          where: {
-            workspace_id: id,
-            id: r.reviewer,
-            role: { in: ["owner", "reviewer"] },
-          },
-        })) ||
-        !(await tx.brand_facts.count({
-          where: {
-            workspace_id: id,
-            id: item.claimSourceMap.service,
-            revision: item.sourceVersion,
-            state: "approved",
-          },
-        }))
-      )
-        throw new ConflictException("Review or source changed.");
-      if (
-        await tx.reviews.count({
-          where: {
-            workspace_id: id,
-            campaign_id: r.campaign_id,
-            slot: r.slot,
-            id: { not: r.id },
-            delivery: { path: ["status"], not: "paused" },
-          },
-        })
-      )
-        throw new ConflictException("Earlier delivery exists. Check history.");
-      const png = await graphic(tx, id, r);
+      await unscheduled(tx, id, r.id);
+      const ready = await conflict(() => preparePage(tx, id, actor.id, r));
+      if (!ready)
+        throw new ConflictException(
+          "The linked WordPress article is not published yet.",
+        );
       await tx.reviews.update({
         where: { id: r.id },
         data: {
@@ -345,7 +328,7 @@ export class Reviews {
           history: [...r.history, event(actor.id, "facebook_send")],
         },
       });
-      return { account, facebook, item, png };
+      return ready;
     });
     if (job.receipt) return job.receipt;
     let delivery: Delivery;
@@ -443,6 +426,38 @@ export class Reviews {
           ],
         },
       });
+      const active = { workspace_id: id, review_id: r.id };
+      const scheduled = await tx.publications.findFirst({
+        where: { ...active, status: { in: ["sending", "uncertain"] } },
+      });
+      if (scheduled) {
+        await tx.publications.update({
+          where: { id: scheduled.id },
+          data: {
+            status: release
+              ? "uncertain"
+              : input.outcome === "sent"
+                ? "resolved"
+                : "blocked",
+            reason: delivery.reason,
+            attempt: null,
+            revision: { increment: 1 },
+            updated_at: new Date(),
+            history: [
+              ...(scheduled.history as Prisma.InputJsonArray),
+              {
+                at: new Date().toISOString(),
+                action: "reconcile_" + input.outcome,
+                text: delivery.reason ?? "",
+              },
+            ],
+          },
+        });
+        await tx.outbox.update({
+          where: { publication_id: scheduled.id },
+          data: { state: "done", lease_token: null },
+        });
+      }
       await audit(tx, actor, id, "reconcile_" + input.outcome, r.id);
       return { ok: true };
     });
@@ -486,6 +501,7 @@ export class Reviews {
           unresolved(r.history).length
         )
           throw new ForbiddenException();
+        await unscheduled(tx, id, r.id);
         const site = destination(id, input.auth);
         if (
           site !== r.snapshot.target.site ||
@@ -553,7 +569,8 @@ export class Reviews {
           throw new ConflictException(
             "Service approval changed. Rebuild the campaign.",
           );
-        const png = op === "draft" ? await graphic(tx, id, r) : undefined;
+        const png =
+          op === "draft" ? await conflict(() => graphic(tx, id, r)) : undefined;
         await tx.reviews.update({
           where: { id: r.id },
           data: { ...update, delivery: { ...r.delivery, status: "sending" } },

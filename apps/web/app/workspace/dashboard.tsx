@@ -273,6 +273,14 @@ export function Dashboard({ user }: { user: User }) {
                       Approval queue
                     </a>
                   )}
+                  {current.role !== "viewer" && (
+                    <a
+                      className="mt-4 block font-semibold underline"
+                      href={"/workspace/calendar/" + current.id}
+                    >
+                      Calendar
+                    </a>
+                  )}
                   {["owner", "editor"].includes(current.role) && (
                     <a
                       className="mt-4 block font-semibold underline"

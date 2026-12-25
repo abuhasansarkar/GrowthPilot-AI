@@ -32,16 +32,14 @@ import {
 } from "../../packages/providers/facebook";
 import type { PageIdentity } from "../../packages/contracts/social";
 import type { Prisma } from "@prisma/client";
+import { pageAllowed } from "../../packages/db/delivery";
 const callback = origin + "/v1/facebook/callback";
 const demo = settings().DEMO_ENABLED;
 function configured(w: string) {
   return !!(
-    !demo &&
+    pageAllowed(w) &&
     /^\d+$/.test(process.env.META_APP_ID ?? "") &&
-    process.env.META_APP_SECRET &&
-    process.env.META_TEST_WORKSPACE === w &&
-    /^\d+$/.test(process.env.META_TEST_PAGE_ID ?? "") &&
-    Buffer.from(process.env.META_TOKEN_KEY ?? "", "base64").length === 32
+    process.env.META_APP_SECRET
   );
 }
 function key(simulated: boolean) {
@@ -73,33 +71,6 @@ function error(e: unknown) {
   return e instanceof FacebookError
     ? e.message
     : "Connection failed. Reconnect Facebook.";
-}
-export async function selected(
-  tx: Tx,
-  w: string,
-  actor: string,
-  expected: PageIdentity,
-  send = false,
-) {
-  const row = await tx.social_connections.findUnique({
-    where: { workspace_id: w },
-  });
-  if (!row?.secret || row.actor !== actor)
-    throw new ConflictException("Reconnect the approved Page.");
-  if (row.page_id !== expected.id || row.simulated !== expected.simulated)
-    throw new ConflictException(
-      "Wrong account. Reconnect the approved Page or request a new approval.",
-    );
-  if (
-    !row.simulated &&
-    (!configured(w) ||
-      row.page_id !== process.env.META_TEST_PAGE_ID ||
-      (send &&
-        (!settings().LIVE_PUBLISH_ENABLED ||
-          process.env.META_TEST_SEND !== "true")))
-  )
-    throw new ForbiddenException("Test Page delivery disabled.");
-  return unseal<Account>(row.secret, w + ":" + actor, key(row.simulated));
 }
 @Controller("v1/facebook")
 export class Social {

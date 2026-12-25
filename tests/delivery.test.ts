@@ -1,0 +1,386 @@
+import "dotenv/config";
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
+import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import { claim, processDelivery } from "../apps/worker/delivery";
+import { db } from "../packages/db";
+import { FacebookError } from "../packages/providers/facebook";
+import type { Delivery } from "../packages/contracts/review";
+// Stop any preview first. A running worker would claim these rows.
+const admin = new Pool({
+  connectionString: process.env.MIGRATION_DATABASE_URL,
+});
+const user = randomUUID(),
+  workspace = randomUUID(),
+  site = "https://wordpress-staging.test";
+let fact = "",
+  reviewer = "";
+const one = async (sql: string, values: unknown[] = []) =>
+  (await admin.query(sql, values)).rows[0];
+beforeAll(async () => {
+  expect(process.env.APP_ENV).toBe("local");
+  await admin.query(
+    `INSERT INTO "user"(id,name,email,"emailVerified","twoFactorEnabled") VALUES($1,'Demo','${user}@example.test',true,true)`,
+    [user],
+  );
+  const org = await one(
+    "INSERT INTO organizations(payer) VALUES($1) RETURNING id",
+    [user],
+  );
+  await admin.query(
+    "INSERT INTO workspaces(workspace_id,name,timezone,locale,updated_at,organization_id) VALUES($1,'Delivery fixture','UTC','en-US',now(),$2)",
+    [workspace, org.id],
+  );
+  reviewer = (
+    await one(
+      "INSERT INTO memberships(workspace_id,user_id,role) VALUES($1,$2,'owner') RETURNING id",
+      [workspace, user],
+    )
+  ).id;
+  const run = await one(
+    "INSERT INTO crawl_runs(workspace_id,actor,source,status) VALUES($1,$2,'fixture','completed') RETURNING id",
+    [workspace, user],
+  );
+  const page = await one(
+    "INSERT INTO pages(workspace_id,run_id,url,depth) VALUES($1,$2,'fixture',0) RETURNING id",
+    [workspace, run.id],
+  );
+  fact = (
+    await one(
+      "INSERT INTO brand_facts(workspace_id,page_id,field,value,original,state) VALUES($1,$2,'offer','Cleaning','Cleaning','approved') RETURNING id",
+      [workspace, page.id],
+    )
+  ).id;
+  await admin.query(
+    "INSERT INTO social_connections(workspace_id,actor,simulated,page_id,page_name,secret,scopes,health,expires_at) VALUES($1,$2,true,'demo-0','Harbor','fixture','{}','Healthy',now()+interval '1 day')",
+    [workspace, user],
+  );
+});
+beforeEach(async () => {
+  await admin.query("DELETE FROM delivery_controls WHERE workspace_id=$1", [
+    workspace,
+  ]);
+  await admin.query("UPDATE outbox SET state='done' WHERE workspace_id=$1", [
+    workspace,
+  ]);
+});
+afterAll(async () => {
+  await admin.query("UPDATE outbox SET state='done' WHERE workspace_id=$1", [
+    workspace,
+  ]);
+  await admin.end();
+  await db.$disconnect();
+});
+async function campaign() {
+  const { id } = await one(
+    "INSERT INTO campaigns(workspace_id,snapshot) VALUES($1,'{}') RETURNING id",
+    [workspace],
+  );
+  await admin.query(
+    "INSERT INTO studio_versions(workspace_id,campaign_id,revision,campaign_revision,author,snapshot,hash) VALUES($1,$2,1,1,$3,'{}','fixture')",
+    [workspace, id, user],
+  );
+  return id as string;
+}
+async function approved(
+  cid: string,
+  slot: number,
+  extra = {},
+  delivery?: object,
+) {
+  const text = (value: string) => [
+    { type: "paragraph", content: [{ type: "text", text: value }] },
+  ];
+  const snapshot = {
+    item: {
+      channel: "Facebook",
+      title: "Item " + slot,
+      blocks: { type: "doc", content: text("Ask about access.") },
+      claimSourceMap: { service: fact },
+      sourceVersion: 1,
+      assetIds: [],
+      cta: "https://harbor-wash.test/quote",
+      graphic: null,
+    },
+    target: null,
+    facebook: { id: "demo-0", name: "Harbor", simulated: true },
+    time: "10:00",
+    timezone: "UTC",
+    ...extra,
+  };
+  return (
+    await one(
+      "INSERT INTO reviews(workspace_id,campaign_id,revision,slot,reviewer,hash,snapshot,history,state,delivery) VALUES($1,$2,1,$3,$4,'fixture',$5,'[]','approved',$6) RETURNING id",
+      [
+        workspace,
+        cid,
+        slot,
+        reviewer,
+        snapshot,
+        delivery ? JSON.stringify(delivery) : null,
+      ],
+    )
+  ).id as string;
+}
+async function due(review: string, status = "scheduled", ago = "1 second") {
+  const { id } = await one(
+    "INSERT INTO publications(workspace_id,review_id,actor,status,local,timezone,due_utc) VALUES($1,$2,$3,$4,'2030-01-08T10:00','UTC',now()-$5::interval) RETURNING id",
+    [workspace, review, user, status, ago],
+  );
+  await admin.query(
+    "INSERT INTO outbox(publication_id,workspace_id,state,next_attempt) VALUES($1,$2,'ready',now()-interval '1 second')",
+    [id, workspace],
+  );
+  return id as string;
+}
+const read = (id: string) =>
+  one(
+    "SELECT p.*,o.state,o.attempts,o.next_attempt,r.delivery,r.history AS log FROM publications p JOIN outbox o ON o.publication_id=p.id JOIN reviews r ON r.id=p.review_id WHERE p.id=$1",
+    [id],
+  );
+const receipt = (): Delivery => ({
+  status: "published",
+  receipt: {
+    page: { id: "demo-0", name: "Harbor", simulated: true },
+    remoteId: "sim-" + randomUUID(),
+    permalink: null,
+    at: new Date().toISOString(),
+    kind: "link",
+    simulated: true,
+  },
+});
+it("sends each job once with two dispatchers and duplicated jobs", async () => {
+  const cid = await campaign(),
+    ids: string[] = [];
+  for (let slot = 0; slot < 10; slot++)
+    ids.push(await due(await approved(cid, slot)));
+  const jobs = (
+    await Promise.all([claim(workspace, 7), claim(workspace, 7)])
+  ).flat();
+  expect(new Set(jobs.map((j) => j.publication)).size).toBe(10);
+  expect(jobs).toHaveLength(10);
+  let sent = 0;
+  for (const job of jobs)
+    await Promise.all(
+      [job, job].map((j) =>
+        processDelivery(j, async () => {
+          sent++;
+          return receipt();
+        }),
+      ),
+    );
+  expect(sent).toBe(10);
+  for (const id of ids)
+    expect(await read(id)).toMatchObject({
+      status: "confirmed",
+      state: "done",
+    });
+  expect(await claim(workspace)).toEqual([]);
+}, 30000);
+it("holds a send whose worker stalled, then accepts late evidence", async () => {
+  const cid = await campaign();
+  const id = await due(await approved(cid, 0)),
+    other = await due(await approved(cid, 1));
+  const jobs = await claim(workspace);
+  const job = jobs.find((j) => j.publication === id)!;
+  let sent = 0,
+    release = () => {};
+  const started = new Promise<void>((ready) => {
+    release = ready;
+  });
+  let answer: (d: Delivery) => void = () => {};
+  const running = processDelivery(job, () => {
+    sent++;
+    release();
+    return new Promise((done) => (answer = done));
+  });
+  await started;
+  await admin.query(
+    "UPDATE outbox SET lease_until=now()-interval '1 second' WHERE publication_id=$1",
+    [id],
+  );
+  const [again] = await claim(workspace);
+  expect(again!.publication).toBe(id);
+  await processDelivery(again, async () => {
+    sent++;
+    return receipt();
+  });
+  expect(await read(id)).toMatchObject({
+    status: "uncertain",
+    state: "done",
+    delivery: { status: "uncertain" },
+  });
+  // The rest of the workspace waits for the owner.
+  await processDelivery(
+    jobs.find((j) => j.publication === other),
+    async () => {
+      sent++;
+      return receipt();
+    },
+  );
+  expect(await read(other)).toMatchObject({
+    status: "scheduled",
+    state: "ready",
+  });
+  expect(sent).toBe(1);
+  answer(receipt());
+  await running;
+  expect(await read(id)).toMatchObject({
+    status: "confirmed",
+    delivery: { status: "published" },
+  });
+});
+it("never sends a cancelled, revoked, late, expired or reassigned item", async () => {
+  const cid = await campaign();
+  const never = async () => {
+    throw Error("Unexpected send");
+  };
+  const run = async () => {
+    for (const job of await claim(workspace)) await processDelivery(job, never);
+  };
+  const cancelled = await due(await approved(cid, 0));
+  const jobs = await claim(workspace);
+  await admin.query("UPDATE publications SET status='cancelled' WHERE id=$1", [
+    cancelled,
+  ]);
+  for (const job of jobs) await processDelivery(job, never);
+  expect((await read(cancelled)).status).toBe("cancelled");
+  const review = await approved(cid, 1);
+  const revoked = await due(review);
+  await admin.query("UPDATE reviews SET state='revoked' WHERE id=$1", [review]);
+  expect(await read(revoked)).toMatchObject({
+    status: "blocked",
+    state: "done",
+  });
+  const late = await due(await approved(cid, 2), "scheduled", "7 hours");
+  await run();
+  expect((await read(late)).reason).toMatch(/six hours/);
+  await admin.query(
+    "UPDATE social_connections SET expires_at=now()-interval '1 minute' WHERE workspace_id=$1",
+    [workspace],
+  );
+  const expired = await due(await approved(cid, 3));
+  await run();
+  await admin.query(
+    "UPDATE social_connections SET expires_at=now()+interval '1 day' WHERE workspace_id=$1",
+    [workspace],
+  );
+  expect(await read(expired)).toMatchObject({ status: "blocked" });
+  expect((await read(expired)).reason).toMatch(/Expired/);
+  await admin.query('UPDATE "user" SET "twoFactorEnabled"=false WHERE id=$1', [
+    user,
+  ]);
+  const unowned = await due(await approved(cid, 4));
+  await run();
+  await admin.query('UPDATE "user" SET "twoFactorEnabled"=true WHERE id=$1', [
+    user,
+  ]);
+  expect((await read(unowned)).reason).toMatch(/Owner access changed/);
+});
+it("waits for the article and then sends its confirmed address", async () => {
+  const cid = await campaign();
+  const wp = await approved(
+    cid,
+    0,
+    { facebook: undefined, target: { site } },
+    { status: "draft", remote: { id: 5, link: site + "/?p=5" } },
+  );
+  const id = await due(
+    await approved(cid, 1, { article: { slot: 0, title: "Article" } }),
+  );
+  let link = "";
+  const run = async () => {
+    for (const job of await claim(workspace))
+      await processDelivery(job, async (ready) => {
+        link = ready.item.cta;
+        return receipt();
+      });
+  };
+  await run();
+  expect(link).toBe("");
+  expect(await read(id)).toMatchObject({
+    status: "waiting_dependency",
+    state: "ready",
+    attempts: 0,
+  });
+  await admin.query(
+    "UPDATE reviews SET delivery=jsonb_set(delivery,'{status}','\"published\"') WHERE id=$1",
+    [wp],
+  );
+  expect((await read(id)).status).toBe("scheduled");
+  await run();
+  expect(link).toBe(site + "/?p=5");
+  expect((await read(id)).status).toBe("confirmed");
+});
+it("retries a rate limit with a delay and stops after five attempts", async () => {
+  const id = await due(await approved(await campaign(), 0));
+  let sent = 0;
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    await admin.query(
+      "UPDATE outbox SET next_attempt=now()-interval '1 second' WHERE publication_id=$1",
+      [id],
+    );
+    for (const job of await claim(workspace))
+      await processDelivery(job, async () => {
+        sent++;
+        throw new FacebookError("Rate limited", true, 600);
+      });
+    const row = await read(id);
+    if (attempt === 1) {
+      expect(row).toMatchObject({ status: "scheduled", state: "ready" });
+      expect(row.next_attempt.getTime()).toBeGreaterThan(Date.now() + 590000);
+    }
+  }
+  expect(sent).toBe(5);
+  expect(await read(id)).toMatchObject({
+    status: "failed",
+    state: "dead",
+    attempts: 5,
+  });
+});
+it("survives killed worker processes and leaves the cancelled job alone", async () => {
+  const start = () => {
+    const child = spawn(
+      process.execPath,
+      ["--import", "tsx", "apps/worker/main.ts"],
+      { stdio: ["ignore", "pipe", "ignore"], env: process.env },
+    );
+    return child;
+  };
+  const cid = await campaign();
+  const ids: string[] = [];
+  for (let slot = 0; slot < 3; slot++)
+    ids.push(await due(await approved(cid, slot)));
+  await admin.query(
+    "UPDATE outbox SET next_attempt=now()+interval '6 seconds' WHERE publication_id=ANY($1::uuid[])",
+    [ids],
+  );
+  await admin.query("UPDATE publications SET status='cancelled' WHERE id=$1", [
+    ids[2],
+  ]);
+  const first = start();
+  await new Promise((done) => setTimeout(done, 3000));
+  first.kill("SIGKILL");
+  const workers = [start(), start()];
+  try {
+    await expect
+      .poll(
+        async () =>
+          (await Promise.all(ids.map(read))).map((r) => r.status).join(),
+        { timeout: 20000, interval: 500 },
+      )
+      .toBe("confirmed,confirmed,cancelled");
+    for (const id of ids.slice(0, 2)) {
+      const row = await read(id);
+      expect(row.receipt.simulated).toBe(true);
+      expect(
+        row.log.filter(
+          (e: { action: string }) => e.action === "scheduled_send",
+        ),
+      ).toHaveLength(1);
+    }
+  } finally {
+    for (const w of workers) w.kill();
+  }
+}, 40000);

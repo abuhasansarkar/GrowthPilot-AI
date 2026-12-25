@@ -1,0 +1,170 @@
+import type { Prisma } from "@prisma/client";
+import { transaction } from ".";
+import { settings } from "../providers";
+import { fixtures, unseal, type Account } from "../providers/facebook";
+import { renderGraphic } from "../providers/graphics";
+import { demoSite } from "../providers/wordpress";
+import type { PageIdentity } from "../contracts/social";
+import type { Review } from "../contracts/review";
+type Tx = Prisma.TransactionClient;
+// A delivery that must not proceed until a person acts.
+export class Held extends Error {}
+export function pageAllowed(w: string) {
+  return (
+    !settings().DEMO_ENABLED &&
+    process.env.META_TEST_WORKSPACE === w &&
+    /^\d+$/.test(process.env.META_TEST_PAGE_ID ?? "") &&
+    Buffer.from(process.env.META_TOKEN_KEY ?? "", "base64").length === 32
+  );
+}
+export async function connection(
+  tx: Tx,
+  w: string,
+  actor: string,
+  expected: PageIdentity,
+  send = false,
+): Promise<Account> {
+  const row = await tx.social_connections.findUnique({
+    where: { workspace_id: w },
+  });
+  if (!row?.secret || row.actor !== actor)
+    throw new Held("Reconnect the approved Page.");
+  if (row.page_id !== expected.id || row.simulated !== expected.simulated)
+    throw new Held(
+      "Wrong account. Reconnect the approved Page or request a new approval.",
+    );
+  if (send && row.expires_at && row.expires_at <= new Date())
+    throw new Held("Expired or revoked token. Reconnect the approved Page.");
+  if (row.simulated) {
+    const page = fixtures().find((p) => p.id === row.page_id);
+    if (!settings().DEMO_ENABLED || !page)
+      throw new Held("Simulation is disabled.");
+    return page;
+  }
+  if (
+    !pageAllowed(w) ||
+    row.page_id !== process.env.META_TEST_PAGE_ID ||
+    (send &&
+      (!settings().LIVE_PUBLISH_ENABLED ||
+        process.env.META_TEST_SEND !== "true"))
+  )
+    throw new Held("Test Page delivery disabled.");
+  return unseal<Account>(
+    row.secret,
+    w + ":" + actor,
+    Buffer.from(process.env.META_TOKEN_KEY!, "base64"),
+  );
+}
+export async function graphic(tx: Tx, workspace_id: string, r: Review) {
+  const g = r.snapshot.item.graphic;
+  if (!g) return;
+  const assets = await tx.studio_assets.findMany({
+    where: {
+      workspace_id,
+      campaign_id: r.campaign_id,
+      id: { in: r.snapshot.item.assetIds },
+      rights: true,
+    },
+  });
+  const photo = assets.find((a) => a.id === g.photo),
+    logo = assets.find((a) => a.id === g.logo);
+  if (!photo || (g.logo && !logo)) throw new Held("Missing image rights.");
+  return renderGraphic(g, photo.image, logo?.image);
+}
+export async function currentApproval(tx: Tx, workspace_id: string, r: Review) {
+  const { item } = r.snapshot;
+  if (r.state !== "approved")
+    throw new Held("Approval changed. Review and schedule again.");
+  if (
+    !(await tx.memberships.count({
+      where: {
+        workspace_id,
+        id: r.reviewer,
+        role: { in: ["owner", "reviewer"] },
+      },
+    })) ||
+    !(await tx.brand_facts.count({
+      where: {
+        workspace_id,
+        id: item.claimSourceMap.service,
+        revision: item.sourceVersion,
+        state: "approved",
+      },
+    }))
+  )
+    throw new Held("Review or source changed.");
+  if (
+    await tx.reviews.count({
+      where: {
+        workspace_id,
+        campaign_id: r.campaign_id,
+        slot: r.slot,
+        id: { not: r.id },
+        delivery: { path: ["status"], not: "paused" },
+      },
+    })
+  )
+    throw new Held("Earlier delivery exists. Check history.");
+}
+// Returns nothing while the linked article has no confirmed permalink.
+export async function permalink(tx: Tx, workspace_id: string, r: Review) {
+  const { article, facebook } = r.snapshot;
+  if (!article) return r.snapshot.item.cta;
+  const rows = await tx.reviews.findMany({
+    where: {
+      workspace_id,
+      campaign_id: r.campaign_id,
+      slot: article.slot,
+      delivery: { path: ["status"], equals: "published" },
+    },
+    orderBy: { updated_at: "desc" },
+  });
+  const remote = (rows[0] as unknown as Review | undefined)?.delivery?.remote;
+  if (!remote) return;
+  const url = new URL(remote.link);
+  if (
+    url.protocol !== "https:" ||
+    (!facebook?.simulated && url.origin === demoSite)
+  )
+    throw new Held("The linked article is not on a public address.");
+  return url.href;
+}
+export async function preparePage(
+  tx: Tx,
+  workspace_id: string,
+  actor: string,
+  r: Review,
+) {
+  const { facebook, item } = r.snapshot;
+  if (!facebook || item.channel !== "Facebook")
+    throw new Held("Missing Facebook approval.");
+  await currentApproval(tx, workspace_id, r);
+  const account = await connection(tx, workspace_id, actor, facebook, true);
+  const cta = await permalink(tx, workspace_id, r);
+  if (!cta) return;
+  return {
+    receipt: undefined,
+    account,
+    facebook,
+    item: { ...item, cta },
+    png: await graphic(tx, workspace_id, r),
+  };
+}
+// Background work runs as the current owner so row policies still apply.
+export function asOwner<T>(
+  workspace_id: string,
+  run: (tx: Tx, owner: { id: string; valid: boolean }) => Promise<T>,
+) {
+  return transaction("", workspace_id, async (tx) => {
+    const row = await tx.memberships.findFirst({
+      where: { workspace_id, role: "owner" },
+      include: { user: true },
+    });
+    if (!row) throw Error("Workspace has no owner");
+    await tx.$queryRaw`SELECT set_config('app.actor',${row.user_id},true)`;
+    return run(tx, {
+      id: row.user_id,
+      valid: !!row.user.twoFactorEnabled && row.user.emailVerified,
+    });
+  });
+}

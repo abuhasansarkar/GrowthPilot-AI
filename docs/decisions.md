@@ -19,3 +19,5 @@ P05 uses immutable campaign versions and local rendering. See [ADR 0006](adr/000
 P06 binds approval to a single version and destination. See [ADR 0007](adr/0007-reviews.md).
 
 P07 permits a single Facebook Page connection per workspace. See [ADR 0008](adr/0008-social.md).
+
+P08 uses a PostgreSQL outbox with leases and never resends an unknown result. See [ADR 0009](adr/0009-calendar.md).

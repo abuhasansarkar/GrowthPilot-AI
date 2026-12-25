@@ -34,6 +34,7 @@ export const submit = z.strictObject({
   facebook: z
     .strictObject({ id: z.string(), name: z.string(), simulated: z.boolean() })
     .optional(),
+  article: z.int().nonnegative().optional(),
 });
 export const decision = z.strictObject({
   id: z.uuid(),
@@ -114,6 +115,7 @@ export type Review = {
     item: Item;
     target: Target | null;
     facebook?: import("./social").PageIdentity;
+    article?: { slot: number; title: string };
     time: string;
     timezone: string;
     author: string;

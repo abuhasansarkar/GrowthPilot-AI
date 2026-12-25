@@ -40,3 +40,7 @@ Local PASS on phase/p06 after accepted P05 at 9419604. 72 automated tests passed
 ## P07 - Facebook Page connection and delivery
 
 Local PASS on phase/p07 after P06 acceptance 0488072. 77 automated tests passed (48 unit, 15 integration, 14 browser). [Evidence](evidence/P07/report.md) and [owner check](testing.md#p07-owner-check). Live Facebook BLOCKED: no Meta app, test Page or authorized send. Instagram is export-only. Owner accepted P07 locally.
+
+## P08 - Calendar and reliable automation
+
+Local PASS on phase/p08 after P07 acceptance 558284c. 89 automated tests passed (54 unit, 21 integration, 14 browser). [Evidence](evidence/P08/report.md) and [owner check](testing.md#p08-owner-check). Live delivery BLOCKED. Scheduled WordPress publishing is simulation only. Owner accepted P08 locally.

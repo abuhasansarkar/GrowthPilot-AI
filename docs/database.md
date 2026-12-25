@@ -42,3 +42,7 @@ Reviews reference a specific composite workspace, campaign and studio revision. 
 ## Migration 0010_social
 
 social_connections has one row per workspace, restricted to owners by forced RLS. Stores Page identity, actor, encrypted grant, scopes, expiry, health, timestamps and optimistic revision. Disconnect clears the encrypted grant and retains status. Revocation also requests provider-side removal. Reviews retain the pinned destination and delivery receipt even after disconnect. Restore comparisons include connections. Preserve the external encryption key for restoration. Rotate by disconnecting, rotating and reconnecting under operator supervision.
+
+## Migration 0011_calendar
+
+Adds publications (one per review), outbox and delivery_controls with forced RLS, a composite key on reviews and the review_delivery_sync trigger. No existing row changes. Reviewers see only schedules of reviews assigned to them. Roll back by pausing deliveries, stopping the worker and running the P07 application with its own generated client. Keep the added tables. P07 has no worker for scheduled items, so nothing is sent. Reconcile sending and uncertain items first.

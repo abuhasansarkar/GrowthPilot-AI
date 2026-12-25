@@ -22,7 +22,16 @@ export type Account = PageIdentity & {
   expires: number;
   grants: string[];
 };
-export class FacebookError extends Error {}
+export class FacebookError extends Error {
+  constructor(
+    message: string,
+    // True only when the provider certainly did not accept the post.
+    public retry = false,
+    public after = 0,
+  ) {
+    super(message);
+  }
+}
 export function classify(status: number, code: number, photo = false) {
   if (status === 429 || [4, 17, 32, 613, 80001].includes(code))
     return "Rate limited";
@@ -73,13 +82,11 @@ async function graph(
   const data = await response.json();
   if (!response.ok || data?.error) {
     const code = Number(data?.error?.code) || 0;
+    const kind = classify(response.status, code, path.endsWith("/photos"));
     throw new FacebookError(
-      classify(response.status, code, path.endsWith("/photos")) +
-        " (Meta " +
-        code +
-        ", HTTP " +
-        response.status +
-        ")",
+      kind + " (Meta " + code + ", HTTP " + response.status + ")",
+      kind === "Rate limited",
+      Math.min(Number(response.headers.get("retry-after")) || 0, 86400),
     );
   }
   return data;
@@ -201,7 +208,10 @@ export async function post(
 ): Promise<Receipt> {
   if (item.channel !== "Facebook")
     throw new FacebookError("Unsupported channel");
-  const a = await checkPage(account, expected);
+  const a = await checkPage(account, expected).catch((e) => {
+    if (e instanceof FacebookError && !e.message.startsWith("Unknown")) throw e;
+    throw new FacebookError("Provider unavailable before sending", true);
+  });
   const message = body(item);
   let payload: FormData | URLSearchParams;
   if (item.graphic) {

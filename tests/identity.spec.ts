@@ -98,7 +98,7 @@ test.beforeEach(() => {
 test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async ({
   page: p,
 }) => {
-  test.setTimeout(115000);
+  test.setTimeout(170000);
   const password = randomUUID();
   await register(p, email(), password);
   await enroll(p, password);
@@ -186,7 +186,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P07/brand-" + width + ".png",
+      path: "docs/evidence/P08/brand-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -236,7 +236,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P07/seo-" + width + ".png",
+      path: "docs/evidence/P08/seo-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -286,7 +286,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P07/planner-" + width + ".png",
+      path: "docs/evidence/P08/planner-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -381,7 +381,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P07/studio-" + width + ".png",
+      path: "docs/evidence/P08/studio-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -447,7 +447,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P07/review-" + width + ".png",
+      path: "docs/evidence/P08/review-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -570,7 +570,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P07/reconcile-" + width + ".png",
+      path: "docs/evidence/P08/reconcile-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -604,7 +604,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P07/facebook-" + width + ".png",
+      path: "docs/evidence/P08/facebook-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -641,6 +641,233 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
   );
   await button(p, "Cancel campaign").click();
   await expect(p.getByText("Cancelled", { exact: true })).toBeVisible();
+  await button(p, "Duplicate campaign").click();
+  await p.getByRole("link", { name: "Open Content Studio" }).click();
+  await button(p, "Generate drafts").click();
+  await expect(p.getByText("Saved version 1")).toBeVisible();
+  const campaign = p.url().split("/").at(-1)!;
+  const call = async (url: string, data: object, status = 201) => {
+    const response = await p.request.post(url, { headers, data });
+    expect(response.status(), await response.text()).toBe(status);
+    return response.json();
+  };
+  const auth = await call(fbRoot + "/start", { simulated: true });
+  await p.request.get(auth.url, { maxRedirects: 0 });
+  const { revision: pageRevision } = await (await p.request.get(fbRoot)).json();
+  await call(fbRoot, {
+    action: "select",
+    page: "demo-0",
+    revision: pageRevision,
+  });
+  const pack = await (
+    await p.request.get(base + "/campaigns/" + campaign + "/studio")
+  ).json();
+  const slots = (name: string): number[] =>
+    pack.versions[0].snapshot.items.flatMap(
+      (i: { channel: string }, n: number) => (i.channel === name ? [n] : []),
+    );
+  const [wp] = slots("WordPress"),
+    posts = slots("Facebook");
+  const demoAuth = { mode: "demo", user: "", password: "" };
+  const approve = async (slot: number, extra: object) => {
+    const { id } = await call(base + "/reviews/submit", {
+      campaign,
+      slot,
+      revision: 1,
+      target: null,
+      ...extra,
+    });
+    await call(base + "/reviews", { id, version: 1, action: "approve" });
+    return id as string;
+  };
+  const page = {
+    id: "demo-0",
+    name: "Harbor Wash (simulated)",
+    simulated: true,
+  };
+  const articleId = await approve(wp!, {
+    target: {
+      site: "https://wordpress-staging.test",
+      author: { id: 1, name: "Demo author" },
+      category: null,
+      tag: null,
+    },
+  });
+  await call(base + "/reviews", {
+    id: articleId,
+    version: 2,
+    action: "draft",
+    auth: demoAuth,
+  });
+  const linkedId = await approve(posts[0]!, { facebook: page, article: wp });
+  const plainId = await approve(posts[1]!, { facebook: page });
+  const calendar = base + "/calendar";
+  const agenda = async () =>
+    (
+      await (
+        await p.request.get(calendar + "?from=2030-01-01&to=2030-02-10")
+      ).json()
+    ).items;
+  const entryOf = async (review: string) =>
+    (await agenda()).find((e: { review: string }) => e.review === review);
+  await p.goto("/workspace/calendar/" + first);
+  await button(p, "Month").click();
+  await button(p, "Schedule all 3 as planned").click();
+  await expect(p.getByText("3 items scheduled.")).toBeVisible();
+  await p.getByLabel("Go to date").fill("2030-01-16");
+  await expect(p.locator(".grid-days .chip")).toHaveCount(3);
+  expect((await entryOf(linkedId)).status).toBe("waiting_dependency");
+  expect(
+    (
+      await p.request.post(base + "/reviews/facebook", {
+        headers,
+        data: { id: plainId, version: 2, page: "demo-0" },
+      })
+    ).status(),
+  ).toBe(409);
+  const plain = await entryOf(plainId);
+  const free = "2030-01-18";
+  const plainChip = p
+    .locator('[data-date="' + plain.local.slice(0, 10) + '"] .chip')
+    .first();
+  await plainChip.dragTo(p.locator('[data-date="' + free + '"]'));
+  await expect(p.locator('[data-date="' + free + '"] .chip')).toHaveCount(1);
+  await p.locator('[data-date="' + free + '"] .chip').focus();
+  await p.keyboard.press("Enter");
+  await button(p, "One day later").focus();
+  await p.keyboard.press("Enter");
+  await expect(p.locator('[data-date="2030-01-19"] .chip')).toHaveCount(1);
+  const details = p.getByRole("region", { name: "Delivery details" });
+  await expect(details).toContainText("UTC");
+  await expect(details).toContainText("2030-01-19");
+  await expect(details.getByLabel(/^Date and time/)).toHaveValue(
+    "2030-01-19T10:00",
+  );
+  const moved = await entryOf(plainId);
+  const article = await entryOf(articleId);
+  const linked = await entryOf(linkedId);
+  const one = (e: { id: string; revision: number }) => [
+    { id: e.id, revision: e.revision },
+  ];
+  await call(calendar, { action: "cancel", items: one(plain) }, 409);
+  await call(
+    calendar,
+    { action: "move", items: one(moved), local: linked.local },
+    409,
+  );
+  await call(
+    calendar,
+    { action: "move", items: one(moved), local: "2020-01-01T10:00" },
+    400,
+  );
+  await call(
+    root + "/" + second + "/calendar",
+    { action: "cancel", items: one(moved) },
+    404,
+  );
+  const db = new Pool({
+    connectionString: process.env.MIGRATION_DATABASE_URL,
+  });
+  try {
+    // A different assigned reviewer must confirm a time they did not approve.
+    const mine = (
+      await db.query("SELECT reviewer FROM reviews WHERE id=$1", [plainId])
+    ).rows[0].reviewer;
+    await db.query("UPDATE reviews SET reviewer=$2 WHERE id=$1", [
+      plainId,
+      randomUUID(),
+    ]);
+    await call(
+      calendar,
+      { action: "move", items: one(moved), local: "2030-01-20T10:00" },
+      409,
+    );
+    const guest = randomUUID();
+    await db.query(
+      'INSERT INTO "user"(id,name,email,"emailVerified") VALUES($1,\'Guest\',$2,true)',
+      [guest, email()],
+    );
+    const seat = (
+      await db.query(
+        "INSERT INTO memberships(workspace_id,user_id,role) VALUES($1,$2,'reviewer') RETURNING id",
+        [first, guest],
+      )
+    ).rows[0].id;
+    await db.query("UPDATE reviews SET reviewer=$2 WHERE id=$1", [
+      plainId,
+      seat,
+    ]);
+    await call(calendar, {
+      action: "move",
+      items: one(moved),
+      local: "2030-01-20T10:00",
+    });
+    let held = await entryOf(plainId);
+    expect(held.status).toBe("waiting_approval");
+    await call(calendar, { action: "confirm_time", items: one(held) }, 409);
+    await db.query("UPDATE reviews SET reviewer=$2 WHERE id=$1", [
+      plainId,
+      mine,
+    ]);
+    await call(calendar, { action: "confirm_time", items: one(held) });
+    held = await entryOf(plainId);
+    expect(held.status).toBe("scheduled");
+    for (const [name, width] of [
+      ["Month", 1440],
+      ["Week", 768],
+      ["List", 360],
+    ] as const) {
+      await p.setViewportSize({ width, height: 960 });
+      await button(p, name).click();
+      expect(
+        await p.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await p.screenshot({
+        path: "docs/evidence/P08/calendar-" + width + ".png",
+        fullPage: true,
+      });
+      expect(
+        (await new AxeBuilder({ page: p }).analyze()).violations.map(
+          (v) => v.id,
+        ),
+      ).toEqual([]);
+    }
+    await p.reload();
+    await p.getByLabel("Go to date").fill("2030-01-16");
+    await expect(p.getByLabel(/^Select /)).toHaveCount(3);
+    await p.getByLabel("Select Facebook 2030-01-20T10:00").check();
+    await button(p, "Cancel selected").click();
+    await button(p, "Confirm cancelling 1").click();
+    await expect(p.getByText(/1 cancelled/)).toBeVisible();
+    await button(p, "Pause all").click();
+    await expect(p.getByText("All deliveries are paused.")).toBeVisible();
+    for (const id of [article.id, linked.id])
+      await db.query(
+        "WITH p AS (UPDATE publications SET due_utc=now()-interval '1 second' WHERE id=$1 RETURNING id) UPDATE outbox SET next_attempt=now() FROM p WHERE publication_id=p.id",
+        [id],
+      );
+    await p.waitForTimeout(4500);
+    expect((await agenda()).length).toBeGreaterThan(0);
+    const status = async (id: string) =>
+      (await db.query("SELECT status FROM publications WHERE id=$1", [id]))
+        .rows[0].status;
+    expect(await status(article.id)).toBe("scheduled");
+    await button(p, "Resume deliveries").click();
+    for (const id of [article.id, linked.id])
+      await expect.poll(() => status(id), { timeout: 15000 }).toBe("confirmed");
+    expect(await status(held.id)).toBe("cancelled");
+    const done = (await reviews()).filter((r: { id: string }) =>
+      [articleId, linkedId].includes(r.id),
+    );
+    for (const r of done)
+      expect(
+        r.history.filter(
+          (e: { action: string }) => e.action === "scheduled_send",
+        ),
+      ).toHaveLength(1);
+  } finally {
+    await db.end();
+  }
   await p.goto("/workspace/brand/" + second);
   await expect(button(p, "Add manual source")).toBeVisible();
   expect(
@@ -692,7 +919,7 @@ test("private workspaces, invitations, tenant isolation and ownership", async ({
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P07/workspace-" + width + ".png",
+      path: "docs/evidence/P08/workspace-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -911,7 +1138,7 @@ test("Google button starts the redirect and cancellation preserves email sign-in
   await page.goto("/account");
   await expect(button(page, "Continue with Google")).toBeVisible();
   await page.screenshot({
-    path: "docs/evidence/P07/google-button-simulated.png",
+    path: "docs/evidence/P08/google-button-simulated.png",
     fullPage: true,
   });
   await button(page, "Continue with Google").click();
@@ -930,7 +1157,7 @@ for (const width of [360, 768, 1440])
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await page.screenshot({
-      path: "docs/evidence/P07/account-" + width + ".png",
+      path: "docs/evidence/P08/account-" + width + ".png",
       fullPage: true,
     });
     expect(

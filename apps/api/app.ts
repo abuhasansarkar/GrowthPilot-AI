@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { Social } from "./social";
+import { Calendar } from "./calendar";
 import { Reviews } from "./reviews";
 import { StudioApi } from "./studio";
 import { Planner } from "./planner";
@@ -81,6 +82,15 @@ class Api {
   }
 }
 @Module({
-  controllers: [Api, Workspaces, BrandHub, Planner, StudioApi, Reviews, Social],
+  controllers: [
+    Api,
+    Workspaces,
+    BrandHub,
+    Planner,
+    StudioApi,
+    Reviews,
+    Social,
+    Calendar,
+  ],
 })
 export class AppModule {}

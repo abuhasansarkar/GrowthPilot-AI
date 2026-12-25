@@ -61,14 +61,14 @@ function startService(app) {
             "SESSION_SECRET",
             "META_APP_ID",
             "META_APP_SECRET",
-            "META_TOKEN_KEY",
-            "META_TEST_WORKSPACE",
-            "META_TEST_PAGE_ID",
-
             "APP_URL",
             ...googleKeys,
           ]
         : []),
+      // Both services deliver to the allowlisted test Page. The app secret stays in the API.
+      "META_TOKEN_KEY",
+      "META_TEST_WORKSPACE",
+      "META_TEST_PAGE_ID",
       "API_URL",
       "DEMO_ENABLED",
       "LIVE_PUBLISH_ENABLED",
@@ -79,7 +79,7 @@ function startService(app) {
   );
 }
 for (const service of ["worker", "api"]) startService(service);
-// Reload only the local compiled API. Never pass OAuth credentials to Next or the worker.
+// Reload only the local compiled API. Never pass app secrets to Next or the worker.
 if (!dev && config.APP_ENV === "local") {
   watchFile(".env", { interval: 1200 }, () => {
     let next;

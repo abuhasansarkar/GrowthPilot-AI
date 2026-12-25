@@ -1,0 +1,388 @@
+import { randomUUID } from "node:crypto";
+import type { Prisma } from "@prisma/client";
+import { z } from "zod";
+import { db } from "../../packages/db";
+import {
+  asOwner,
+  currentApproval,
+  Held,
+  preparePage,
+} from "../../packages/db/delivery";
+import { backoff, maxAttempts } from "../../packages/contracts/calendar";
+import {
+  accepts,
+  type Delivery,
+  type Review,
+} from "../../packages/contracts/review";
+import { settings } from "../../packages/providers";
+import { FacebookError, post } from "../../packages/providers/facebook";
+import {
+  deliver,
+  demoSite,
+  simulated,
+  WpError,
+} from "../../packages/providers/wordpress";
+type Tx = Prisma.TransactionClient;
+const payload = z.strictObject({
+  publication: z.uuid(),
+  workspace: z.uuid(),
+  token: z.uuid(),
+});
+export type Job = z.infer<typeof payload>;
+// Longer than every bounded provider call in one delivery.
+const lease = "3 minutes";
+const window = 6 * 3600000;
+export function claim(workspace?: string, limit = 20): Promise<Job[]> {
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT set_config('app.dispatcher','on',true)`;
+    return tx.$queryRaw<Job[]>`
+      UPDATE outbox SET state='leased',lease_token=gen_random_uuid(),lease_until=now()+${lease}::interval
+      WHERE publication_id IN (SELECT publication_id FROM outbox
+        WHERE ((state='ready' AND next_attempt<=now()) OR (state='leased' AND lease_until<now()))
+        AND (${workspace ?? null}::uuid IS NULL OR workspace_id=${workspace ?? null}::uuid)
+        ORDER BY next_attempt LIMIT ${limit} FOR UPDATE SKIP LOCKED)
+      RETURNING publication_id AS publication,workspace_id AS workspace,lease_token AS token`;
+  });
+}
+// Used when the queue refused the job, before any processing.
+export async function unclaim(job: Job) {
+  await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT set_config('app.dispatcher','on',true)`;
+    await tx.outbox.updateMany({
+      where: {
+        publication_id: job.publication,
+        lease_token: job.token,
+        state: "leased",
+      },
+      data: { state: "ready", lease_token: null, lease_until: null },
+    });
+  });
+}
+type Change = {
+  status?: string;
+  reason?: string | null;
+  attempt?: string | null;
+  receipt?: Prisma.InputJsonValue;
+};
+async function record(tx: Tx, id: string, action: string, change: Change) {
+  const row = await tx.publications.findUniqueOrThrow({ where: { id } });
+  const entry = {
+    at: new Date().toISOString(),
+    action,
+    text: change.reason ?? "",
+  };
+  await tx.publications.update({
+    where: { id },
+    data: {
+      ...change,
+      revision: { increment: 1 },
+      updated_at: new Date(),
+      history: [...(row.history as Prisma.InputJsonArray), entry],
+    },
+  });
+}
+const finish = (tx: Tx, publication_id: string, state = "done") =>
+  tx.outbox.update({
+    where: { publication_id },
+    data: { state, lease_token: null, lease_until: null },
+  });
+const defer = (tx: Tx, publication_id: string, seconds: number) =>
+  tx.outbox.update({
+    where: { publication_id },
+    data: {
+      state: "ready",
+      next_attempt: new Date(Date.now() + seconds * 1000),
+      lease_token: null,
+      lease_until: null,
+    },
+  });
+// An unknown result stops the workspace until the owner has looked.
+async function stop(tx: Tx, workspace_id: string, actor: string) {
+  const data = {
+    paused: true,
+    actor,
+    reason:
+      "A delivery has an unknown result. Check the destination, then resume.",
+    updated_at: new Date(),
+  };
+  await tx.delivery_controls.upsert({
+    where: { workspace_id },
+    create: { workspace_id, ...data },
+    update: data,
+  });
+}
+async function review(tx: Tx, workspace_id: string, id: string) {
+  const row = await tx.reviews.findFirst({ where: { workspace_id, id } });
+  return row as unknown as Review | null;
+}
+async function mark(
+  tx: Tx,
+  r: Review,
+  actor: string,
+  action: string,
+  delivery: Delivery | undefined,
+) {
+  await tx.reviews.update({
+    where: { id: r.id },
+    data: {
+      ...(delivery ? { delivery } : {}),
+      version: { increment: 1 },
+      updated_at: new Date(),
+      history: [
+        ...r.history,
+        {
+          id: randomUUID(),
+          actor,
+          action,
+          text: delivery?.reason ?? "",
+          parent: null,
+          at: new Date().toISOString(),
+        },
+      ],
+    },
+  });
+}
+export type Outcome =
+  | { status: "confirmed"; delivery: Delivery }
+  | {
+      status: "retry" | "failed" | "blocked" | "uncertain";
+      reason: string;
+      after?: number;
+    };
+export function classifyFailure(e: unknown): Outcome {
+  if (e instanceof FacebookError) {
+    if (e.retry) return { status: "retry", reason: e.message, after: e.after };
+    if (e.message.startsWith("Unknown"))
+      return { status: "uncertain", reason: e.message };
+    return {
+      status: /^(Expired|Denied|Wrong account|Page task|No eligible)/.test(
+        e.message,
+      )
+        ? "blocked"
+        : "failed",
+      reason: e.message,
+    };
+  }
+  if (e instanceof WpError)
+    return {
+      status: e.status === "uncertain" ? "uncertain" : "blocked",
+      reason: e.message,
+    };
+  return {
+    status: "uncertain",
+    reason: "Unknown outcome. Check the destination before any further action.",
+  };
+}
+async function prepare(tx: Tx, workspace_id: string, actor: string, r: Review) {
+  if (r.delivery && !["paused", "draft"].includes(r.delivery.status))
+    throw new Held("Already attempted. Check the review before resending.");
+  if (r.snapshot.facebook) {
+    const page = await preparePage(tx, workspace_id, actor, r);
+    return page && { kind: "facebook" as const, ...page };
+  }
+  const { target, item } = r.snapshot,
+    remote = r.delivery?.remote;
+  if (!target || !remote)
+    throw new Held("Create the reviewed WordPress draft first.");
+  if (target.site !== demoSite || !settings().DEMO_ENABLED)
+    throw new Held("Publish staging articles from the Approval queue.");
+  await currentApproval(tx, workspace_id, r);
+  return { kind: "wordpress" as const, target, item, remote };
+}
+type Ready = NonNullable<Awaited<ReturnType<typeof prepare>>>;
+export async function send(ready: Ready): Promise<Delivery> {
+  if (ready.kind === "facebook")
+    return {
+      status: "published",
+      receipt: await post(ready.account, ready.facebook, ready.item, ready.png),
+    };
+  const { target, item, remote } = ready;
+  return {
+    status: "published",
+    remote: await deliver(
+      simulated(item, target, remote),
+      target,
+      item,
+      remote,
+    ),
+  };
+}
+export async function processDelivery(input: unknown, transport = send) {
+  const { publication: id, workspace, token } = payload.parse(input);
+  const started = Date.now();
+  const log = (status: string, attempt = 0, lag = 0) =>
+    console.info(
+      JSON.stringify({
+        event: "delivery",
+        publication: id,
+        status,
+        attempt,
+        lagMs: lag,
+        ms: Date.now() - started,
+      }),
+    );
+  const job = await asOwner(workspace, async (tx, owner) => {
+    const out = await tx.outbox.findFirst({
+      where: { publication_id: id, lease_token: token, state: "leased" },
+    });
+    // Duplicate, cancelled or reclaimed jobs have no valid lease.
+    if (!out?.lease_until || out.lease_until <= new Date()) return;
+    const p = await tx.publications.findUniqueOrThrow({ where: { id } });
+    const r = await review(tx, workspace, p.review_id);
+    if (p.status === "sending") {
+      if (p.attempt === token) return;
+      const reason =
+        "Worker stopped after sending began. Check the destination before any further action.";
+      await record(tx, id, "uncertain", {
+        status: "uncertain",
+        reason,
+        attempt: null,
+      });
+      if (r?.delivery?.status === "sending")
+        await mark(tx, r, p.actor, "delivery_uncertain", {
+          ...r.delivery,
+          status: "uncertain",
+          reason,
+        });
+      await stop(tx, workspace, owner.id);
+      await finish(tx, id);
+      log("uncertain", out.attempts);
+      return;
+    }
+    if (!r || !["scheduled", "waiting_dependency"].includes(p.status)) {
+      await finish(tx, id);
+      return;
+    }
+    const controls = await tx.delivery_controls.findUnique({
+      where: { workspace_id: workspace },
+    });
+    if (controls?.paused) {
+      await defer(tx, id, 30);
+      return;
+    }
+    const lag = Date.now() - p.due_utc.getTime();
+    try {
+      if (!owner.valid || p.actor !== owner.id)
+        throw new Held("Owner access changed. Schedule again.");
+      // Retries keep their own schedule. Only first attempts can miss the window.
+      if (!out.attempts && lag > window)
+        throw new Held("Missed its time by over six hours. Choose a new time.");
+      const ready = await prepare(tx, workspace, p.actor, r);
+      if (!ready) {
+        if (p.status !== "waiting_dependency")
+          await record(tx, id, "waiting_dependency", {
+            status: "waiting_dependency",
+            reason: "Waiting for the linked WordPress article.",
+          });
+        await defer(tx, id, 60);
+        return;
+      }
+      await record(tx, id, "sending", {
+        status: "sending",
+        reason: null,
+        attempt: token,
+      });
+      await mark(tx, r, p.actor, "scheduled_send", {
+        ...(r.delivery?.remote ? { remote: r.delivery.remote } : {}),
+        status: "sending",
+      });
+      await tx.outbox.update({
+        where: { publication_id: id },
+        data: { attempts: { increment: 1 } },
+      });
+      return {
+        ready,
+        version: r.version + 1,
+        remote: r.delivery?.remote,
+        attempt: out.attempts + 1,
+        lag,
+      };
+    } catch (e) {
+      if (!(e instanceof Held)) throw e;
+      await record(tx, id, "blocked", { status: "blocked", reason: e.message });
+      await finish(tx, id);
+      log("blocked", out.attempts, lag);
+      return;
+    }
+  });
+  if (!job) return;
+  let result: Outcome;
+  try {
+    result = { status: "confirmed", delivery: await transport(job.ready) };
+  } catch (e) {
+    result = classifyFailure(e);
+  }
+  if (result.status === "retry" && job.attempt >= maxAttempts)
+    result = {
+      status: "failed",
+      reason: result.reason + ". Stopped after " + maxAttempts + " attempts.",
+    };
+  const outcome = result;
+  await asOwner(workspace, async (tx, owner) => {
+    const p = await tx.publications.findUniqueOrThrow({ where: { id } });
+    const r = await review(tx, workspace, p.review_id);
+    const delivery: Delivery =
+      outcome.status === "confirmed"
+        ? outcome.delivery
+        : {
+            ...(job.remote ? { remote: job.remote } : {}),
+            status:
+              outcome.status === "uncertain"
+                ? "uncertain"
+                : job.remote
+                  ? "draft"
+                  : "paused",
+            reason: outcome.reason,
+          };
+    if (r)
+      await mark(
+        tx,
+        r,
+        p.actor,
+        delivery.receipt?.simulated
+          ? "simulated_receipt"
+          : "delivery_" + outcome.status,
+        accepts(r, job.version) ? delivery : undefined,
+      );
+    const mine = p.status === "sending" && p.attempt === token;
+    // Late provider evidence may still settle an unknown result.
+    if (!mine && !(p.status === "uncertain" && outcome.status === "confirmed"))
+      return;
+    if (outcome.status === "confirmed") {
+      await record(tx, id, "confirmed", {
+        status: "confirmed",
+        reason: null,
+        attempt: null,
+        ...(outcome.delivery.receipt
+          ? { receipt: outcome.delivery.receipt }
+          : {}),
+      });
+      await finish(tx, id);
+    } else if (outcome.status === "retry") {
+      const seconds = backoff(job.attempt, outcome.after);
+      await record(tx, id, "retry", {
+        status: "scheduled",
+        attempt: null,
+        reason:
+          outcome.reason +
+          ". Attempt " +
+          job.attempt +
+          " of " +
+          maxAttempts +
+          ", next in " +
+          seconds +
+          " seconds.",
+      });
+      await defer(tx, id, seconds);
+    } else {
+      await record(tx, id, outcome.status, {
+        status: outcome.status,
+        reason: outcome.reason,
+        attempt: null,
+      });
+      await finish(tx, id, outcome.status === "failed" ? "dead" : "done");
+      if (outcome.status === "uncertain") await stop(tx, workspace, owner.id);
+    }
+  });
+  log(outcome.status, job.attempt, job.lag);
+}

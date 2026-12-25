@@ -1,9 +1,11 @@
-import { Worker } from "bullmq";
+import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 import { queueName } from "../../packages/contracts";
 import { settings } from "../../packages/providers";
 import { scanQueue } from "../../packages/contracts/hub";
+import { deliveryQueue } from "../../packages/contracts/calendar";
 import { processScan } from "./scan";
+import { claim, processDelivery, unclaim } from "./delivery";
 import { db } from "../../packages/db";
 const connection = new Redis(settings().REDIS_URL, {
   maxRetriesPerRequest: null,
@@ -27,6 +29,45 @@ const scanner = new Worker(
   { connection, concurrency: 2 },
 );
 scanner.on("error", reportQueueError);
+const deliveries = new Queue(deliveryQueue, { connection });
+deliveries.on("error", reportQueueError);
+const sender = new Worker(
+  deliveryQueue,
+  async (job) => {
+    if (job.name !== "deliver") throw Error("Unexpected delivery task");
+    await processDelivery(job.data);
+  },
+  { connection, concurrency: 4 },
+);
+sender.on("error", reportQueueError);
+// The lease expires and the database decides what happens next.
+sender.on("failed", () => console.warn("Delivery could not be processed"));
+let dispatching = false;
+async function dispatch() {
+  if (dispatching || connection.status !== "ready") return;
+  dispatching = true;
+  try {
+    for (const job of await claim())
+      try {
+        await deliveries.add("deliver", job, {
+          jobId: job.token,
+          attempts: 1,
+          removeOnComplete: 100,
+          removeOnFail: 100,
+        });
+      } catch {
+        await unclaim(job);
+      }
+  } catch {
+    if (Date.now() - lastWarning > 10000) {
+      console.warn("Dispatcher unavailable");
+      lastWarning = Date.now();
+    }
+  } finally {
+    dispatching = false;
+  }
+}
+const ticker = setInterval(() => void dispatch(), 2000);
 scanner.on("failed", () => console.warn("Scan could not be processed"));
 worker.on("error", reportQueueError);
 function reportQueueError() {
@@ -39,13 +80,16 @@ const beat = setInterval(() => {
   if (
     connection.status === "ready" &&
     worker.isRunning() &&
-    scanner.isRunning()
+    scanner.isRunning() &&
+    sender.isRunning()
   )
     void connection.set("foundation:heartbeat", "ok", "EX", 7).catch(() => {});
 }, 2000);
 async function stop() {
   clearInterval(beat);
-  await Promise.all([worker.close(), scanner.close()]);
+  clearInterval(ticker);
+  await Promise.all([worker.close(), scanner.close(), sender.close()]);
+  await deliveries.close();
   await db.$disconnect();
   connection.disconnect();
 }
