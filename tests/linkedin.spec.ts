@@ -109,7 +109,7 @@ test("LinkedIn author binding, concurrent post, verification, revoke and reconne
     await p.goto("/workspace/calendar/" + wid);
     await expect(
       p.getByText(
-        "Instagram, LinkedIn, Google Business and Threads scheduling is unavailable.",
+        "Instagram, LinkedIn, Google Business, Threads and Pinterest scheduling is unavailable.",
       ),
     ).toBeVisible();
   } finally {

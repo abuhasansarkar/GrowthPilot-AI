@@ -12,6 +12,7 @@ import {
   lengthOf,
   limits,
   validatePack,
+  linkApart,
 } from "../../../../../packages/contracts/studio";
 import { Artwork } from "./art";
 import "../plan/styles.css";
@@ -248,7 +249,7 @@ export function Editor({ wid, cid }: { wid: string; cid: string }) {
               </label>
               <small>
                 {lengthOf(item)} / {limits[item.channel]} characters
-                {item.channel === "Google Business"
+                {linkApart(item.channel)
                   ? ", link not counted"
                   : item.channel === "Threads"
                     ? " including tracked link"
@@ -368,6 +369,7 @@ export function Editor({ wid, cid }: { wid: string; cid: string }) {
                 key={index + ":" + JSON.stringify(item.graphic)}
                 root={root}
                 value={item.graphic}
+                start={item.channel === "Pinterest" ? "tall" : "wide"}
                 attach={(graphic) =>
                   edit({
                     graphic,

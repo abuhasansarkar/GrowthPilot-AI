@@ -1,6 +1,7 @@
 import { googleAction, googleProblem } from "./google";
 import { imageProblem, instagramAction } from "./instagram";
 import { linkedInAction, linkedInProblem } from "./linkedin";
+import { pinterestAction, pinterestProblem } from "./pinterest";
 import { threadsAction, threadsProblem } from "./threads";
 export const networks = {
   linkedin: {
@@ -22,6 +23,11 @@ export const networks = {
     channel: "Threads",
     action: threadsAction,
     problem: threadsProblem,
+  },
+  pinterest: {
+    channel: "Pinterest",
+    action: pinterestAction,
+    problem: pinterestProblem,
   },
 } as const;
 export type Network = keyof typeof networks;

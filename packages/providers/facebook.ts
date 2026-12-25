@@ -7,7 +7,7 @@ import {
 import { z } from "zod";
 import sharp from "sharp";
 import type { PageIdentity, Receipt } from "../contracts/social";
-import { body, type Item } from "../contracts/studio";
+import { sizes, body, type Item } from "../contracts/studio";
 export const scopes = [
   "pages_show_list",
   "pages_read_engagement",
@@ -222,8 +222,8 @@ export async function post(
       .catch(() => null);
     if (
       meta?.format !== "png" ||
-      meta.width !== (item.graphic.layout === "wide" ? 1200 : 1080) ||
-      meta.height !== (item.graphic.layout === "wide" ? 630 : 1080)
+      meta.width !== sizes[item.graphic.layout][0] ||
+      meta.height !== sizes[item.graphic.layout][1]
     )
       throw new FacebookError("Rejected image");
     payload = new FormData();

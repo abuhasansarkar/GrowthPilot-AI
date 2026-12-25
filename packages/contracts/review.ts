@@ -37,6 +37,7 @@ export const submit = z.strictObject({
   linkedin: z.string().min(1).max(50).optional(),
   google: z.string().min(1).max(50).optional(),
   threads: z.string().min(1).max(50).optional(),
+  pinterest: z.string().min(1).max(50).optional(),
   instagram: z.string().max(50).optional(),
   article: z.int().nonnegative().optional(),
 });
@@ -85,6 +86,7 @@ export type Delivery = {
   linkedin?: import("./instagram").InstagramReceipt;
   google?: import("./instagram").InstagramReceipt;
   threads?: import("./instagram").InstagramReceipt;
+  pinterest?: import("./instagram").InstagramReceipt;
   instagram?: import("./instagram").InstagramReceipt;
   receipt?: import("./social").Receipt;
   reason?: string;
@@ -127,6 +129,7 @@ export type Review = {
     linkedin?: string;
     google?: string;
     threads?: string;
+    pinterest?: string;
     instagram?: string;
     facebook?: import("./social").PageIdentity;
     article?: { slot: number; title: string };
@@ -139,6 +142,7 @@ export type QueueData = {
   linkedin?: import("./instagram").InstagramState;
   google?: import("./instagram").InstagramState;
   threads?: import("./instagram").InstagramState;
+  pinterest?: import("./instagram").InstagramState;
   instagram?: import("./instagram").InstagramState;
   role: string;
   membership: string;

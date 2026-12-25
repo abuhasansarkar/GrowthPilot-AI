@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import type { Graphic } from "../contracts/studio";
+import { sizes, type Graphic } from "../contracts/studio";
 export async function normalizeImage(data: Buffer) {
   const input = sharp(data, { limitInputPixels: 16000000, failOn: "warning" });
   const meta = await input.metadata();
@@ -21,8 +21,7 @@ export async function renderGraphic(
   photo: Uint8Array,
   logo?: Uint8Array,
 ) {
-  const width = g.layout === "wide" ? 1200 : 1080,
-    height = g.layout === "wide" ? 630 : 1080;
+  const [width, height] = sizes[g.layout];
   const band = Math.round(height * 0.1);
   const meta = await sharp(photo).metadata();
   const scale =

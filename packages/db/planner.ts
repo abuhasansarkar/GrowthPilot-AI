@@ -111,6 +111,7 @@ export function reviewData(
     linkedin?: string;
     google?: string;
     threads?: string;
+    pinterest?: string;
     instagram?: string;
     facebook?: import("../contracts/social").PageIdentity;
     article?: { slot: number; title: string };
@@ -133,6 +134,7 @@ export function reviewData(
     ...(destination.linkedin ? { linkedin: destination.linkedin } : {}),
     ...(destination.google ? { google: destination.google } : {}),
     ...(destination.threads ? { threads: destination.threads } : {}),
+    ...(destination.pinterest ? { pinterest: destination.pinterest } : {}),
     ...(destination.instagram ? { instagram: destination.instagram } : {}),
     ...(facebook ? { facebook } : {}),
     ...(article ? { article } : {}),

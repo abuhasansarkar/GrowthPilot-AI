@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { LinkedIn } from "./linkedin";
 import { GoogleBusiness } from "./google";
 import { Threads } from "./threads";
+import { Pinterest } from "./pinterest";
 import {
   boundNetwork,
   demoName,
@@ -250,6 +251,12 @@ export function ReviewQueue({
             )}
             {queue?.threads && (
               <Threads account={queue.threads} run={runChannel("threads")} />
+            )}
+            {queue?.pinterest && (
+              <Pinterest
+                account={queue.pinterest}
+                run={runChannel("pinterest")}
+              />
             )}
             {queue?.instagram && (
               <Instagram
@@ -615,9 +622,12 @@ export function ReviewQueue({
                   href={
                     "data:text/plain;charset=utf-8," +
                     encodeURIComponent(
-                      row.snapshot.item.blocks.content
-                        .map((p) => p.content[0]?.text)
-                        .join("\n\n") +
+                      (row.snapshot.item.channel === "Pinterest"
+                        ? row.snapshot.item.title + "\n\n"
+                        : "") +
+                        row.snapshot.item.blocks.content
+                          .map((p) => p.content[0]?.text)
+                          .join("\n\n") +
                         "\n\n" +
                         row.snapshot.item.cta,
                     )
@@ -634,6 +644,12 @@ export function ReviewQueue({
                   {bound === "google" && (
                     <p>
                       Learn more button opens{" "}
+                      <code className="break-all">{row.snapshot.item.cta}</code>
+                    </p>
+                  )}
+                  {bound === "pinterest" && (
+                    <p>
+                      Pin opens{" "}
                       <code className="break-all">{row.snapshot.item.cta}</code>
                     </p>
                   )}

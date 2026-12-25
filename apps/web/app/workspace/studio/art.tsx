@@ -1,20 +1,22 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../../../../packages/ui/components/button";
-import type { Graphic } from "../../../../../packages/contracts/studio";
+import { sizes, type Graphic } from "../../../../../packages/contracts/studio";
 export function Artwork({
   root,
   value,
+  start,
   attach,
 }: {
   root: string;
   value: Graphic | null;
+  start: Graphic["layout"];
   attach: (image: Graphic | null) => void;
 }) {
   const [g, set] = useState<Graphic>(
     value ?? {
       photo: "",
       logo: null,
-      layout: "wide",
+      layout: start,
       x: 50,
       y: 50,
       zoom: 1,
@@ -136,13 +138,13 @@ export function Artwork({
         </label>
       ))}
       <div className="tools">
-        {(["wide", "square"] as const).map((layout) => (
+        {(Object.keys(sizes) as Graphic["layout"][]).map((layout) => (
           <Button
             key={layout}
             variant={g.layout === layout ? "default" : "outline"}
             onClick={() => set({ ...g, layout })}
           >
-            {layout === "wide" ? "Wide" : "Square"}
+            {layout[0]!.toUpperCase() + layout.slice(1)}
           </Button>
         ))}
       </div>

@@ -78,3 +78,7 @@ The social-demo service handles three networks from one list in packages/contrac
 ## P13 Threads local
 
 Threads is the fourth network in packages/contracts/demo.ts. The provider keeps the tracked link in the text. LinkedIn, Google Business and Threads share one image step in packages/providers/photo.ts. Studio counts a Threads draft with its tracking already added, so the count does not grow at submission. See [ADR 0017](adr/0017-threads.md).
+
+## P13 Pinterest local
+
+Pinterest is the fifth network in packages/contracts/demo.ts. The provider keeps title, description and link apart. Graphic sizes for every channel come from one table, sizes in packages/contracts/studio.ts. See [ADR 0018](adr/0018-pinterest.md).

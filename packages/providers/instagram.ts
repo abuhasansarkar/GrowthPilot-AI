@@ -27,6 +27,7 @@ export function fingerprint(post: {
   approved_hash: string;
   button?: string;
   url?: string;
+  title?: string;
 }) {
   return createHash("sha256")
     .update(
@@ -36,6 +37,7 @@ export function fingerprint(post: {
         post.alt,
         post.approved_hash,
         ...(post.url ? [post.button, post.url] : []),
+        ...(post.title ? [post.title] : []),
       ]),
     )
     .update(post.jpeg)

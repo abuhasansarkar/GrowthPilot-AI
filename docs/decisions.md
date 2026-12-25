@@ -49,3 +49,7 @@ P10 puts UTM inside the approved snapshot and never guesses a source. See [ADR 0
 ## P13 Threads
 
 [ADR 0017](adr/0017-threads.md) records the link in the text, the character count, the simulator limits and what a live adapter still needs.
+
+## P13 Pinterest
+
+[ADR 0018](adr/0018-pinterest.md) records the board binding, the tall image, the separate link, the simulator limits and what a live adapter still needs.

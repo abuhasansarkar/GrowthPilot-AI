@@ -22,6 +22,7 @@ import type { Actor } from "./identity";
 import { networks, type Network } from "../../packages/contracts/demo";
 import { prepareGoogle } from "../../packages/providers/google-business";
 import { prepareLinkedIn } from "../../packages/providers/linkedin";
+import { preparePinterest } from "../../packages/providers/pinterest";
 import { prepareThreads } from "../../packages/providers/threads";
 type Tx = Prisma.TransactionClient;
 const prepare = {
@@ -29,6 +30,7 @@ const prepare = {
   linkedin: prepareLinkedIn,
   google: prepareGoogle,
   threads: prepareThreads,
+  pinterest: preparePinterest,
 };
 type Post = Awaited<ReturnType<(typeof prepare)[Network]>> & {
   handle: string;
@@ -44,7 +46,7 @@ type Stores = {
     create: (args: object) => Promise<Post>;
   };
 };
-// The tables share their columns. Google posts also keep the button link.
+// The tables share their columns. Google posts and Pins also keep a link, and Pins a title.
 const stores = (tx: Tx, network: Network) =>
   ({
     accounts: tx[`${network}_demo_accounts`],

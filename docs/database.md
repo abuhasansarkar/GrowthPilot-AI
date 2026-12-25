@@ -92,3 +92,9 @@ Apply pnpm migrate and pnpm generate. On Windows stop the preview first, because
 threads_demo_accounts and threads_demo_posts match the LinkedIn tables. Forced RLS limits both to the owner. Runtime can insert posts but not change them. No existing row changes.
 
 Apply pnpm migrate and pnpm generate. On Windows stop the preview first. For rollback freeze writes, keep a verified dump and return to 0b5308e while keeping the tables. Older code cannot read Threads briefs and reviews, so isolate those workspaces until forward recovery.
+
+## P13 migration 0020_pinterest_demo
+
+pinterest_demo_accounts and pinterest_demo_posts match the LinkedIn tables, with title and url columns on posts. A Pin cannot be stored without an image. Forced RLS limits both to the owner. Runtime can insert Pins but not change them. No existing row changes.
+
+Apply pnpm migrate and pnpm generate. On Windows stop the preview first. For rollback freeze writes, keep a verified dump and return to da5bd26 while keeping the tables. Older code cannot read Pinterest briefs and reviews, or a tall graphic on any channel, so isolate those workspaces until forward recovery.

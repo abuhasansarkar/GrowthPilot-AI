@@ -35,6 +35,7 @@ export function demoDestinations(env: ReturnType<typeof settings>) {
     "LinkedIn",
     "Google Business",
     "Threads",
+    "Pinterest",
   ].map((name) => ({
     name,
     mode: "preview only",

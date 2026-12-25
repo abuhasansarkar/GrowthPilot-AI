@@ -76,3 +76,7 @@ Local PASS on phase/p13-google-business after LinkedIn acceptance c055645. 153 t
 ## P13 - Threads local simulator
 
 Local PASS on phase/p13-threads after Google Business Profile acceptance 0b5308e. 158 tests passed across runs (88 unit, 46 integration, 24 browser). [Evidence](evidence/P13-Threads/report.md) and [owner check](testing.md#p13-threads-owner-check). Live Threads BLOCKED. Owner accepted Threads locally on 2026-12-25 and requested Pinterest local.
+
+## P13 - Pinterest local simulator
+
+Local PASS on phase/p13-pinterest after Threads acceptance da5bd26. 165 tests passed (94 unit, 46 integration, 25 browser). [Evidence](evidence/P13-Pinterest/report.md) and [owner check](testing.md#p13-pinterest-owner-check). Live Pinterest BLOCKED. Owner accepted Pinterest locally on 2026-12-26 and requested a live draft on a WordPress staging site.

@@ -153,3 +153,13 @@ Stop preview workers before pnpm verify. The suite stops and restarts local Redi
 4. Choose Connect @studio_threads. The approved post cannot be sent from this profile. Reconnect @harbor_threads, then Simulate Threads post and Verify Threads receipt.
 5. Choose Revoke Threads demo, reconnect and verify the same receipt.
 6. Open Insights and choose Threads under Channel. Open the tracked link in the demo website, allow measurement and send one request. One lead appears for this channel.
+
+## P13 Pinterest owner check
+
+1. Sign in at http://127.0.0.1:3000/account as a workspace owner. Use a disposable workspace with an approved service and CTA.
+2. Open Campaign planner. Set Pinterest to two and all other counts to zero, then compile and generate drafts in Studio.
+3. Open Graphics & image rights. Confirm the rights, upload a photo and add alt text. Tall is already selected. Choose Attach graphic.
+4. Choose Send for review, Connect @driveway_ideas and select Simulate @driveway_ideas in Pinterest destination. Submit and approve. The review shows the address that the Pin opens. An item without a tall image cannot be submitted to a board.
+5. Choose Connect @home_care_tips. The approved Pin cannot be sent to this board. Reconnect @driveway_ideas, then Simulate Pinterest post and Verify Pinterest receipt.
+6. Choose Revoke Pinterest demo, reconnect and verify the same receipt.
+7. Open Insights and choose Pinterest under Channel. Open the tracked link in the demo website, allow measurement and send one request. One lead appears for this channel.

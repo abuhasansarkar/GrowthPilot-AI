@@ -10,9 +10,15 @@ export const graphic = z.strictObject({
   x: z.int().min(0).max(100),
   y: z.int().min(0).max(100),
   zoom: z.number().min(1).max(3),
-  layout: z.enum(["wide", "square"]),
+  layout: z.enum(["wide", "square", "tall"]),
 });
 export type Graphic = z.infer<typeof graphic>;
+// Width and height in pixels.
+export const sizes: Record<Graphic["layout"], [number, number]> = {
+  wide: [1200, 630],
+  square: [1080, 1080],
+  tall: [1000, 1500],
+};
 export const limits = {
   WordPress: 12000,
   Facebook: 2000,
@@ -20,6 +26,7 @@ export const limits = {
   LinkedIn: 3000,
   "Google Business": 1500,
   Threads: 500,
+  Pinterest: 800,
 };
 export const item = z.strictObject({
   channel: z.enum(channels),
@@ -99,13 +106,13 @@ export function blocks(text: string): Item["blocks"] {
 }
 export const body = (v: Item) =>
   v.blocks.content.map((p) => p.content[0]!.text).join("\n\n");
-// A Google Business post carries its link in a button, outside the text.
+// Google Business and Pinterest have a separate link field.
+export const linkApart = (channel: Item["channel"]) =>
+  channel === "Google Business" || channel === "Pinterest";
 export const lengthOf = (v: Item) =>
   v.channel === "Threads"
     ? threadsLength(body(v) + "\n\n" + withTracking(v.cta))
-    : Array.from(
-        body(v) + (v.channel === "Google Business" ? "" : "\n\n" + v.cta),
-      ).length;
+    : Array.from(body(v) + (linkApart(v.channel) ? "" : "\n\n" + v.cta)).length;
 // Threads counts an emoji as its UTF-8 bytes. Its limit is short, so a draft
 // also reserves room for the tracking that submission adds to the link.
 const segments = new Intl.Segmenter("en", { granularity: "grapheme" });

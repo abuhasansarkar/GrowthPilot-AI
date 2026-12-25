@@ -53,6 +53,7 @@ INSERT INTO memberships(workspace_id,user_id,role) SELECT workspace_id,'test','o
   migrate("0017_linkedin_demo");
   migrate("0018_google_demo");
   migrate("0019_threads_demo");
+  migrate("0020_pinterest_demo");
   sql(`INSERT INTO sites(workspace_id,url,locale,challenge) SELECT workspace_id,'https://example.test/','en-US','demo' FROM workspaces;
     INSERT INTO workspaces(workspace_id,name,timezone,locale,updated_at,organization_id)
     SELECT gen_random_uuid(),'Other brand','UTC','en-US',now(),id FROM organizations;`);
@@ -117,6 +118,8 @@ INSERT INTO outbox(publication_id,workspace_id,state,next_attempt) SELECT id,wor
  INSERT INTO google_demo_posts(workspace_id,review_id,handle,caption,button,url,alt,jpeg,approved_hash) SELECT workspace_id,id,'harbor_tampa','Demo','LEARN_MORE','https://example.test/','Alt','fixture','v1' FROM reviews WHERE workspace_id='${first}' LIMIT 1;`);
   sql(`INSERT INTO threads_demo_accounts(workspace_id,actor,handle,connected) VALUES('${first}','test','harbor_threads',true);
  INSERT INTO threads_demo_posts(workspace_id,review_id,handle,caption,alt,jpeg,approved_hash) SELECT workspace_id,id,'harbor_threads','Demo','Alt','fixture','v1' FROM reviews WHERE workspace_id='${first}' LIMIT 1;`);
+  sql(`INSERT INTO pinterest_demo_accounts(workspace_id,actor,handle,connected) VALUES('${first}','test','driveway_ideas',true);
+ INSERT INTO pinterest_demo_posts(workspace_id,review_id,handle,title,caption,url,alt,jpeg,approved_hash) SELECT workspace_id,id,'driveway_ideas','Title','Demo','https://example.test/','Alt','fixture','v1' FROM reviews WHERE workspace_id='${first}' LIMIT 1;`);
   for (const table of [
     "linkedin_demo_accounts",
     "linkedin_demo_posts",
@@ -124,6 +127,8 @@ INSERT INTO outbox(publication_id,workspace_id,state,next_attempt) SELECT id,wor
     "google_demo_posts",
     "threads_demo_accounts",
     "threads_demo_posts",
+    "pinterest_demo_accounts",
+    "pinterest_demo_posts",
   ]) {
     assert.equal(count(table, "test", first), "1");
     assert.equal(count(table, "review", first), "0");

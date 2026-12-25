@@ -229,9 +229,15 @@ function Overview() {
                 <div className="channel" key={name}>
                   <span>
                     {
-                      ["W", "f", <Camera key="ig" size={19} />, "in", "G", "@"][
-                        i
-                      ]
+                      [
+                        "W",
+                        "f",
+                        <Camera key="ig" size={19} />,
+                        "in",
+                        "G",
+                        "@",
+                        "P",
+                      ][i]
                     }
                   </span>
                   {name}

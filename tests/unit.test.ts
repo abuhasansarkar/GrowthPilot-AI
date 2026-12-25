@@ -656,10 +656,11 @@ it("reads the Google Business count from model output", async () => {
     LinkedIn: 0,
     GoogleBusiness: 3,
     Threads: 2,
+    Pinterest: 1,
   };
   const fields = await interpret(sample, async () => JSON.stringify(output));
   expect(fields["Google Business"]).toBe(3);
-  expect(fields.Threads).toBe(2);
+  expect(fields).toMatchObject({ Threads: 2, Pinterest: 1 });
   expect(fields).not.toHaveProperty("GoogleBusiness");
 });
 it("keeps the Google Business link in the button and out of the text", async () => {
@@ -710,7 +711,7 @@ it("plans Threads posts and keeps older briefs valid", () => {
     "Google Business": 0,
   });
   expect(() => parseCommand("Post on Threads for /quote")).not.toThrow();
-  expect(() => parseCommand("Post on Pinterest for /quote")).toThrow(/Threads/);
+  expect(() => parseCommand("Post on TikTok for /quote")).toThrow(/Threads/);
   expect(
     compile({ ...brief, Threads: undefined }, [approved], ["/quote"]).credits,
   ).toBe(5);
@@ -799,3 +800,84 @@ const square = {
   zoom: 1,
   layout: "square" as const,
 };
+
+import {
+  pinterestAction,
+  pinterestProblem,
+} from "../packages/contracts/pinterest";
+import { sizes } from "../packages/contracts/studio";
+import { preparePinterest } from "../packages/providers/pinterest";
+const pin = {
+  ...article,
+  channel: "Pinterest" as const,
+  title: "Plan for access",
+  cta: threads.cta + "?utm_source=pinterest",
+  blocks: blocks("Think about access before booking."),
+  graphic: { ...square, layout: "tall" as const },
+};
+it("plans Pins and keeps older briefs valid", () => {
+  expect(parseCommand("Plan two Pinterest Pins to /quote")).toMatchObject({
+    Pinterest: 2,
+    Threads: 0,
+  });
+  expect(() => parseCommand("Post on Pinterest for /quote")).not.toThrow();
+  expect(
+    compile({ ...brief, Pinterest: undefined }, [approved], ["/quote"]).credits,
+  ).toBe(5);
+});
+it("requires a tall image and keeps the Pin link out of the text", () => {
+  expect(pinterestProblem(pin)).toBeUndefined();
+  expect(lengthOf(pin)).toBe("Think about access before booking.".length);
+  for (const graphic of [null, square])
+    expect(pinterestProblem({ ...pin, graphic })).toMatch(/tall/);
+  const long = (n: number) =>
+    pinterestProblem({ ...pin, blocks: blocks("x".repeat(n)) });
+  expect(long(800)).toBeUndefined();
+  expect(long(801)).toMatch(/800/);
+  expect(pinterestProblem({ ...pin, title: "x".repeat(101) })).toMatch(/100/);
+  expect(
+    pinterestProblem({ ...pin, cta: "https://a.test/" + "x".repeat(2048) }),
+  ).toMatch(/link/);
+  expect(pinterestProblem({ ...pin, channel: "Instagram" })).toBeTruthy();
+});
+it.each(Object.entries(sizes))(
+  "renders a %s graphic at its exact size",
+  async (layout, [width, height]) => {
+    const source = await sharp({
+      create: { width: 540, height: 400, channels: 3, background: "#236860" },
+    })
+      .png()
+      .toBuffer();
+    const graphic = { ...square, layout: layout as keyof typeof sizes };
+    const image = await renderGraphic(graphic, source, source);
+    expect(await sharp(image).metadata()).toMatchObject({ width, height });
+  },
+);
+it("keeps the title, link and tall photo of a Pin", async () => {
+  const source = (width: number, height: number) =>
+    sharp({ create: { width, height, channels: 3, background: "#236860" } })
+      .png()
+      .toBuffer();
+  const post = await preparePinterest(pin, await source(1000, 1500));
+  expect(post).toMatchObject({
+    title: "Plan for access",
+    caption: "Think about access before booking.",
+    url: pin.cta,
+    alt: "Sample",
+  });
+  await expect(preparePinterest(pin, await source(1080, 1080))).rejects.toThrow(
+    /Studio image/,
+  );
+  await expect(preparePinterest(pin)).rejects.toThrow(/unavailable/);
+  const saved = { ...post, handle: "driveway_ideas", approved_hash: "a" };
+  for (const change of [{ title: "Other" }, { url: "https://other.test/" }])
+    expect(fingerprint({ ...saved, ...change })).not.toBe(fingerprint(saved));
+  const connect = { action: "connect", handle: "driveway_ideas", revision: 0 };
+  expect(pinterestAction.safeParse(connect).success).toBe(true);
+  expect(
+    pinterestAction.safeParse({ ...connect, handle: "harbor_threads" }).success,
+  ).toBe(false);
+  expect(demoName({ pinterest: "driveway_ideas" })).toBe(
+    "Pinterest demo @driveway_ideas",
+  );
+});

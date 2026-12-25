@@ -53,6 +53,7 @@ export function PlanScreen({
         LinkedIn: 0,
         "Google Business": 0,
         Threads: 0,
+        Pinterest: 0,
       },
     );
     setMessage("");

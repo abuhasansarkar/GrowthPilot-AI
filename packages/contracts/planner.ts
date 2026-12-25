@@ -6,6 +6,7 @@ export const channels = [
   "LinkedIn",
   "Google Business",
   "Threads",
+  "Pinterest",
 ] as const;
 export const channelList =
   channels.slice(0, -1).join(", ") + " or " + channels.at(-1);
@@ -28,6 +29,7 @@ export const briefSchema = z.strictObject({
   LinkedIn: z.int().min(0).max(12).optional(),
   "Google Business": z.int().min(0).max(12).optional(),
   Threads: z.int().min(0).max(12).optional(),
+  Pinterest: z.int().min(0).max(12).optional(),
 });
 export type Brief = z.infer<typeof briefSchema>;
 export const sample =
@@ -120,7 +122,7 @@ export function parseCommand(command: string) {
   )
     throw new Correction("Conflicting times. Specify one local time.");
   if (
-    /\b(tiktok|twitter|youtube|pinterest|snapchat|reddit|mastodon|bluesky|whatsapp|x)\b/i.test(
+    /\b(tiktok|twitter|youtube|snapchat|reddit|mastodon|bluesky|whatsapp|x)\b/i.test(
       command,
     )
   )
@@ -155,6 +157,7 @@ export function parseCommand(command: string) {
     LinkedIn: count("LinkedIn"),
     "Google Business": count("Google Business"),
     Threads: count("Threads"),
+    Pinterest: count("Pinterest"),
     goal: /quote/i.test(command) ? "Quote requests" : "",
   };
 }

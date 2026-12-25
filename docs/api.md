@@ -160,3 +160,11 @@ POST /v1/workspaces/:wid/reviews/google takes the same connect, publish, verify 
 GET /v1/workspaces/:wid/reviews exposes threads state to demo workspace owners. Pass threads with the connected profile to /reviews/submit for a Threads item. Without it the item is export-only. Text and tracked link above 500 characters return 400, when saving in Studio and when submitting.
 
 POST /v1/workspaces/:wid/reviews/threads takes the same connect, publish, verify and revoke commands as LinkedIn. Use /threads/revoke for revocation during read-only access. A profile other than the approved one, a stale revision or a full quota returns 409. Another workspace returns 404. Only the owner can call it.
+
+## P13 Pinterest local
+
+GET /v1/workspaces/:wid/reviews exposes pinterest state to demo workspace owners. Pass pinterest with the connected board to /reviews/submit for a Pinterest item. Without it the item is export-only. An item without a tall graphic returns 400.
+
+POST /v1/workspaces/:wid/reviews/pinterest takes the same connect, publish, verify and revoke commands as LinkedIn. Use /pinterest/revoke for revocation during read-only access. A board other than the approved one, a stale revision or a full quota returns 409. Another workspace returns 404. Only the owner can call it.
+
+Studio graphics accept a third layout, tall, at 1000 by 1500 pixels.

@@ -174,6 +174,7 @@ const intent = z.strictObject({
   LinkedIn: z.int(),
   GoogleBusiness: z.int(),
   Threads: z.int(),
+  Pinterest: z.int(),
 });
 export async function interpret(
   command: string,

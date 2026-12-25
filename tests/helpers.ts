@@ -99,7 +99,7 @@ export async function capture(p: Page, name: string) {
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P13-Threads/" + name + "-" + width + ".png",
+      path: "docs/evidence/P13-Pinterest/" + name + "-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -130,7 +130,8 @@ export async function website(
     | "Facebook"
     | "LinkedIn"
     | "Google Business"
-    | "Threads" = "Facebook",
+    | "Threads"
+    | "Pinterest" = "Facebook",
 ) {
   const one = async (sql: string, values: unknown[] = []) =>
     (await db.query(sql, values)).rows[0];
@@ -178,6 +179,7 @@ export async function website(
     LinkedIn: channel === "LinkedIn" ? 8 : 0,
     "Google Business": channel === "Google Business" ? 8 : 0,
     Threads: channel === "Threads" ? 8 : 0,
+    Pinterest: channel === "Pinterest" ? 8 : 0,
     Instagram: channel === "Instagram" ? 8 : 0,
   };
   const plan = compile(

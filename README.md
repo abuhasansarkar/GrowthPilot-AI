@@ -87,3 +87,7 @@ Run pnpm migrate and pnpm generate before building. Follow the [Google Business 
 ## P13 local Threads rehearsal
 
 Run pnpm migrate and pnpm generate before building. Follow the [Threads owner check](docs/testing.md#p13-threads-owner-check). Profiles are fictional. No Meta credentials or public posts are needed.
+
+## P13 local Pinterest rehearsal
+
+Run pnpm migrate and pnpm generate before building. Follow the [Pinterest owner check](docs/testing.md#p13-pinterest-owner-check). Boards are fictional. No Pinterest credentials or public Pins are needed.

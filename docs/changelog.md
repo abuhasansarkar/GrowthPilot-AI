@@ -80,3 +80,7 @@ Checked every page in a browser for each role. Fixed the access messages, planne
 ## P13 - Threads local
 
 Recorded local Google Business Profile acceptance at 0b5308e. Added Threads campaign counts, two fictional profiles, profile-bound approval, a 500-character count that includes the tracked link and emoji bytes, an optional image, simulated receipts, revocation and channel attribution in Insights. Added migration 0019 and one shared image step for LinkedIn, Google Business and Threads.
+
+## P13 - Pinterest local
+
+Recorded local Threads acceptance at da5bd26. Added Pinterest campaign counts, two fictional boards, board-bound approval, a separate title and tracked link, a required tall image, simulated receipts, revocation and channel attribution in Insights. Added migration 0020 and a tall graphic layout in Studio, with one size table for all channels.

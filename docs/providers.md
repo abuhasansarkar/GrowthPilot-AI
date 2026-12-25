@@ -170,3 +170,26 @@ Not confirmed: price, business verification, how characters other than emoji cou
 | @studio_threads | Text with tracked URL, optional Studio JPEG | Manual simulation, no reminder, 3 per rolling 24 h | Neither       | Neither                   | Workspace owner, local $0 |
 
 Before any live work the price, scopes, review steps and limits are checked again.
+
+## P13 Pinterest simulator - 2026-12-25
+
+Reviewed Pinterest's [API description, version 5.32.0](https://github.com/pinterest/api-description/blob/main/v5/openapi.yaml), [boards and Pins guide](https://developers.pinterest.com/docs/work-with-organic-content-and-users/create-boards-and-pins/), [access tiers](https://developers.pinterest.com/docs/key-concepts/access-tiers/), [rate limits](https://developers.pinterest.com/docs/reference/rate-limits/), [authorization](https://developers.pinterest.com/docs/getting-started/set-up-authentication-and-authorization/), [developer guidelines](https://policy.pinterest.com/en/developer-guidelines) and [ad specifications](https://help.pinterest.com/en/business/article/pinterest-product-specs). The pages show no update date.
+
+- A title can have 100 characters, a description 800, alternative text 500 and a link 2,048.
+- An image is sent as data or as a public address.
+- Creating a Pin needs boards:read, boards:write, pins:read and pins:write.
+- With Trial access only the creator can see new Pins. Standard access needs a review with a video of the sign-in flow and a privacy policy.
+- Trial access allows 300 board and Pin changes per day per app. The figures for Standard access disagree on the limits page.
+- Access tokens last 30 days. Refresh tokens last 60 days and can be renewed.
+- Pins can be edited and deleted through the API. Pin analytics exist, but not in the sandbox.
+- The user must choose each Pin that is published, including scheduled ones.
+- Data read from the API may not be stored, apart from the account's own campaign analytics.
+
+The ad specifications recommend 1000 by 1500 pixels in PNG or JPEG. The guides that were read give no such rule for ordinary Pins. Not confirmed: price, whether a description can contain links, and rules on duplicate Pins.
+
+| Demo board      | Formats                                                    | Delivery and quota                                 | Edit / delete | Analytics / first comment | Permission and cost       |
+| --------------- | ---------------------------------------------------------- | -------------------------------------------------- | ------------- | ------------------------- | ------------------------- |
+| @driveway_ideas | Single tall JPEG with alt text, title, text, separate link | Manual simulation, no reminder, 3 per rolling 24 h | Neither       | Neither                   | Workspace owner, local $0 |
+| @home_care_tips | Single tall JPEG with alt text, title, text, separate link | Manual simulation, no reminder, 3 per rolling 24 h | Neither       | Neither                   | Workspace owner, local $0 |
+
+Before any live work the price, access tier, storage rule and limits are checked again.
