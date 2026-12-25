@@ -30,6 +30,8 @@ import {
   verifyFile,
   reason,
 } from "../../packages/providers/website";
+import type { Report } from "../../packages/contracts/seo";
+import { fixtureUrl } from "../../packages/contracts/hub";
 import { checksum, extract } from "../../packages/providers/crawl";
 import {
   scanQueue,
@@ -84,6 +86,8 @@ export class BrandHub {
           locale: true,
           verified_at: true,
           reason: true,
+          seo: true,
+          seo_version: true,
           challenge: role === "owner",
         },
         orderBy: { created_at: "desc" },
@@ -201,6 +205,77 @@ export class BrandHub {
     if (failure) throw new BadRequestException(failure);
     return { verified: true };
   }
+  @Post("sites/:id/seo")
+  async editSeo(
+    @Req() req: Request,
+    @Param("wid") workspace_id: string,
+    @Param("id") raw: string,
+    @Body() body: unknown,
+  ) {
+    const actor = await principal(req);
+    const id = parse(z.uuid(), raw);
+    const input = parse(
+      z.union([
+        z.strictObject({
+          competitors: z.array(z.string().trim().max(1024)).max(5),
+          version: z.number().int().positive(),
+        }),
+        z.strictObject({
+          issue: z.string().regex(/^[a-f0-9]{64}$/),
+          ignored: z.boolean(),
+          version: z.number().int().positive(),
+        }),
+      ]),
+      body,
+    );
+    return scoped(actor, workspace_id, async (tx) => {
+      await owner(tx, actor, workspace_id);
+      const site = await tx.sites.findFirst({ where: { workspace_id, id } });
+      if (!site?.seo) throw new NotFoundException();
+      const seo = site.seo as Report;
+      if ("competitors" in input) {
+        try {
+          seo.competitors = [
+            ...new Set(input.competitors.map((raw) => validateUrl(raw).href)),
+          ];
+          if (
+            seo.competitors.some(
+              (url) => new URL(url).origin === new URL(site.url).origin,
+            )
+          )
+            throw Error();
+        } catch {
+          throw new BadRequestException(
+            "Use separate HTTPS domains without credentials, queries or fragments.",
+          );
+        }
+      } else {
+        const issue = seo.issues.find((i) => i.id === input.issue);
+        if (!issue) throw new NotFoundException();
+        issue.ignored = input.ignored;
+      }
+      const updated = await tx.sites.updateMany({
+        where: { workspace_id, id, seo_version: input.version },
+        data: { seo, seo_version: { increment: 1 } },
+      });
+      if (!updated.count)
+        throw new PreconditionFailedException(
+          "Audit changed. Refresh and retry.",
+        );
+      await audit(
+        tx,
+        actor,
+        workspace_id,
+        "competitors" in input
+          ? "seo_references"
+          : input.ignored
+            ? "seo_ignore"
+            : "seo_restore",
+        id,
+      );
+      return { id };
+    });
+  }
   @Post("scans")
   @HttpCode(202)
   async scan(
@@ -209,13 +284,15 @@ export class BrandHub {
     @Body() body: unknown,
   ) {
     const actor = await principal(req);
-    const { siteId } = parse(scanInput, body);
+    const { siteId, repair } = parse(scanInput, body);
     const run = await scoped(actor, workspace_id, async (tx) => {
       await owner(tx, actor, workspace_id);
       const site = await tx.sites.findFirst({
         where: { workspace_id, id: siteId },
       });
       if (!site) throw new NotFoundException();
+      if (repair && (!fixture || site.url !== fixtureUrl))
+        throw new BadRequestException("Demo only");
       if (!site.verified_at)
         throw new ForbiddenException("Verify ownership before scanning.");
       await expireRuns(tx, workspace_id);
@@ -230,6 +307,7 @@ export class BrandHub {
           workspace_id,
           actor: actor.id,
           site_id: site.id,
+          repair: repair ?? false,
           source: site.url,
           status: "queued",
           consent_at: new Date(),

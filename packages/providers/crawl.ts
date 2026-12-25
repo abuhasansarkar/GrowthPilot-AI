@@ -7,6 +7,9 @@ import { validateUrl, ScanError, reason, type Reader } from "./website";
 export type PageResult = {
   url: string;
   depth: number;
+  status?: number;
+  meta?: ReturnType<typeof parsePage>["meta"];
+  sitemap?: { url: string; result: string };
   reason?: string;
   checksum?: string;
   facts: Candidate[];
@@ -77,6 +80,17 @@ export function extract(lines: string[]) {
 export function parsePage(body: string, url: URL) {
   const links: string[] = [],
     lines: string[] = [];
+  const meta = {
+    title: "",
+    description: "",
+    headings: [] as string[],
+    canonical: false,
+    noindex: false,
+    missing: 0,
+    decorative: 0,
+    image: "",
+    links,
+  };
   const skip = new Set([
     "script",
     "style",
@@ -112,11 +126,13 @@ export function parsePage(body: string, url: URL) {
     if (buffer.trim()) lines.push(buffer.trim());
     buffer = "";
   };
+  let headingText: string | null = null;
   function walk(node: DefaultTreeAdapterMap["node"], depth: number) {
     if (++count > 12000 || depth > 80)
       throw new ScanError("HTML complexity limit reached");
     if (node.nodeName === "#text" && "value" in node) {
       buffer += node.value;
+      if (headingText !== null) headingText += node.value;
       return;
     }
     if (!("childNodes" in node) || skip.has(node.nodeName)) return;
@@ -128,7 +144,53 @@ export function parsePage(body: string, url: URL) {
     if (blocks.has(node.nodeName)) flush();
     if (node.nodeName === "meta" && attr("name") === "description")
       lines.push(attr("content") ?? "");
+    const name = attr("name")?.toLowerCase();
+    if (node.nodeName === "meta") {
+      if (name === "description")
+        meta.description = attr("content")?.trim() ?? "";
+      if (
+        (name === "robots" || name === "googlebot") &&
+        /\b(noindex|none)\b/i.test(attr("content") ?? "")
+      )
+        meta.noindex = true;
+    }
+    if (
+      node.nodeName === "link" &&
+      /\bcanonical\b/i.test(attr("rel") ?? "") &&
+      attr("href")?.trim()
+    ) {
+      try {
+        const target = new URL(attr("href")!, url);
+        meta.canonical =
+          ["https:", "http:"].includes(target.protocol) &&
+          !target.username &&
+          !target.password;
+      } catch {
+        meta.canonical = false;
+      }
+    }
+    if (node.nodeName === "img") {
+      if (
+        attr("alt") === "" ||
+        ["presentation", "none"].includes(attr("role") ?? "")
+      )
+        meta.decorative++;
+      else if (!attr("alt")?.trim()) {
+        meta.missing++;
+        meta.image ||= (attr("src") ?? "(no src)")
+          .split(/[?#]/)[0]!
+          .slice(0, 100);
+      }
+    }
+    const heading = node.nodeName === "h1" || node.nodeName === "title";
+    if (heading) headingText = "";
     for (const child of node.childNodes) walk(child, depth + 1);
+    if (heading) {
+      const value = (headingText ?? "").replace(/\s+/g, " ").trim();
+      headingText = null;
+      if (node.nodeName === "title") meta.title = value;
+      else meta.headings.push(value);
+    }
     if (node.nodeName === "a" && attr("href")) {
       let link: URL | undefined;
       try {
@@ -163,7 +225,7 @@ export function parsePage(body: string, url: URL) {
     )
   )
     throw new ScanError("Untrusted instructions detected");
-  return { facts: extract(lines), links };
+  return { facts: extract(lines), links, meta };
 }
 export async function crawl(
   start: URL,
@@ -200,6 +262,7 @@ export async function crawl(
       if (!fixture && pages.length > 1)
         await pause(Math.max(delay * 1000, 250), undefined, { signal });
       const resource = await read(url, signal);
+      page.status = resource.status;
       if (resource.status >= 300 && resource.status < 400)
         throw new ScanError("Redirect blocked");
       if (resource.status !== 200)
@@ -209,6 +272,7 @@ export async function crawl(
       if (Buffer.byteLength(resource.body) > 262144)
         throw new ScanError("Response exceeds 256 KiB");
       const result = parsePage(resource.body, url);
+      page.meta = result.meta;
       page.facts = result.facts;
       page.checksum = checksum(resource.body);
       if (item.depth < 2)
@@ -223,6 +287,29 @@ export async function crawl(
       page.reason = reason(e);
     }
     if (signal.aborted) break;
+  }
+  const first = pages[0];
+  if (first) {
+    let url = new URL("/sitemap.xml", start).href;
+    let result = "Unknown";
+    try {
+      url = validateUrl(robots.getSitemaps()[0] ?? url, fixture).href;
+      if (new URL(url).origin !== start.origin || !robots.isAllowed(url, bot))
+        throw new ScanError("Outside permitted scope");
+      signal.throwIfAborted();
+      if (!fixture)
+        await pause(Math.max(delay * 1000, 250), undefined, { signal });
+      const file = await read(new URL(url), signal);
+      result =
+        file.status === 404
+          ? "Missing (404)"
+          : file.status === 200 && /<(urlset|sitemapindex)\b/i.test(file.body)
+            ? "Found"
+            : "Unknown (HTTP " + file.status + ")";
+    } catch (e) {
+      result = "Unknown: " + reason(e);
+    }
+    first.sitemap = { url, result };
   }
   return pages;
 }

@@ -31,3 +31,7 @@ In [Google Auth Platform](https://console.cloud.google.com/auth/clients) create 
 Open http://127.0.0.1:3000/workspace as an owner. Select a brand and click **Open Brand Hub**. Choose **Use local demo site**, then **Add site** and **Verify ownership**. Grant crawl consent and select **Scan website**. The local fixture deliberately returns four unsafe or unavailable pages. A partial result is expected. Confirm the driveway service, confirm and lock Tampa, edit the brand voice and rescan. Use **Add manual source** for a workspace with no website.
 
 The local fixture is simulated and does not fetch a real site. For a domain you control, enter the final HTTPS URL, serve the exact displayed token as text/plain at /.well-known/growthpilot.txt, verify, then consent to the scan. Do not use a third party's domain without authorization. See [P02 evidence](docs/evidence/P02/report.md).
+
+## P03 SEO audit
+
+Run pnpm migrate and pnpm generate before building. Open [Workspace](http://127.0.0.1:3000/workspace), choose Open Brand Hub, verify and scan a site, then select SEO audit. Existing P02 sites require a new scan. See [manual checks](docs/testing.md) and [evidence](docs/evidence/P03/report.md).

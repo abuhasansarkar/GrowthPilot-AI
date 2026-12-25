@@ -83,7 +83,7 @@ export const readPublic: Reader = async (target, signal) => {
           Host: url.hostname,
           "User-Agent": "GrowthPilotBot/1.0",
           "Accept-Encoding": "identity",
-          Accept: "text/html, text/plain",
+          Accept: "text/html, text/plain, application/xml, text/xml",
         },
       },
       (res) => {
@@ -121,7 +121,7 @@ export const readPublic: Reader = async (target, signal) => {
     req.on("error", reject);
   });
 };
-export function fixtureReader(challenge: string): Reader {
+export function fixtureReader(challenge: string, repaired = false): Reader {
   const docs: Record<string, string> = {
     "/": '<main><h1>Harbor Wash</h1><p>Location: Tampa</p><p>Audience: Homeowners</p><a href="/driveways">Driveway cleaning</a><a href="/private">Restricted</a><a href="/brochure.pdf">Download</a><a href="/redirect">Redirect</a><a href="/unsafe">Untrusted</a></main>',
     "/driveways":
@@ -146,16 +146,53 @@ export function fixtureReader(challenge: string): Reader {
       return { status: 302, type: "text/html", body: "" };
     if (url.pathname.endsWith(".pdf"))
       return { status: 200, type: "application/pdf", body: "Offer: Download" };
+    if (url.pathname === "/sitemap.xml")
+      return {
+        status: 200,
+        type: "application/xml",
+        body: "<urlset><url><loc>https://harbor-wash.test/</loc></url></urlset>",
+      };
+    const path = url.pathname;
+    if (path === "/rates" && repaired) docs[path] = "<h1>Rates</h1>";
+    const title =
+      path === "/quote"
+        ? "Request a quote"
+        : path === "/rates"
+          ? "Rates"
+          : path === "/driveways" && repaired
+            ? "Driveway care"
+            : "Harbor Wash";
+    const extra =
+      path === "/"
+        ? '<a href="/rates">Rates</a><img src="/wash.jpg"><img alt="" src="/line.png">'
+        : path === "/driveways"
+          ? "<h1>Driveway care</h1>"
+          : path === "/quote"
+            ? '<meta name="robots" content="noindex"><h1>Request a quote</h1>'
+            : "";
+    const head =
+      "<title>" +
+      title +
+      '</title><meta name="description" content="Harbor Wash information"><link rel="canonical" href="' +
+      url.href +
+      '">';
     return {
       status: docs[url.pathname] ? 200 : 404,
       type: "text/html",
-      body: docs[url.pathname] ?? "",
+      body: docs[path]
+        ? head + (path === "/" ? docs[path] + extra : extra + docs[path])
+        : "",
     };
   };
 }
-export function sourceReader(url: URL, challenge: string, fixture: boolean) {
+export function sourceReader(
+  url: URL,
+  challenge: string,
+  fixture: boolean,
+  repaired = false,
+) {
   return fixture && url.origin === new URL(fixtureUrl).origin
-    ? fixtureReader(challenge)
+    ? fixtureReader(challenge, repaired)
     : readPublic;
 }
 export async function verifyFile(

@@ -208,3 +208,22 @@
     gap: 8px;
   }
 }
+
+.seo {
+  overflow-wrap: anywhere;
+}
+.seo article {
+  margin: 16px 0;
+  border-left: 4px solid #147468;
+}
+.seo h3 {
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+.seo summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.seo article button {
+  margin-top: 8px;
+}

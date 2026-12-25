@@ -32,3 +32,7 @@ Use the private workspace screen after signing in. Registration, test mail and M
 4. An unverified site returns 403 on scan, omitted consent returns 400, stale revisions return 412, and editing a locked fact returns 409. For network diagnostics inspect the site verification error and source history. Provide static HTML or plain text when robots, redirects or unsupported media prevent collection.
 
 Run pnpm test, pnpm test:integration, pnpm build and pnpm test:e2e, or pnpm verify. The latter stops and restarts project Redis for the outage test. Stop the preview first. Run node infra/migration-check.mjs to check the previous schema, role-scoped reads and a rejected cross-workspace foreign key in a temporary database. No live website is requested by the suite.
+
+## P03 owner check
+
+Follow P02 step 1. Open SEO audit. Expect four findings including Noindex on /quote. Choose Ignore there, save a competitor URL and verify that Brand facts still shows seven records. Choose Rescan on a card to focus consent. Check the box and choose Repair demo & rescan. Expect a resolved 404 and duplicate title, one ignored issue and one open missing alt. A regular demo scan uses the original broken fixture again. No external write occurs.

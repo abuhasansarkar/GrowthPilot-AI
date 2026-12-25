@@ -65,6 +65,7 @@ it("extracts only candidates, ignores unsafe pages and respects robots before fe
     "Not an HTML page",
     "Redirect blocked",
     "Untrusted instructions detected",
+    "HTTP 404",
   ]);
   expect(pages.filter((p) => p.reason).flatMap((p) => p.facts)).toEqual([]);
   const facts = pages.flatMap((p) => p.facts);
@@ -144,4 +145,71 @@ it("never runs scripts and keeps only labeled or recognizable text", () => {
     { field: "location", value: "Tampa" },
   ]);
   expect(extract(["Tone: Friendly", "Service: Washing"])).toHaveLength(2);
+});
+
+import { auditSeo } from "../packages/providers/seo";
+it("matches exact SEO fixture, carries dismissals and resolves confirmed repairs", async () => {
+  const before = auditSeo(
+    await crawl(root, fixtureReader("a"), signal(), true),
+    null,
+  );
+  expect(before.issues.map((i) => i.rule)).toEqual([
+    "Missing image alt",
+    "Duplicate title",
+    "Broken internal link",
+    "Noindex",
+  ]);
+  expect(before.checks.at(-1)?.result).toBe("Found");
+  before.issues[3]!.ignored = true;
+  const after = auditSeo(
+    await crawl(root, fixtureReader("a", true), signal(), true),
+    before,
+  );
+  expect(after.history.map((i) => i.rule)).toEqual([
+    "Duplicate title",
+    "Broken internal link",
+  ]);
+  expect(after.issues.map((i) => i.ignored)).toEqual([false, true]);
+});
+it("marks timeout unknown without resolving previous issues", async () => {
+  const before = auditSeo(
+    await crawl(
+      root,
+      mock(() => "<p>Body</p>"),
+      signal(),
+      true,
+    ),
+    null,
+  );
+  expect(before.issues.map((i) => i.rule)).toEqual([
+    "Missing title",
+    "Missing description",
+    "Review H1",
+    "Canonical",
+  ]);
+  const after = auditSeo(
+    await crawl(
+      root,
+      async (url, s) => {
+        if (url.pathname === "/") throw Error();
+        return fixtureReader("a")(url, s);
+      },
+      signal(),
+      true,
+    ),
+    before,
+  );
+  expect(after.checks[0]?.result).toContain("Unknown");
+  expect(after.issues.every((i) => i.unknown)).toBe(true);
+  expect(after.history).toEqual([]);
+});
+
+it("recognizes linked headings and ignores decorative images", () => {
+  const { meta } = parsePage(
+    '<h1><a href="/">Home</a></h1><img alt=""><img role="presentation"><img alt="Harbor">',
+    root,
+  );
+  expect(meta.headings).toEqual(["Home"]);
+  expect(meta.missing).toBe(0);
+  expect(meta.decorative).toBe(2);
 });

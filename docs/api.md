@@ -40,3 +40,7 @@ All paths below use /v1/workspaces/{wid}. Authentication, membership and same-or
 | PATCH  | /facts/{id}        | Quoted revision in If-Match. Actions are edit with value, approve, lock, unlock, reject and restore. A stale revision returns 412. Locked facts reject edits with 409. |
 
 No external send operations. Source history shows queued, running, completed, partial or failed. A lost queue job expires after two minutes on the owner's next status check or scan attempt.
+
+## P03
+
+GET /v1/workspaces/:wid/brand includes each site's seo and seo_version. Owner POST /v1/workspaces/:wid/sites/:id/seo accepts {version,issue,ignored} or {version,competitors} (up to five HTTPS URLs). Use the latest seo_version. Stale writes return 412. POST /scans under the same workspace accepts optional repair=true for the local fixture only. Consent remains required.

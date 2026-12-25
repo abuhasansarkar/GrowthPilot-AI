@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { transaction } from "../../packages/db";
 import { saveSources, changed, expireRuns } from "../../packages/db/hub";
+import { auditSeo } from "../../packages/providers/seo";
+import type { Report } from "../../packages/contracts/seo";
 import { crawl } from "../../packages/providers/crawl";
 import {
   reason,
@@ -48,13 +50,13 @@ export async function processScan(input: unknown) {
       where: { id },
       data: { status: "running", ...changed() },
     });
-    return run.sites;
+    return { ...run.sites, repair: run.repair };
   });
   if (!site) return;
   let verified = false;
   try {
     const url = validateUrl(site.url, fixture);
-    const reader = sourceReader(url, site.challenge, fixture);
+    const reader = sourceReader(url, site.challenge, fixture, site.repair);
     const signal = AbortSignal.timeout(30000);
     await verifyFile(url, site.challenge, reader, signal);
     verified = true;
@@ -96,6 +98,11 @@ export async function processScan(input: unknown) {
         });
         return;
       }
+      const seo = auditSeo(results, current.seo as Report | null);
+      await tx.sites.update({
+        where: { id: site.id, workspace_id, seo_version: current.seo_version },
+        data: { seo, seo_version: { increment: 1 } },
+      });
       await saveSources(tx, workspace_id, id, results);
       const count = results.filter((p) => !p.reason).length;
       await tx.crawl_runs.update({

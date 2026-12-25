@@ -18,6 +18,7 @@ import {
 } from "../../../../../packages/contracts/hub";
 import type { Summary } from "../../../../../packages/contracts/access";
 import { request } from "../../request";
+import { Seo } from "./seo";
 import { Review } from "./review";
 import "./styles.css";
 type Props = { workspace: Summary & { locale: string } };
@@ -36,6 +37,7 @@ export function HubScreen({ workspace }: Props) {
     [locale, setLocale] = useState(workspace.locale),
     [selected, setSelected] = useState(""),
     [consent, setConsent] = useState(false);
+  const [showSeo, setShowSeo] = useState(false);
   const [manual, setManual] = useState(false);
   const notice = useRef<HTMLDivElement>(null);
   const owner = workspace.role === "owner";
@@ -223,6 +225,7 @@ export function HubScreen({ workspace }: Props) {
                           <label className="consent">
                             <input
                               type="checkbox"
+                              id="scan-consent"
                               checked={consent}
                               onChange={(e) => setConsent(e.target.checked)}
                             />
@@ -241,6 +244,23 @@ export function HubScreen({ workspace }: Props) {
                                 ? "Rescan website"
                                 : "Scan website"}
                           </Button>
+                          {hub.fixture &&
+                            site.url === fixtureUrl &&
+                            site.seo && (
+                              <Button
+                                variant="outline"
+                                disabled={!consent || busy || active}
+                                onClick={() =>
+                                  mutate("/scans", {
+                                    siteId: site.id,
+                                    consent,
+                                    repair: true,
+                                  })
+                                }
+                              >
+                                Repair demo &amp; rescan
+                              </Button>
+                            )}
                         </>
                       )}
                     </div>
@@ -340,12 +360,41 @@ export function HubScreen({ workspace }: Props) {
                 ))}
               </section>
             </div>
-            <Review
-              facts={hub.facts}
-              owner={owner}
-              busy={busy}
-              mutate={mutate}
-            />
+            <div className="min-w-0">
+              {site && (
+                <div className="mb-4 flex gap-2">
+                  <Button
+                    aria-pressed={!showSeo}
+                    variant={showSeo ? "outline" : "default"}
+                    onClick={() => setShowSeo(false)}
+                  >
+                    Brand facts
+                  </Button>
+                  <Button
+                    aria-pressed={showSeo}
+                    variant={showSeo ? "default" : "outline"}
+                    onClick={() => setShowSeo(true)}
+                  >
+                    SEO audit
+                  </Button>
+                </div>
+              )}
+              {showSeo && site ? (
+                <Seo
+                  site={site}
+                  busy={busy || !!active}
+                  owner={owner}
+                  mutate={mutate}
+                />
+              ) : (
+                <Review
+                  facts={hub.facts}
+                  owner={owner}
+                  busy={busy}
+                  mutate={mutate}
+                />
+              )}
+            </div>
           </div>
         )}
       </main>

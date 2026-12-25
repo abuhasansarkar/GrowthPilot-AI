@@ -1,4 +1,4 @@
-﻿# P02 Â· Website and Brand Hub Â· 2026-12-25
+# P02 · Website and Brand Hub · 2026-12-25
 
 Local Windows checkout on phase/p02 after owner acceptance of P01 at 6ed4aeb. Node 26.13.0, pnpm 10.34.10, Docker PostgreSQL and Redis, Mailpit and Chrome. Owner accepted P02 locally. No deployment, paid action or live website crawl.
 
@@ -16,11 +16,11 @@ Local Windows checkout on phase/p02 after owner acceptance of P01 at 6ed4aeb. No
 ## Reproduce
 
 1. Open [private workspace](http://127.0.0.1:3000/workspace). Use your local verified owner account or [register](http://127.0.0.1:3000/account) using a fictional email and [Mailpit](http://127.0.0.1:58025). Set up MFA before creating a workspace. There is no shared login.
-2. Choose **Open Brand Hub â†’ Use local demo site â†’ Add site**. Select **Verify ownership**, grant consent and select **Scan website**. The sample hostname has simulated responses. The queue, API, database and browser are real local services.
+2. Choose **Open Brand Hub → Use local demo site → Add site**. Select **Verify ownership**, grant consent and select **Scan website**. The sample hostname has simulated responses. The queue, API, database and browser are real local services.
 3. Inspect the partial status and review the seven facts. Confirm the offer and location, lock Tampa, change the tone and **Rescan website**.
 4. In another workspace use **Add manual source** and check the original source label.
 
-[Mobile](brand-360.png) Â· [Tablet](brand-768.png) Â· [Desktop](brand-1440.png)
+[Mobile](brand-360.png) · [Tablet](brand-768.png) · [Desktop](brand-1440.png)
 
 Changed areas include apps/web/app/workspace, apps/api, apps/worker, packages/contracts, packages/providers, packages/db, infra, tests, pnpm dependencies, CI and documentation. See [migration and rollback](../../database.md), [architecture decision](../../adr/0003-brand-hub.md), [known limitations](../../providers.md) and [fixes](../../bugs.md). The English rule-based parser does not execute JavaScript or invoke AI. Public transport validation is covered with local inputs. Live TLS and domain control remain unverified.
 

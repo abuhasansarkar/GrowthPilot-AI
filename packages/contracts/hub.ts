@@ -29,6 +29,7 @@ export const siteInput = z.strictObject({
 export const scanInput = z.strictObject({
   siteId: z.uuid(),
   consent: z.literal(true),
+  repair: z.boolean().optional(),
 });
 export const factValue = z
   .string()
@@ -63,6 +64,8 @@ export type Hub = {
     url: string;
     locale: string;
     challenge?: string;
+    seo: import("./seo").Report | null;
+    seo_version: number;
     verified_at: string | null;
     reason: string | null;
   }[];

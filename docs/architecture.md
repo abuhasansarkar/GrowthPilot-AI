@@ -16,3 +16,7 @@ Next.js checks the database session server-side on /workspace. Same-origin rewri
 ## P02 Website to Brand Hub
 
 Next.js guards /workspace/brand/{wid} with a server-side membership request. The API supplies a no-store read model. BullMQ website-scans jobs carry only actor, workspace and run IDs. The worker gets the source and consent from PostgreSQL, checks permission and ownership, traverses eligible links, then saves results transactionally. The scanner and the existing probe worker run in the separate worker process. User-provided text is always data. Read [0003](adr/0003-brand-hub.md) for decisions and limitations.
+
+## P03
+
+The verified scan worker collects static metadata alongside candidates. seo-1 compares each result with the last site snapshot in the same transaction as source writes. It keeps unresolved evidence when a recheck fails. Duplicate detection covers normalized titles in the bounded crawl. A reported broken link identifies the target and referring pages. Only observed HTTP 404/410 are classified as unavailable. Other fetch or parsing failures remain unknown.

@@ -38,6 +38,7 @@ INSERT INTO memberships(workspace_id,user_id,role) SELECT workspace_id,'test','o
   assert.equal(sql("SELECT count(*) FROM memberships WHERE role='owner'"), "1");
   migrate("0003_google_identity");
   migrate("0004_brand_hub");
+  migrate("0005_seo");
   sql(`INSERT INTO sites(workspace_id,url,locale,challenge) SELECT workspace_id,'https://example.test/','en-US','demo' FROM workspaces;
     INSERT INTO workspaces(workspace_id,name,timezone,locale,updated_at,organization_id)
     SELECT gen_random_uuid(),'Other brand','UTC','en-US',now(),id FROM organizations;`);

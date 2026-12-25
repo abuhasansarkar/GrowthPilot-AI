@@ -31,3 +31,7 @@ Owner setup: Google Auth Platform > Branding and Audience > Clients > Create cli
 No OAuth, provider account or paid API. The user must control the HTTPS origin. Verify the file, keep it available, and authorize each scan. Reviewed [robots rules](https://www.rfc-editor.org/rfc/rfc9309.html) and [OWASP SSRF prevention](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html).
 
 Public IPv4 DNS only. The transport pins a validated IP and keeps the original host for TLS. IP literals, private and reserved answers, non-default ports, credentials, query URLs and redirects are rejected. Same-origin HTML only. Maximum 20 unique page attempts, depth two, 256 KiB per response, 4.5 seconds per network request and a 30-second scan budget. robots.txt must be plain text or missing with HTTP 404. Redirected, compressed, JS-only and unsupported sites may require a manual source. The demo hostname never makes external requests. Live domain verification needs a consenting owner and has not been exercised.
+
+## P03
+
+No external keyword or competitor service. Topic ideas use indexable page headings and have no volume estimates. Competitor references are labeled user input, never fetched. The verified crawler checks the first declared sitemap or /sitemap.xml under the same robots, origin, delay, size and timeout rules. It looks for a sitemap root marker, without schema or URL coverage validation.

@@ -22,3 +22,7 @@ Migration 0003_google_identity adds session.google_mfa_verified, false by defaul
 Sites store an HTTPS URL, locale, per-site proof token and verification outcome. crawl_runs records actor, website consent and status. Pages store the source label or URL, checksum, depth and failure reason. brand_facts keeps original and reviewed values, revision, lock, status and a composite reference to the source page. brand_versions records snapshots on owner changes. Every new table enforces RLS using both workspace and membership. A partial index prevents two simultaneous scans of one workspace.
 
 Use pnpm migrate and pnpm generate with the application stopped. The disposable migration test replays all four migrations and checks an earlier workspace and its owner. To roll back the app, stop scan submission, allow active scans to finish, stop the worker and run P01 commit 6ed4aeb with the additive schema retained. Preserve volumes and secrets. Use a separate restored database for destructive recovery rehearsal.
+
+## Migration 0005_seo
+
+Adds sites.seo (nullable JSONB), sites.seo_version (optimistic concurrency) and crawl_runs.repair (default false). Existing workspace RLS and grants apply. The snapshot holds current audit issues, evidence, dismissals, references, observations and the latest 100 resolutions. No backfill. Roll back application code first, retaining additive columns and data.

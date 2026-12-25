@@ -20,3 +20,7 @@ P01 accepted and committed as 6ed4aeb. Added the authenticated Brand Hub, file p
 
 Added local preview API reload for Google settings and a regression test for configuration diagnostics.
 Owner accepted P02 locally.
+
+P03 adds SEO evidence, review actions, resolution tracking, competitor references, topic ideas and the local repair fixture. Corrected encoding in P02 acceptance notes.
+
+Owner accepted P03 locally.

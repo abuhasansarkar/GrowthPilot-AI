@@ -13,7 +13,14 @@ export async function saveSources(
 ) {
   for (const { facts, ...result } of results) {
     const page = await tx.pages.create({
-      data: { workspace_id, run_id, ...result },
+      data: {
+        workspace_id,
+        run_id,
+        url: result.url,
+        depth: result.depth,
+        reason: result.reason,
+        checksum: result.checksum,
+      },
     });
     if (!result.reason && facts.length)
       await tx.brand_facts.createMany({

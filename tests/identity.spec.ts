@@ -185,7 +185,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P02/brand-" + width + ".png",
+      path: "docs/evidence/P03/brand-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -193,6 +193,53 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
         v.id,
         v.nodes.map((n) => n.target),
       ]),
+    ).toEqual([]);
+  }
+  await button(p, "SEO audit").click();
+  await expect(row("Broken internal link")).toBeVisible();
+  const report = (await hub()).sites[0];
+  const dismiss = (workspace: string) =>
+    p.request.post(root + "/" + workspace + "/sites/" + siteId + "/seo", {
+      headers,
+      data: {
+        issue: report.seo.issues[0].id,
+        ignored: true,
+        version: report.seo_version,
+      },
+    });
+  expect((await dismiss(second)).status()).toBe(404);
+  await click("Noindex", "Ignore");
+  await expect(row("Noindex").getByText("Ignored")).toBeVisible();
+  expect((await dismiss(first)).status()).toBe(412);
+  await p.getByLabel(/Competitor URLs/).fill("https://example.org/cleaning");
+  await button(p, "Save references").click();
+  await expect(
+    p.locator("p").filter({ hasText: /Competitor .*example.org/ }),
+  ).toBeVisible();
+  await click("Broken internal link", "Rescan");
+  await expect(check).toBeFocused();
+  await check.check();
+  await button(p, "Repair demo & rescan").click();
+  await expect(p.getByText("Resolved history (2)")).toBeVisible({
+    timeout: 15000,
+  });
+  await expect(row("Broken internal link")).toHaveCount(0);
+  await expect(
+    p.locator("p").filter({ hasText: /Competitor .*example.org/ }),
+  ).toBeVisible();
+  expect((await hub()).facts).toHaveLength(7);
+  await expect(row("Noindex").getByText("Ignored")).toBeVisible();
+  for (const width of [360, 768, 1440]) {
+    await p.setViewportSize({ width, height: 940 });
+    expect(
+      await p.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await p.screenshot({
+      path: "docs/evidence/P03/seo-" + width + ".png",
+      fullPage: true,
+    });
+    expect(
+      (await new AxeBuilder({ page: p }).analyze()).violations.map((v) => v.id),
     ).toEqual([]);
   }
   await p.goto("/workspace/brand/" + second);
@@ -246,7 +293,7 @@ test("private workspaces, invitations, tenant isolation and ownership", async ({
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P02/workspace-" + width + ".png",
+      path: "docs/evidence/P03/workspace-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -457,7 +504,7 @@ test("Google button starts the redirect and cancellation preserves email sign-in
   await page.goto("/account");
   await expect(button(page, "Continue with Google")).toBeVisible();
   await page.screenshot({
-    path: "docs/evidence/P02/google-button-simulated.png",
+    path: "docs/evidence/P03/google-button-simulated.png",
     fullPage: true,
   });
   await button(page, "Continue with Google").click();
@@ -476,7 +523,7 @@ for (const width of [360, 768, 1440])
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await page.screenshot({
-      path: "docs/evidence/P02/account-" + width + ".png",
+      path: "docs/evidence/P03/account-" + width + ".png",
       fullPage: true,
     });
     expect(

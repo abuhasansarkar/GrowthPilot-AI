@@ -23,3 +23,5 @@
 - The mobile refresh label wrapped inside the action button. Prevented the button from shrinking.
 
 Google configuration diagnostics now distinguish missing and malformed settings without reporting secrets. Verified preview reload in an isolated launcher fixture. The project .env had two blank Google fields during inspection.
+
+P03 fixed fixture ordering and linked H1 text extraction. Regression coverage in tests/crawl.test.ts. A timeout cannot confirm a repair.
