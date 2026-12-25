@@ -121,6 +121,31 @@ export function Dashboard({ user }: { user: User }) {
           <div>
             <h1>My workspaces</h1>
             <p>{user.email}</p>
+            <details className="mt-3 max-w-lg text-sm">
+              <summary className="cursor-pointer font-semibold underline">
+                Getting started
+              </summary>
+              <ol className="list-decimal space-y-2 pl-5 pt-3">
+                <li>Enable MFA, then create or select the right workspace.</li>
+                <li>
+                  Verify your brand facts and call to action before compiling a
+                  campaign.
+                </li>
+                <li>
+                  Generate drafts in Content Studio. Check sources and image
+                  rights before requesting review.
+                </li>
+                <li>
+                  Confirm the destination and time zone. Schedule only approved
+                  content. Check the Calendar for delivery status.
+                </li>
+                <li>
+                  If a delivery is uncertain, pause the workspace and check the
+                  destination before retrying. Contact your workspace owner
+                  without sharing tokens or passwords.
+                </li>
+              </ol>
+            </details>
           </div>
           <div className="flex flex-wrap gap-3">
             {list.length > 0 && (

@@ -58,3 +58,7 @@ Owner accepted P10 locally.
 ## P11 - Local billing and support
 
 Accepted P10 locally at 7670d86. Added workspace pricing, metering, simulated checkout and invoices, signed event processing, reconciliation, renewal and cancellation controls, audited diagnostics, JSON export and deletion requests. No live payments.
+
+## P12 - Release and recovery rehearsal
+
+Accepted local P11 at 3f4de1f. Added operator monitoring, workspace canary and publication pause, global model budget, safer provider visibility, onboarding, isolated rollback and stale migration drills, duplicate delivery load fixtures and CI quick load check. Documented support and privacy constraints.

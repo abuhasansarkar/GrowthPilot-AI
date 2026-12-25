@@ -56,3 +56,7 @@ Local PASS on phase/p10 after P09 acceptance 954a72b. 123 automated tests passed
 ## P11 - Billing and customer lifecycle
 
 Local PASS on phase/p11 after P10 acceptance 7670d86. 129 distinct tests passed across runs (69 unit, 42 integration, 18 browser). [Evidence](evidence/P11/report.md) and [owner check](testing.md#p11-owner-check). Local simulator only. External merchant sandbox and live billing BLOCKED pending provider selection and onboarding. Owner accepted local P11 and authorized P12 on 2026-12-25.
+
+## P12 - Release and recovery
+
+Local rehearsal PASS on phase/p12 after P11 acceptance 3f4de1f. Final pnpm verify passed 136 tests (72 unit, 46 integration, 18 browser). [Evidence](evidence/P12/report.md), [owner check](testing.md#p12-owner-check) and [runbook](runbook.md). Hosted staging and production BLOCKED. No production window or external authorization. Owner accepted local P12 on 2026-12-25 and requested P13.

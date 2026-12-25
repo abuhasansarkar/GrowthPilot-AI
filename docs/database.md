@@ -64,3 +64,7 @@ To roll back, pause deliveries and stop the worker. The P09 worker treats an unk
 subscriptions stores one row per workspace with separate provider and entitlement snapshots, a pending checkout and deletion request time. billing_events uniquely indexes workspace with event ID and sequence. Runtime cannot update applied events. usage_ledger sums positive units per workspace and cycle. RLS limits billing details to owners and allows editors to account for usage. workspace_entitlement checks membership. Without a row, trial dates derive from workspace creation.
 
 Apply with pnpm migrate. For rollback stop writers, retain a verified backup and revert the application to 7670d86. Leave additive tables intact for recovery. Restore a pre-phase backup into an isolated database for exact schema reversal and compare data before switching.
+
+## P12 rollback drill
+
+No schema changes. The current migration set ends at 0015_billing_access. pnpm release:drill restores a local custom-format dump into a randomly named database, runs candidate and previous read checks and compares checksums for reviews, publications and outbox. A malformed configuration and stale migration are injected only in the disposable exercise. The database is dropped after the exercise. See [runbook](runbook.md).

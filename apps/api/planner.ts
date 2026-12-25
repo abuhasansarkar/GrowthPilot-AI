@@ -1,3 +1,4 @@
+import { dailyCap, reserveExtraction } from "./budget";
 import {
   Controller,
   Get,
@@ -15,6 +16,7 @@ import type { Request } from "express";
 import type { Prisma } from "@prisma/client";
 import { reserve } from "../../packages/db/billing";
 import { z } from "zod";
+import { frozen } from "../../packages/providers/release";
 import { redis } from "./limits";
 import { principal, type Actor } from "./identity";
 import { member, scoped, audit, parse } from "./workspaces";
@@ -28,7 +30,9 @@ import { context } from "../../packages/db/planner";
 import { compile, openaiIntent } from "../../packages/providers/planner";
 type Tx = Prisma.TransactionClient;
 const live = () =>
-  process.env.PLANNER_LIVE === "true" && !!process.env.OPENAI_API_KEY;
+  dailyCap() > 0 &&
+  process.env.PLANNER_LIVE === "true" &&
+  !!process.env.OPENAI_API_KEY;
 async function authorize(tx: Tx, a: Actor, id: string) {
   if (!["owner", "editor"].includes((await member(tx, a, id)).role))
     throw new ForbiddenException();
@@ -42,7 +46,8 @@ export class Planner {
       await authorize(tx, a, id);
       return {
         ...(await context(tx, id)),
-        live: live() && (await member(tx, a, id)).role === "owner",
+        live:
+          !frozen(id) && live() && (await member(tx, a, id)).role === "owner",
         campaigns: await tx.campaigns.findMany({
           where: { workspace_id: id },
           orderBy: { updated_at: "desc" },
@@ -63,7 +68,7 @@ export class Planner {
       body,
     );
     await scoped(a, id, async (tx) => {
-      if (!live() || (await member(tx, a, id)).role !== "owner")
+      if (frozen(id) || !live() || (await member(tx, a, id)).role !== "owner")
         throw new ForbiddenException();
       await audit(tx, a, id, "planner_model_request");
     });
@@ -87,17 +92,7 @@ export class Planner {
       createHash("sha256").update(command).digest("hex");
     const cached = await redis.get(key);
     if (cached) return { ...JSON.parse(cached), cached: true };
-    const quota =
-      "planner:quota:" + id + ":" + new Date().toISOString().slice(0, 10);
-    const reservation = await redis.eval(
-      "if tonumber(redis.call('GET',KEYS[1]) or '0')>=5 then return 6 end;local n=redis.call('INCR',KEYS[1]);redis.call('EXPIRE',KEYS[1],172800);return n",
-      1,
-      quota,
-    );
-    if (typeof reservation !== "number" || reservation > 5)
-      throw new ForbiddenException(
-        "Daily extraction limit reached. Use local parsing.",
-      );
+    await reserveExtraction(id);
     const started = Date.now();
     try {
       const result = await openaiIntent(command, process.env.OPENAI_API_KEY!);

@@ -44,7 +44,7 @@ class Api {
   ) {
     const [database, heartbeat] = await Promise.all([
       Promise.race([
-        db.$queryRaw`SELECT workspace_id FROM workspaces LIMIT 0`
+        db.$queryRaw`SELECT workspace_entitlement(),sequence FROM subscriptions LIMIT 0`
           .then(() => true)
           .catch(() => false),
         new Promise<boolean>((resolve) =>

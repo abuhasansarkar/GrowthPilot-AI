@@ -67,3 +67,7 @@ Run pnpm migrate and pnpm generate before building. In [Workspace](http://127.0.
 ## P11 billing sandbox
 
 Open [Workspaces](http://127.0.0.1:3000/workspace) as a workspace owner and choose Billing. With DEMO_ENABLED enabled locally you can exercise checkout, renewals, refunds and expiry without payment details. Trial time starts at workspace creation, including for existing workspaces. Older workspaces can export or use sandbox checkout. See the [owner check](docs/testing.md#p11-owner-check).
+
+## P12 private release rehearsal
+
+Use Getting started in [My workspaces](http://127.0.0.1:3000/workspace). Run pnpm ops:check while the preview runs. After building, use pnpm release:load for a ten-minute local demo read test. Review the [support runbook](docs/runbook.md) before pnpm release:drill, which also requires the compiled previous API. These commands do not deploy or grant live access. See [P12 evidence](docs/evidence/P12/report.md).

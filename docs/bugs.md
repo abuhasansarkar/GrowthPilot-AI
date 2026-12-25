@@ -45,3 +45,9 @@ P10: comparisons and the weekly summary showed zero leads for days before websit
 ## P11 regression
 
 Two P09 automation tests exhausted the shared trial by generating independent eight-item packs. Reproduced together. Reset only the generated fixture workspace's ledger before each scenario. All six automation tests and four billing tests passed together with the original cap and continuation assertions.
+
+## P12
+
+A delivery queue message for a removed workspace could fail owner lookup. The worker now records an orphan outcome and discards that message without contacting a provider. Other database errors propagate. The old readiness check could report healthy when the billing schema was missing. Readiness now probes the entitlement function and sequence column. The recovery drill separately validates the migration manifest.
+
+Release blockers remain in the [support runbook](runbook.md) and [privacy review](privacy-review.md). Hosted staging, provider eligibility, managed recovery and complete erasure are open.

@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "../../packages/db";
 import {
+  MissingOwner,
   asOwner,
   currentApproval,
   Held,
@@ -14,6 +15,7 @@ import {
   type Delivery,
   type Review,
 } from "../../packages/contracts/review";
+import { frozen } from "../../packages/providers/release";
 import { settings } from "../../packages/providers";
 import { FacebookError, post } from "../../packages/providers/facebook";
 import {
@@ -257,6 +259,7 @@ export async function processDelivery(input: unknown, transport = send) {
       where: { workspace_id: workspace },
     });
     if (
+      frozen(workspace) ||
       controls?.paused ||
       (await tx.batch_items.count({
         where: {
@@ -313,6 +316,9 @@ export async function processDelivery(input: unknown, transport = send) {
       log("blocked", out.attempts, lag);
       return;
     }
+  }).catch((error: unknown) => {
+    if (!(error instanceof MissingOwner)) throw error;
+    log("orphan");
   });
   if (!job) return;
   let result: Outcome;

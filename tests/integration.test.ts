@@ -5,6 +5,7 @@ import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { Queue, Worker, QueueEvents } from "bullmq";
 import { Redis } from "ioredis";
+import { reserveExtraction } from "../apps/api/budget";
 import { AppModule } from "../apps/api/app";
 import { db, readWorkspace } from "../packages/db";
 import { ids } from "../packages/contracts";
@@ -84,3 +85,13 @@ it("completes a Redis job", async () => {
     connection.disconnect();
   }
 }, 15000);
+
+it("limits the last global model reservation across workspaces", async () => {
+  const scope = "test-budget-" + crypto.randomUUID();
+  const pair = await Promise.allSettled(
+    ["one", "two"].map((id) => reserveExtraction(id, 2, scope)),
+  );
+  expect(pair.filter((v) => v.status === "fulfilled")).toHaveLength(1);
+  await expect(reserveExtraction("three", 2, scope)).rejects.toThrow(/budget/);
+  await expect(reserveExtraction("one", 0, scope)).rejects.toThrow(/budget/);
+});

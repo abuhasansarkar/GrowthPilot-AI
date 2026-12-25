@@ -166,6 +166,7 @@ export async function preparePage(
   };
 }
 // Background work runs as the current owner so row policies still apply.
+export class MissingOwner extends Error {}
 export function asOwner<T>(
   workspace_id: string,
   run: (
@@ -178,7 +179,7 @@ export function asOwner<T>(
       where: { workspace_id, role: "owner" },
       include: { user: true },
     });
-    if (!row) throw Error("Workspace has no owner");
+    if (!row) throw new MissingOwner("Workspace has no owner");
     await tx.$queryRaw`SELECT set_config('app.actor',${row.user_id},true),set_config('app.system','on',true)`;
     return run(tx, {
       id: row.user_id,

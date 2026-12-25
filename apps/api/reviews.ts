@@ -13,6 +13,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import type { Request } from "express";
+import { frozen } from "../../packages/providers/release";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -342,6 +343,7 @@ export class Reviews {
           "Already attempted. Refresh and reconcile before resending.",
         );
       await unscheduled(tx, id, r.id);
+      if (frozen(id)) throw new ForbiddenException("Outbound paused.");
       const ready = await conflict(() => preparePage(tx, id, actor.id, r));
       if (!ready)
         throw new ConflictException(
@@ -567,6 +569,7 @@ export class Reviews {
         updated_at: new Date(),
       };
       if (op === "draft" || op === "publish") {
+        if (frozen(id)) throw new ForbiddenException("Outbound paused.");
         if (
           !owner ||
           !input.auth ||

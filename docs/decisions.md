@@ -29,3 +29,7 @@ P10 puts UTM inside the approved snapshot and never guesses a source. See [ADR 0
 ## P11
 
 [ADR 0012](adr/0012-billing.md) records local plan assumptions, signed reconciliation, cost alerts and the merchant verification gate.
+
+## P12
+
+[ADR 0013](adr/0013-release.md) keeps the hosted release gated. Local API rollback and fixture performance are separate from a hosted canary or managed database recovery.

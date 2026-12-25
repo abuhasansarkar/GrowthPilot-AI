@@ -110,3 +110,12 @@ If numbers look wrong, check that the website keeps the UTM parameters after red
 4. Run pnpm exec vitest run tests/billing.test.ts against the local test database to exercise the final credit race and rollback. Expect one successful reservation.
 5. Cancel at term end and verify continued access. Advance to term end. Check that generation is denied and Export workspace downloads JSON. Open diagnostics and confirm shortened identifiers. Request deletion only on a disposable workspace. No data is erased.
 6. On a separate sandbox subscription simulate a failed renewal, verify grace, renew and refund. Expect read-only access after refund.
+
+## P12 owner check
+
+1. Open [Workspace](http://127.0.0.1:3000/workspace), sign in and expand Getting started. Check the selected workspace.
+2. Use a fictional demo campaign, approve a draft and check the destination and time zone before using the simulated Calendar. Avoid any real provider.
+3. Pause the workspace and check the queue. Review delivery evidence before resuming. Never resend an uncertain delivery without checking the destination.
+4. Check [readiness](http://127.0.0.1:4000/ready) and run pnpm ops:check. Review [recovery instructions](runbook.md) and [evidence](evidence/P12/report.md).
+
+Stop preview workers before pnpm verify. The suite stops and restarts local Redis. Use pnpm release:load after build for 20 virtual clients with one second between completed reads. For a short check use node infra/load.mjs --quick. The separate database dispatcher fixture invokes the delivery handler twice per job. It excludes third-party latency.

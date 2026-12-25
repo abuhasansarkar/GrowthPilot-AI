@@ -58,3 +58,7 @@ The weekly summary is saved three days after the week ends, so that search data 
 ## P11 subscription boundary
 
 The contracts package defines billing states, limits and commands. The simulator computes transitions. The API owns the signing key and validates owner access. PostgreSQL commits the authoritative sandbox snapshot, applied event and entitlement under the workspace transaction lock. Delayed delivery commits only the snapshot until reconciliation. Redirects have no authority. Planner, Studio and weekly rules reserve credits in the generation transaction. Rollback releases the reservation. Delivery checks entitlement before publishing. See [ADR 0012](adr/0012-billing.md).
+
+## P12 controls
+
+The API records short-lived minute buckets in Redis. The local operator combines five complete buckets, heartbeat, readiness and PostgreSQL delivery counts. The global model reservation and workspace quota are updated atomically. Publication checks honor a local file, environment freeze and workspace canary. These cover this host only. See the [operator procedure](runbook.md) and [privacy review](privacy-review.md).

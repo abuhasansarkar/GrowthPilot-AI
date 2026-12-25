@@ -570,11 +570,11 @@ export function ReviewQueue({
                   {owner &&
                     row.state === "approved" &&
                     (!row.delivery || row.delivery.status === "paused") &&
+                    (row.snapshot.facebook.simulated || social?.enabled) &&
                     (social?.page?.id === row.snapshot.facebook.id &&
                     social.page.simulated ===
                       row.snapshot.facebook.simulated ? (
                       <Button
-                        disabled={!social.page.simulated && !social.enabled}
                         onClick={() =>
                           execute(async () => {
                             await request(root + "/facebook", {

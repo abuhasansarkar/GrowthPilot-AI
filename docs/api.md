@@ -132,3 +132,7 @@ Workspace owner session required under /v1/workspaces/:wid/billing. GET returns 
 POST takes action and current integer sequence. Use checkout with plan solo or agency, then confirm with checkout UUID. Other actions are downgrade, cancel, renew, fail, expire, refund, reconcile, replay (event UUID), support and delete (request only). Optional delay simulates missed delivery. Sandbox mutations require demo mode. Refresh on 409 and reconcile pending events before retrying. Owner actions and exports are audited.
 
 POST /v1/billing/sandbox/webhook accepts raw JSON with x-signature (lowercase hex HMAC-SHA256). Only events matching the recorded provider snapshot and next sequence apply. Invalid signatures return 403. Duplicate deliveries return duplicate.
+
+## P12 operations
+
+GET /ready returns 503 when the billing schema probe, Redis or worker heartbeat fails. GET /health remains liveness only. Aggregate minute counters cover the Nest API and auth handler. The operator command reads them locally without exposing a public metrics endpoint. An outbound pause prevents new manual sends and model extraction. Queue leases are deferred. Requests denied by the budget return 403.

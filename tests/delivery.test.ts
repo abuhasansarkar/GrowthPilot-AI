@@ -153,31 +153,40 @@ const receipt = (): Delivery => ({
 it("sends each job once with two dispatchers and duplicated jobs", async () => {
   const cid = await campaign(),
     ids: string[] = [];
-  for (let slot = 0; slot < 10; slot++)
+  for (let slot = 0; slot < 100; slot++)
     ids.push(await due(await approved(cid, slot)));
   const jobs = (
-    await Promise.all([claim(workspace, 7), claim(workspace, 7)])
+    await Promise.all([claim(workspace, 60), claim(workspace, 60)])
   ).flat();
-  expect(new Set(jobs.map((j) => j.publication)).size).toBe(10);
-  expect(jobs).toHaveLength(10);
+  expect(new Set(jobs.map((j) => j.publication)).size).toBe(100);
+  expect(jobs).toHaveLength(100);
+  const started = Date.now();
+  let within = 0;
   let sent = 0;
   for (const job of jobs)
     await Promise.all(
       [job, job].map((j) =>
         processDelivery(j, async () => {
+          if (Date.now() - started < 60000) within++;
           sent++;
           return receipt();
         }),
       ),
     );
-  expect(sent).toBe(10);
+  expect(sent).toBe(100);
+  const { ontime } = await one(
+    "SELECT count(*)::int AS ontime FROM publications WHERE id=ANY($1::uuid[]) AND status='confirmed' AND updated_at<=due_utc+interval '60 seconds'",
+    [ids],
+  );
+  console.info({ sent, ontime, within, elapsedMs: Date.now() - started });
+  expect(ontime).toBeGreaterThanOrEqual(99);
   for (const id of ids)
     expect(await read(id)).toMatchObject({
       status: "confirmed",
       state: "done",
     });
   expect(await claim(workspace)).toEqual([]);
-}, 30000);
+}, 90000);
 it("holds a send whose worker stalled, then accepts late evidence", async () => {
   const cid = await campaign();
   const id = await due(await approved(cid, 0)),
@@ -384,3 +393,79 @@ it("survives killed worker processes and leaves the cancelled job alone", async 
     for (const w of workers) w.kill();
   }
 }, 40000);
+
+it("discards a stale queue message after workspace deletion", async () => {
+  const gone = randomUUID();
+  await admin.query(
+    "INSERT INTO workspaces(workspace_id,name,timezone,locale,updated_at) VALUES($1,'Removed fixture','UTC','en-US',now())",
+    [gone],
+  );
+  await admin.query("DELETE FROM workspaces WHERE workspace_id=$1", [gone]);
+  let sends = 0;
+  await processDelivery(
+    { workspace: gone, publication: randomUUID(), token: randomUUID() },
+    async () => {
+      sends++;
+      return receipt();
+    },
+  );
+  expect(sends).toBe(0);
+});
+it("defers frozen jobs and isolates the canary before dispatch", async () => {
+  const id = await due(await approved(await campaign(), 0));
+  const before = process.env.OUTBOUND_CANARY;
+  let sends = 0;
+  try {
+    for (const tenant of [randomUUID(), workspace]) {
+      process.env.OUTBOUND_CANARY = tenant;
+      await admin.query(
+        "UPDATE outbox SET next_attempt=now() WHERE publication_id=$1",
+        [id],
+      );
+      const [job] = await claim(workspace);
+      await processDelivery(job, async () => {
+        sends++;
+        return receipt();
+      });
+      if (tenant !== workspace) {
+        expect(sends).toBe(0);
+        expect(await read(id)).toMatchObject({ state: "ready", attempts: 0 });
+      }
+    }
+    expect(sends).toBe(1);
+  } finally {
+    if (before === undefined) delete process.env.OUTBOUND_CANARY;
+    else process.env.OUTBOUND_CANARY = before;
+  }
+});
+
+it("holds an ambiguous provider outage without replaying a send", async () => {
+  const id = await due(await approved(await campaign(), 0));
+  const [job] = await claim(workspace);
+  let calls = 0;
+  const outage = async () => {
+    calls++;
+    throw Error("Provider outage");
+  };
+  await processDelivery(job, outage);
+  await processDelivery(job, outage);
+  // Keep the artificial incident out of operator alerts after assertions.
+  const outcome = await read(id);
+  await admin.query(
+    "DELETE FROM outbox WHERE workspace_id=$1 AND publication_id=$2",
+    [workspace, id],
+  );
+  await admin.query(
+    "DELETE FROM publications WHERE workspace_id=$1 AND id=$2",
+    [workspace, id],
+  );
+  expect(calls).toBe(1);
+  expect(outcome).toMatchObject({ status: "uncertain", state: "done" });
+  expect(
+    (
+      await one("SELECT paused FROM delivery_controls WHERE workspace_id=$1", [
+        workspace,
+      ])
+    ).paused,
+  ).toBe(true);
+});
