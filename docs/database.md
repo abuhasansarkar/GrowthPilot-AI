@@ -52,3 +52,9 @@ Adds publications (one per review), outbox and delivery_controls with forced RLS
 Adds notices, notification_preferences, workspace_settings, batches, batch_items, rules, rule_runs and automation_queue with forced RLS, plus the review_notices and publication_notices triggers. No existing row changes. People read only their own notices while they are members. Rules are visible to the owner only. The dispatcher sees queue identifiers, never notices or drafts.
 
 To roll back, pause deliveries first: P08 ignores batch pauses, so items held only by a paused batch would become sendable. Stop the worker, drop the two triggers so the older application does not add notices, and run P08 with its own generated client. Keep the added tables. No rule runs under P08. Drafts and reviews remain.
+
+## Migration 0013_insights
+
+Adds tracking_links, event_keys, conversion_events, search_connections, metric_daily and reports with forced RLS, the track_review trigger, and the insights kind in automation_queue. No existing row changes. Editors and viewers can read links, events, search numbers and reports. Reviewers cannot. Only the owner can read the connection. The Search Console token is encrypted with GSC_TOKEN_KEY, and disconnecting removes it.
+
+To roll back, pause deliveries and stop the worker. The P09 worker treats an unknown queue kind as a rule and would keep failing on it, so remove the queue rows of kind insights. They hold only timing and are created again by P10. Drop the track_review trigger, then run P09 with its own generated client. Keep the added tables. P09 does not add UTM, so items approved under P10 but not yet sent no longer match and need a new review.

@@ -6,6 +6,7 @@ import { renderGraphic } from "../providers/graphics";
 import { demoSite } from "../providers/wordpress";
 import type { PageIdentity } from "../contracts/social";
 import type { Review } from "../contracts/review";
+import { tracked } from "../contracts/insights";
 type Tx = Prisma.TransactionClient;
 // A delivery that must not proceed until a person acts.
 export class Held extends Error {}
@@ -135,7 +136,7 @@ export async function permalink(tx: Tx, workspace_id: string, r: Review) {
     (!facebook?.simulated && url.origin === demoSite)
   )
     throw new Held("The linked article is not on a public address.");
-  return url.href;
+  return tracked(url.href, r.snapshot.tracking);
 }
 export async function preparePage(
   tx: Tx,

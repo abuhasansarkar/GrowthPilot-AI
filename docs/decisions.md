@@ -23,3 +23,5 @@ P07 permits a single Facebook Page connection per workspace. See [ADR 0008](adr/
 P08 uses a PostgreSQL outbox with leases and never resends an unknown result. See [ADR 0009](adr/0009-calendar.md).
 
 P09 rules create drafts only, and a batch never replaces the reviewer. See [ADR 0010](adr/0010-agency.md).
+
+P10 puts UTM inside the approved snapshot and never guesses a source. See [ADR 0011](adr/0011-insights.md).

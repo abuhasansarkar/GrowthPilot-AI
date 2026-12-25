@@ -6,7 +6,8 @@ import { scanQueue } from "../../packages/contracts/hub";
 import { deliveryQueue } from "../../packages/contracts/calendar";
 import { processScan } from "./scan";
 import { claim, processDelivery, unclaim } from "./delivery";
-import { claimTasks, processTask } from "./automation";
+import { claimTasks, processTask, type Task } from "./automation";
+import { runInsights } from "./insights";
 import { db } from "../../packages/db";
 const connection = new Redis(settings().REDIS_URL, {
   maxRetriesPerRequest: null,
@@ -70,25 +71,28 @@ async function dispatch() {
 }
 const ticker = setInterval(() => void dispatch(), 2000);
 // Rules, batches and mail use database leases and need no queue.
-let automating = false;
-async function automate() {
-  if (automating) return;
-  automating = true;
-  try {
-    for (const task of await claimTasks())
-      await processTask(task).catch(() =>
-        console.warn("Automation task failed. Its lease will expire."),
-      );
-  } catch {
-    if (Date.now() - lastWarning > 10000) {
-      console.warn("Automation unavailable");
-      lastWarning = Date.now();
+function poll(imports: boolean, run: (task: Task) => Promise<unknown>) {
+  let busy = false;
+  return setInterval(async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      for (const task of await claimTasks(undefined, imports))
+        await run(task).catch(() =>
+          console.warn("Automation task failed. Its lease will expire."),
+        );
+    } catch {
+      if (Date.now() - lastWarning > 10000) {
+        console.warn("Automation unavailable");
+        lastWarning = Date.now();
+      }
+    } finally {
+      busy = false;
     }
-  } finally {
-    automating = false;
-  }
+  }, 2000);
 }
-const helper = setInterval(() => void automate(), 2000);
+const helper = poll(false, (task) => processTask(task));
+const importer = poll(true, (task) => runInsights(task));
 scanner.on("failed", () => console.warn("Scan could not be processed"));
 worker.on("error", reportQueueError);
 function reportQueueError() {
@@ -110,6 +114,7 @@ async function stop() {
   clearInterval(beat);
   clearInterval(ticker);
   clearInterval(helper);
+  clearInterval(importer);
   await Promise.all([worker.close(), scanner.close(), sender.close()]);
   await deliveries.close();
   await db.$disconnect();

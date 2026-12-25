@@ -1,0 +1,458 @@
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  ForbiddenException,
+  Get,
+  Header,
+  HttpCode,
+  HttpException,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+  ServiceUnavailableException,
+  UnauthorizedException,
+  type RawBodyRequest,
+} from "@nestjs/common";
+import type { Request, Response } from "express";
+import { randomBytes } from "node:crypto";
+import type { Prisma } from "@prisma/client";
+import { z } from "zod";
+import { principal, origin, type Actor } from "./identity";
+import { redis } from "./limits";
+import { audit, member, parse, scoped } from "./workspaces";
+import {
+  csv,
+  query,
+  siteEvent,
+  type Query as Range,
+  type SearchState,
+} from "../../packages/contracts/insights";
+import { day } from "../../packages/contracts/planner";
+import { asOwner } from "../../packages/db/delivery";
+import {
+  connectionView,
+  EventError,
+  ingest,
+  queueInsights,
+  report,
+} from "../../packages/db/insights";
+import { settings } from "../../packages/providers";
+import { sign, signingKey, verify } from "../../packages/providers/events";
+import { seal, unseal } from "../../packages/providers/facebook";
+import {
+  challenge,
+  covers,
+  demoProperties,
+  exchange,
+  scope,
+  SearchError,
+  searchToday,
+} from "../../packages/providers/search";
+type Tx = Prisma.TransactionClient;
+const master = process.env.SESSION_SECRET!;
+const demo = settings().DEMO_ENABLED;
+async function owned<T>(actor: Actor, w: string, fn: (tx: Tx) => Promise<T>) {
+  return scoped(actor, w, async (tx) => {
+    if ((await member(tx, actor, w)).role !== "owner")
+      throw new ForbiddenException();
+    return fn(tx);
+  });
+}
+async function read(actor: Actor, w: string, input: Range) {
+  const role = await scoped(actor, w, async (tx) => {
+    const m = await member(tx, actor, w);
+    if (m.role === "reviewer") throw new ForbiddenException();
+    return m.role;
+  });
+  // Only the owner can read the connection row. Others get its safe fields.
+  const connection = await asOwner(w, (tx) => connectionView(tx, w));
+  return scoped(actor, w, (tx) => report(tx, w, role, connection, input));
+}
+async function accept(w: string, raw: Buffer | undefined, header: unknown) {
+  const denied = new UnauthorizedException("Invalid signature.");
+  if (
+    !z.uuid().safeParse(w).success ||
+    !raw ||
+    raw.length > 4096 ||
+    typeof header !== "string"
+  )
+    throw denied;
+  const version = await asOwner(w, (tx) =>
+    tx.event_keys.findUnique({ where: { workspace_id: w } }),
+  ).catch(() => {
+    throw denied;
+  });
+  if (!version || !verify(signingKey(master, w, version.version), raw, header))
+    throw denied;
+  const used = await redis
+    .eval(
+      "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],60) end; return n",
+      1,
+      "events:" + w,
+    )
+    .catch(() => null);
+  if (typeof used !== "number")
+    throw new ServiceUnavailableException("Send the same event again later.");
+  if (used > 600)
+    throw new HttpException("Send the same event again later.", 429);
+  let body: unknown;
+  try {
+    body = JSON.parse(raw.toString());
+  } catch {
+    throw new BadRequestException("Invalid event.");
+  }
+  const event = parse(siteEvent, body);
+  return async (simulated: boolean) => {
+    try {
+      return {
+        status: await asOwner(w, (tx) => ingest(tx, w, event, simulated)),
+      };
+    } catch (e) {
+      if (!(e instanceof EventError)) throw e;
+      throw e.conflict
+        ? new ConflictException(e.message)
+        : new BadRequestException(e.message);
+    }
+  };
+}
+@Controller("v1/events")
+export class SiteEvents {
+  @Post(":wid")
+  @HttpCode(200)
+  async receive(@Req() req: RawBodyRequest<Request>, @Param("wid") w: string) {
+    const save = await accept(
+      w,
+      req.rawBody,
+      req.headers["x-growthpilot-signature"],
+    );
+    return save(false);
+  }
+}
+@Controller("v1/workspaces/:wid/insights")
+export class Insights {
+  @Get()
+  @Header("Cache-Control", "private, no-store")
+  async read(
+    @Req() req: Request,
+    @Param("wid") w: string,
+    @Query() raw: unknown,
+  ) {
+    return read(await principal(req), w, parse(query, raw));
+  }
+  @Get("export")
+  @Header("Cache-Control", "private, no-store")
+  @Header("Content-Type", "text/csv; charset=utf-8")
+  async export(
+    @Req() req: Request,
+    @Param("wid") w: string,
+    @Query() raw: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const actor = await principal(req),
+      input = parse(query, raw);
+    const data = await read(actor, w, input);
+    await scoped(actor, w, (tx) => audit(tx, actor, w, "insights_export"));
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="insights-${input.from}-${input.to}.csv"`,
+    );
+    return csv(data);
+  }
+  // Owner only. The key signs events from the website server.
+  @Post("key")
+  @Header("Cache-Control", "no-store")
+  async key(
+    @Req() req: Request,
+    @Param("wid") w: string,
+    @Body() raw: unknown,
+  ) {
+    const actor = await principal(req);
+    const { replace } = parse(z.strictObject({ replace: z.boolean() }), raw);
+    const row = await owned(actor, w, async (tx) => {
+      await audit(
+        tx,
+        actor,
+        w,
+        replace ? "event_key_replace" : "event_key_show",
+      );
+      return tx.event_keys.upsert({
+        where: { workspace_id: w },
+        create: { workspace_id: w },
+        update: replace
+          ? { version: { increment: 1 }, updated_at: new Date() }
+          : {},
+      });
+    });
+    return {
+      key: signingKey(master, w, row.version),
+      url: origin + "/v1/events/" + w,
+    };
+  }
+  // Plays the website server for the local demo, through the same signature check.
+  @Post("demo")
+  @HttpCode(200)
+  async demo(
+    @Req() req: Request,
+    @Param("wid") w: string,
+    @Body() raw: unknown,
+  ) {
+    const actor = await principal(req);
+    if (!demo) throw new ForbiddenException();
+    const event = parse(siteEvent, raw);
+    const row = await owned(actor, w, (tx) =>
+      tx.event_keys.upsert({
+        where: { workspace_id: w },
+        create: { workspace_id: w },
+        update: {},
+      }),
+    );
+    const body = JSON.stringify(event);
+    const save = await accept(
+      w,
+      Buffer.from(body),
+      sign(signingKey(master, w, row.version), body),
+    );
+    return save(true);
+  }
+}
+const callback = origin + "/v1/google-search/callback";
+const configured = (w: string) =>
+  !demo &&
+  process.env.GSC_TEST_WORKSPACE === w &&
+  !!process.env.GOOGLE_CLIENT_ID &&
+  !!process.env.GOOGLE_CLIENT_SECRET &&
+  Buffer.from(process.env.GSC_TOKEN_KEY ?? "", "base64").length === 32;
+const tokenKey = () => Buffer.from(process.env.GSC_TOKEN_KEY ?? "", "base64");
+const picker = (w: string, a: Actor) =>
+  "gsc:pick:" + w + ":" + a.id + ":" + a.sessionId;
+type Pending = {
+  simulated: boolean;
+  options: string[];
+  sealed: string | null;
+  notice?: string;
+};
+@Controller("v1/google-search")
+export class GoogleSearch {
+  @Post(":wid/start")
+  async start(
+    @Req() req: Request,
+    @Param("wid") w: string,
+    @Body() raw: unknown,
+  ) {
+    const actor = await principal(req);
+    const { simulated } = parse(
+      z.strictObject({ simulated: z.boolean() }),
+      raw,
+    );
+    if (simulated ? !demo : !configured(w)) throw new ForbiddenException();
+    await owned(actor, w, (tx) => audit(tx, actor, w, "search_start"));
+    const state = randomBytes(32).toString("hex"),
+      verifier = randomBytes(32).toString("base64url");
+    await redis.set(
+      "gsc:state:" + state,
+      JSON.stringify({
+        w,
+        simulated,
+        verifier,
+        owner: actor.id,
+        session: actor.sessionId,
+      }),
+      "EX",
+      600,
+    );
+    return {
+      url: simulated
+        ? callback + "?code=demo&state=" + state
+        : "https://accounts.google.com/o/oauth2/v2/auth?" +
+          new URLSearchParams({
+            state,
+            scope,
+            redirect_uri: callback,
+            response_type: "code",
+            access_type: "offline",
+            prompt: "consent",
+            code_challenge: challenge(verifier),
+            code_challenge_method: "S256",
+            client_id: process.env.GOOGLE_CLIENT_ID!,
+          }),
+    };
+  }
+  @Get("callback")
+  @Header("Referrer-Policy", "no-referrer")
+  @Header("Cache-Control", "no-store")
+  async callback(@Req() req: Request, @Res() res: Response) {
+    const actor = await principal(req);
+    const state = parse(z.string().regex(/^[a-f0-9]{64}$/), req.query.state);
+    const raw = await redis.getdel("gsc:state:" + state);
+    if (!raw) throw new BadRequestException("Expired or used OAuth state.");
+    const { w, owner, session, simulated, verifier } = JSON.parse(raw);
+    if (owner !== actor.id || session !== actor.sessionId)
+      throw new ForbiddenException();
+    const sites = await owned(actor, w, async (tx) => {
+      await audit(tx, actor, w, "search_callback");
+      return tx.sites.findMany({
+        where: { workspace_id: w, verified_at: { not: null } },
+      });
+    });
+    const k = picker(w, actor);
+    let pending: Pending = { simulated, options: [], sealed: null };
+    try {
+      if (req.query.error || typeof req.query.code !== "string")
+        throw new SearchError("revoked", "Google access was not allowed.");
+      if (simulated ? !demo || req.query.code !== "demo" : !configured(w))
+        throw new SearchError("revoked", "Invalid provider configuration.");
+      const grant = simulated
+        ? { refresh: null, properties: demoProperties }
+        : await exchange(req.query.code, callback, verifier);
+      pending.options = grant.properties.filter((p) =>
+        sites.some((s) => covers(p, s.url)),
+      );
+      if (!pending.options.length)
+        throw new SearchError(
+          "revoked",
+          "No property matches a verified website in this workspace.",
+        );
+      if (grant.refresh) pending.sealed = seal(grant.refresh, k, tokenKey());
+    } catch (e) {
+      pending = {
+        ...pending,
+        options: [],
+        notice:
+          e instanceof SearchError
+            ? e.message
+            : "Connection failed. Try again.",
+      };
+    }
+    await redis.set(k, JSON.stringify(pending), "EX", 300);
+    res.redirect(303, origin + "/workspace/insights/" + w + "#setup");
+  }
+  @Get(":wid")
+  @Header("Cache-Control", "private, no-store")
+  async read(
+    @Req() req: Request,
+    @Param("wid") w: string,
+  ): Promise<SearchState> {
+    const actor = await principal(req);
+    const [connection, row] = await owned(actor, w, async (tx) => [
+      await connectionView(tx, w),
+      await tx.search_connections.findUnique({ where: { workspace_id: w } }),
+    ]);
+    const pending: Partial<Pending> = JSON.parse(
+      (await redis.get(picker(w, actor))) ?? "{}",
+    );
+    return {
+      configured: configured(w),
+      demo,
+      notice: pending.notice ?? "",
+      options: pending.options ?? [],
+      revision: row?.revision ?? 0,
+      connection,
+    };
+  }
+  @Post(":wid")
+  async change(
+    @Req() req: Request,
+    @Param("wid") w: string,
+    @Body() raw: unknown,
+  ) {
+    const actor = await principal(req);
+    const revision = z.int().nonnegative();
+    const input = parse(
+      z.discriminatedUnion("action", [
+        z.strictObject({
+          action: z.literal("select"),
+          revision,
+          property: z.string().max(500),
+        }),
+        z.strictObject({
+          action: z.literal("import"),
+          revision,
+          from: z.iso.date(),
+          to: z.iso.date(),
+        }),
+        z.strictObject({ action: z.literal("disconnect"), revision }),
+      ]),
+      raw,
+    );
+    const k = picker(w, actor);
+    const pending: Pending | null = JSON.parse((await redis.get(k)) ?? "null");
+    const last = day(searchToday(), -1);
+    await owned(actor, w, async (tx) => {
+      const row = await tx.search_connections.findUnique({
+        where: { workspace_id: w },
+      });
+      if ((row?.revision ?? 0) !== input.revision)
+        throw new ConflictException("Connection changed. Refresh.");
+      const updated_at = new Date();
+      if (input.action === "select") {
+        if (!pending?.options.includes(input.property))
+          throw new ConflictException("Connect Search Console again.");
+        const data = {
+          actor: actor.id,
+          simulated: pending.simulated,
+          property: input.property,
+          secret: pending.sealed
+            ? seal(
+                unseal<string>(pending.sealed, k, tokenKey()),
+                "gsc:" + w + ":" + actor.id,
+                tokenKey(),
+              )
+            : null,
+          status: "connected",
+          reason: null,
+          cursor: new Date(day(last, -55)),
+          until: new Date(last),
+          last_sync_at: null,
+          last_date: null,
+          updated_at,
+        };
+        await tx.search_connections.upsert({
+          where: { workspace_id: w },
+          create: { workspace_id: w, ...data },
+          update: { ...data, revision: { increment: 1 } },
+        });
+        await queueInsights(tx, w);
+      } else {
+        if (row?.status !== "connected")
+          throw new ConflictException("Connect Search Console first.");
+        if (input.action === "import") {
+          const { from, to } = input;
+          if (to < from || to > last || day(from, 89) < to)
+            throw new BadRequestException(
+              "Choose up to 90 days, ending before today.",
+            );
+          if (row.cursor)
+            throw new ConflictException("An import is already running.");
+          await tx.search_connections.update({
+            where: { workspace_id: w },
+            data: {
+              cursor: new Date(from),
+              until: new Date(to),
+              revision: { increment: 1 },
+              updated_at,
+            },
+          });
+          await queueInsights(tx, w);
+        } else
+          await tx.search_connections.update({
+            where: { workspace_id: w },
+            data: {
+              status: "disconnected",
+              secret: null,
+              cursor: null,
+              until: null,
+              revision: { increment: 1 },
+              updated_at,
+            },
+          });
+      }
+      await audit(tx, actor, w, "search_" + input.action);
+    });
+    if (input.action === "select") await redis.del(k);
+    return { ok: true };
+  }
+}

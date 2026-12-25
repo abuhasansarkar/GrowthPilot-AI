@@ -179,6 +179,8 @@ export const noticeText: Record<string, string> = {
   delivery_blocked: "Delivery blocked",
   delivery_uncertain: "Delivery result unknown",
   automation: "Automation needs attention",
+  report: "Weekly summary",
+  search: "Search Console needs attention",
 };
 export type PortalItem = {
   id: string;

@@ -27,6 +27,8 @@ function launch(args, keys) {
     "META_TEST_SEND",
     "GOOGLE_CLIENT_ID",
     "GOOGLE_CLIENT_SECRET",
+    "GSC_TOKEN_KEY",
+    "GSC_TEST_WORKSPACE",
   ])
     delete env[key];
   for (const key of keys) if (config[key] !== undefined) env[key] = config[key];
@@ -61,13 +63,16 @@ function startService(app) {
             "SESSION_SECRET",
             "META_APP_ID",
             "META_APP_SECRET",
-            ...googleKeys,
           ]
         : []),
       // Both services deliver to the allowlisted test Page. The app secret stays in the API.
       "META_TOKEN_KEY",
       "META_TEST_WORKSPACE",
       "META_TEST_PAGE_ID",
+      // The worker refreshes read-only Search Console access.
+      ...googleKeys,
+      "GSC_TOKEN_KEY",
+      "GSC_TEST_WORKSPACE",
       "APP_URL",
       "API_URL",
       "DEMO_ENABLED",
@@ -79,7 +84,7 @@ function startService(app) {
   );
 }
 for (const service of ["worker", "api"]) startService(service);
-// Reload only the local compiled API. Never pass app secrets to Next or the worker.
+// Reload only the local compiled API. Never pass app secrets to Next.
 if (!dev && config.APP_ENV === "local") {
   watchFile(".env", { interval: 1200 }, () => {
     let next;

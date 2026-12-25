@@ -39,3 +39,5 @@ P07 fixed a delivery that stayed in sending after an interruption and blocked th
 P08: after moving a delivery the reschedule form kept the earlier date, so saving would have moved it back. Found in a screenshot and covered in tests/identity.spec.ts. A Facebook connection failure before posting was treated as unknown. It is now a safe retry.
 
 P09: a batch kept showing the planned time after an item was moved. Found in a screenshot and covered in tests/agency.spec.ts. The restore check failed once local data passed the default 1 MiB output buffer of Node. The limit is now 512 MiB and the comparison is unchanged.
+
+P10: comparisons and the weekly summary showed zero leads for days before website events were connected. They now show missing data. Covered in tests/measure.test.ts. Labels on Insights broke inside words at 360 and 768 px. Both were found in screenshots. The labels are covered at 360 px in tests/insights.spec.ts.

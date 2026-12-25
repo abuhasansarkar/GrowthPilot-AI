@@ -1,0 +1,59 @@
+.insights .box {
+  margin-bottom: 16px;
+}
+.insights fieldset {
+  min-width: 0;
+}
+.insights .figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 14px;
+  margin: 14px 0;
+}
+.insights .figures div {
+  display: block;
+  border-top: 0;
+}
+.insights th {
+  overflow-wrap: normal;
+}
+.insights dt {
+  display: block;
+  font-size: 13px;
+  color: #45605c;
+}
+.insights dd {
+  margin: 0;
+  text-align: left;
+  font-size: 26px;
+  font-weight: 700;
+}
+.insights dd small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+}
+.insights .scroll {
+  overflow-x: auto;
+}
+.insights table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.insights caption {
+  text-align: left;
+  font-weight: 650;
+  padding: 10px 0;
+}
+.insights th,
+.insights td {
+  text-align: left;
+  vertical-align: top;
+  padding: 8px;
+  border-top: 1px solid #d6e4e1;
+  min-width: 74px;
+}
+.insights td:first-child {
+  min-width: 180px;
+}

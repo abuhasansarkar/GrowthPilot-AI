@@ -50,3 +50,7 @@ Owner accepted P08 locally.
 P09 adds the client portal, in-app notices, digest email with quiet hours, exact batches with pause and resume, group approval, weekly draft rules with a monthly cap, and editor proposals to a client reviewer.
 
 Owner accepted P09 locally.
+
+P10 adds tracked links inside the approved content, signed website form events counted once, attribution within seven days with consent, read-only Search Console import with a simulated mode, and an Insights page with filters, equal-range comparison, freshness, weekly summaries, CSV and one next action.
+
+Owner accepted P10 locally.

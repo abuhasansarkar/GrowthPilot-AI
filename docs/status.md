@@ -48,3 +48,7 @@ Local PASS on phase/p08 after P07 acceptance 558284c. 89 automated tests passed 
 ## P09 - Agency, notifications and approval rules
 
 Local PASS on phase/p09 after P08 acceptance b45ea08. 100 automated tests passed (58 unit, 27 integration, 15 browser). [Evidence](evidence/P09/report.md) and [owner check](testing.md#p09-owner-check). Live delivery and live email BLOCKED. Owner accepted P09 locally.
+
+## P10 - Insights and attribution
+
+Local PASS on phase/p10 after P09 acceptance 954a72b. 123 automated tests passed (69 unit, 38 integration, 16 browser). [Evidence](evidence/P10/report.md) and [owner check](testing.md#p10-owner-check). Live Search Console and live website events BLOCKED. Owner accepted P10 locally.

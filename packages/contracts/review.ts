@@ -114,6 +114,8 @@ export type Review = {
   snapshot: {
     item: Item;
     target: Target | null;
+    // Missing on reviews from before P10.
+    tracking?: import("./insights").Tracking;
     facebook?: import("./social").PageIdentity;
     article?: { slot: number; title: string };
     time: string;

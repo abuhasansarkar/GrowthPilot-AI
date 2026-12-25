@@ -75,3 +75,22 @@ No new provider, scope or cost. Scheduled Facebook posts use the P07 adapter and
 ## P09 notification email
 
 No provider was added. Mail uses the local Mailpit inbox and is refused outside APP_ENV=local. Before production, choose a transactional sender, verify its domain, bounce handling, price and limits, and keep its key in a secret store.
+
+## P10 Search Console
+
+Reviewed 2026-12-25 against the official pages for [query](https://developers.google.com/webmaster-tools/v1/searchanalytics/query), [sites](https://developers.google.com/webmaster-tools/v1/sites/list), [authorization](https://developers.google.com/webmaster-tools/v1/how-tos/authorizing), [limits](https://developers.google.com/webmaster-tools/limits) and [reading all data](https://developers.google.com/webmaster-tools/v1/how-tos/all-your-data). These pages do not state a price. Confirm it before an external pilot.
+
+- Scope: https://www.googleapis.com/auth/webmasters.readonly only. GrowthPilot cannot change the property.
+- Dates are in Pacific time. Data usually arrives after two to three days. Only final data is imported.
+- Google returns top rows, not all rows. GrowthPilot keeps the top 500 pages and 500 queries per day, so tables can add up to less than the totals.
+- Quota: 1,200 queries per minute per site and per user, 40,000 per minute and 30,000,000 per day per project. The adapter sends one day per query.
+
+### Test setup
+
+Only after separate authorization, with a test workspace and a property that the owner controls and that matches its verified website.
+
+1. In [Google Cloud](https://console.cloud.google.com/apis/library/searchconsole.googleapis.com) enable the Search Console API. Add the read-only scope to the consent screen and the exact APP_URL plus /v1/google-search/callback as a redirect URI of the existing sign-in client.
+2. Keep GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and a separate random 32-byte base64 GSC_TOKEN_KEY in a secret store. Set GSC_TEST_WORKSPACE to one workspace UUID and DEMO_ENABLED=false. Restart the API and the worker.
+3. In Insights choose Connect Search Console, select the property and compare one final week with Search Console itself.
+
+Check Google's current rules for the scope's verification and for how long access lasts while the consent screen is in testing. Neither was verified here. Disconnect removes the local token. The owner can also remove access in the Google Account.

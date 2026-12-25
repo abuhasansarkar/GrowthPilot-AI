@@ -88,3 +88,16 @@ Use three browser profiles. Stop any preview before running the integration suit
 7. Owner: Pause batch, move the item a few minutes ahead in Calendar and let the client Confirm new time. It must stay Scheduled after the time passes. Resume batch and it is confirmed once.
 8. Create a weekly rule with a small cap and choose Create drafts now. New items appear for review only. Revoke the rule and check that the drafts remain.
 9. Remove the reviewer. Their portal must stop working.
+
+## P10 owner check
+
+Stop any preview before running the integration suite. The demo website and Google data are simulated.
+
+1. Follow P07 to connect the simulated Page. Send a Facebook item for review. The approval preview shows the address with utm_source, utm_medium, utm_campaign and utm_content. Approve it and use the simulated send.
+2. Open Insights from [Workspace](http://127.0.0.1:3000/workspace). Under Tracked links choose Open in demo website, then Allow.
+3. Fill in the form and choose Send quote request, then Send the same event again. The page says Still one lead. Insights shows one lead with a tracked source.
+4. Open the demo link again and choose Decline, then send a request. Use Open demo website without a link, choose Allow and send another. Both appear under Unattributed with a reason.
+5. In Data sources choose Connect simulated search and select the property. After the import, choose a range of five days that ends on the final data date. It shows 100 impressions, 5 clicks and 5.0% CTR, compared with the five days before.
+6. Choose Disconnect search. The numbers stay and are marked Stale. Download CSV and compare the totals.
+
+If numbers look wrong, check that the website keeps the UTM parameters after redirects, then the workspace time zone, the event ID, the selected property and Last sync. Search dates use Pacific time. Use Import older days for a range of up to 90 days.

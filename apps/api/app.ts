@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { Social } from "./social";
 import { Calendar } from "./calendar";
 import { Agency } from "./agency";
+import { GoogleSearch, Insights, SiteEvents } from "./insights";
 import { Reviews } from "./reviews";
 import { StudioApi } from "./studio";
 import { Planner } from "./planner";
@@ -93,6 +94,9 @@ class Api {
     Social,
     Calendar,
     Agency,
+    Insights,
+    SiteEvents,
+    GoogleSearch,
   ],
 })
 export class AppModule {}

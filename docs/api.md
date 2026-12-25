@@ -78,3 +78,49 @@ GET /v1/workspaces/:wid/notices returns the caller's notices, unread count and e
 Owner-only GET /v1/workspaces/:wid/automation returns reviewers, eligible items, batches and rules. POST takes one action: reviewer (default for editors), batch (name plus items of id and hash), batch_state, rule (campaign, reviewer, weekday, time, cap), rule_state or rule_run. State is active, paused or revoked, and revoked is final. A stale revision, a changed hash or an item that is already planned returns 409.
 
 Editors may submit without a destination. The server uses the connected Page for Facebook items and keeps the reviewer and WordPress destination of the earlier version.
+
+## Insights
+
+GET /v1/workspaces/:wid/insights?from=&to=&campaign=&channel= returns website totals, tracked links, search totals, the previous equal range, weekly summaries and one next action. The range is at most 185 days. Owners, editors and viewers can read. Reviewers get 403. Rates are null when the denominator is zero. Search data covers the whole property and is not filtered by campaign or channel. GET /v1/workspaces/:wid/insights/export takes the same query and returns CSV.
+
+Owner-only POST /v1/workspaces/:wid/insights/key takes replace and returns the signing key and event address. POST /v1/workspaces/:wid/insights/demo sends an event as the demo website and works only with demo on.
+
+Owner-only POST /v1/google-search/:wid/start takes simulated and returns an authorization URL. GET /v1/google-search/callback consumes the state once. GET /v1/google-search/:wid returns the connection without the token. POST there takes revision and action: select with property, import with from and to (at most 90 days), or disconnect.
+
+### Website events
+
+POST /v1/events/:wid needs no session. Send JSON of at most 4096 bytes with the header X-GrowthPilot-Signature: t=UNIX_SECONDS,v1=HEX, where HEX is HMAC-SHA256 of the time, a dot and the exact body. The time must be within five minutes.
+
+| Field   | Value                                                                     |
+| ------- | ------------------------------------------------------------------------- |
+| type    | click or form_success                                                     |
+| id      | 8 to 100 characters, unique per event. Use the same ID when sending again |
+| at      | ISO time with offset, within the last 24 hours                            |
+| consent | true or false                                                             |
+| visitor | Random ID of 16 to 100 characters, only with consent. Never an email      |
+| utm     | click only: source, medium, campaign and content from the address         |
+
+200 returns accepted or duplicate. 400 is an invalid event or an unknown field. 401 is any signature problem. 409 is an ID already used with other content. 429 (over 600 per minute) and 503 mean send the same event again later.
+
+```js
+import { createHmac, randomUUID } from "node:crypto";
+// Run on the website server after the form is saved.
+const body = JSON.stringify({
+  type: "form_success",
+  id: "form-" + randomUUID(), // store it with the form and reuse it on retry
+  at: new Date().toISOString(),
+  consent: false,
+});
+const t = Math.floor(Date.now() / 1000);
+const v1 = createHmac("sha256", process.env.GROWTHPILOT_EVENT_KEY)
+  .update(t + "." + body)
+  .digest("hex");
+await fetch(process.env.GROWTHPILOT_EVENT_URL, {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    "X-GrowthPilot-Signature": `t=${t},v1=${v1}`,
+  },
+  body,
+});
+```

@@ -46,3 +46,11 @@ The worker looks for due outbox rows every two seconds. It commits sending under
 ## P09
 
 Every two seconds the worker claims due automation_queue rows in PostgreSQL: notify groups a person's unread notices into one email, rule creates weekly drafts and batch schedules an approved item that the owner authorized. Work runs as the current workspace owner, so row policies apply. Each task logs one JSON line with its kind and identifier. The API and worker share scheduling, source checks and review hashing from packages/db. The worker receives APP_URL for links, never the session secret.
+
+## P10
+
+The website server posts signed events to the API. The API checks the signature on the raw body, then a per-workspace limit in Redis, then saves the event and its attribution in one transaction under the workspace lock. If Redis is down it answers 503, and the website should send the same event again.
+
+A separate worker loop claims one Search Console import at a time from automation_queue, so a slow Google answer does not delay notices or batches. An import covers up to seven days per task and queues the next part. The answer is dropped if the connection changed meanwhile. A daily task reads the last ten days again. A refused grant ends the connection, removes the saved token and notifies the owner. A limit waits six hours and other failures one hour.
+
+The weekly summary is saved three days after the week ends, so that search data is final. The worker now receives the Google client and the Search Console key to refresh access. It still does not receive the session secret. The local .env watcher reloads only the API, so restart the preview after changing these values.

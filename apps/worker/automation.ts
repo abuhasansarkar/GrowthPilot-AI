@@ -29,18 +29,23 @@ type Tx = Prisma.TransactionClient;
 export type Task = {
   id: string;
   workspace: string;
-  kind: "notify" | "rule" | "batch";
+  kind: "notify" | "rule" | "batch" | "insights";
   subject: string;
   token: string;
 };
-export function claimTasks(workspace?: string): Promise<Task[]> {
+// Provider imports are claimed apart, so a slow answer never delays notices.
+export function claimTasks(
+  workspace?: string,
+  imports = false,
+): Promise<Task[]> {
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT set_config('app.dispatcher','on',true)`;
     return tx.$queryRaw<Task[]>`
       UPDATE automation_queue SET lease_token=gen_random_uuid(),lease_until=now()+interval '2 minutes'
       WHERE id IN (SELECT id FROM automation_queue WHERE next_at<=now() AND (lease_until IS NULL OR lease_until<now())
+        AND (kind='insights')=${imports}
         AND (${workspace ?? null}::uuid IS NULL OR workspace_id=${workspace ?? null}::uuid)
-        ORDER BY next_at LIMIT 20 FOR UPDATE SKIP LOCKED)
+        ORDER BY next_at LIMIT ${imports ? 1 : 20} FOR UPDATE SKIP LOCKED)
       RETURNING id,workspace_id AS workspace,kind,subject,lease_token AS token`;
   });
 }
@@ -379,6 +384,6 @@ async function runRule(t: Task, now: number) {
 export async function processTask(t: Task, mail = sendMail, now = Date.now()) {
   if (t.kind === "notify") await notify(t, mail, now);
   else if (t.kind === "batch") await scheduleItem(t);
-  else await runRule(t, now);
+  else if (t.kind === "rule") await runRule(t, now);
   console.info(JSON.stringify({ event: "automation", kind: t.kind, id: t.id }));
 }

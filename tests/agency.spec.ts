@@ -1,11 +1,12 @@
-import { test, expect, type Browser, type Page } from "@playwright/test";
-import AxeBuilder from "@axe-core/playwright";
+import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
-import { day, type Brief } from "../packages/contracts/planner";
-import { compile } from "../packages/providers/planner";
+import { day } from "../packages/contracts/planner";
 import {
   button,
+  capture,
+  person,
+  website,
   create,
   email,
   enroll,
@@ -15,35 +16,6 @@ import {
   register,
   root,
 } from "./helpers";
-async function capture(p: Page, name: string) {
-  for (const width of [360, 768, 1440]) {
-    await p.setViewportSize({ width, height: 940 });
-    expect(
-      await p.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(width);
-    await p.screenshot({
-      path: "docs/evidence/P09/" + name + "-" + width + ".png",
-      fullPage: true,
-    });
-    expect(
-      (await new AxeBuilder({ page: p }).analyze()).violations.map((v) => [
-        v.id,
-        v.nodes.map((n) => n.target),
-      ]),
-    ).toEqual([]);
-  }
-}
-async function person(browser: Browser) {
-  const context = await browser.newContext({
-    baseURL: origin,
-    reducedMotion: "reduce",
-  });
-  context.setDefaultTimeout(10000);
-  const page = await context.newPage();
-  const address = email();
-  await register(page, address, randomUUID());
-  return { page, address };
-}
 test("editor proposes, client requests changes and approves, owner pauses the batch", async ({
   page: owner,
   browser,
@@ -62,8 +34,6 @@ test("editor proposes, client requests changes and approves, owner pauses the ba
     client = await person(browser),
     stranger = await person(browser);
   const db = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL });
-  const one = async (sql: string, values: unknown[] = []) =>
-    (await db.query(sql, values)).rows[0];
   const post = async (p: Page, path: string, data: object, status = 201) => {
     const response = await p.request.post(path, { headers, data });
     expect(response.status(), await response.text()).toBe(status);
@@ -101,73 +71,7 @@ test("editor proposes, client requests changes and approves, owner pauses the ba
         who.page.getByRole("heading", { name: "Harbor Wash", exact: true }),
       ).toBeVisible();
     }
-    // Known website and plan. Scanning and planning have their own test.
-    const actor = (
-      await one(
-        "SELECT user_id FROM memberships WHERE workspace_id=$1 AND role='owner'",
-        [wid],
-      )
-    ).user_id;
-    const site = await one(
-      "INSERT INTO sites(workspace_id,url,locale,challenge,verified_at) VALUES($1,'https://harbor-wash.test/','en-US','demo',now()) RETURNING id",
-      [wid],
-    );
-    const run = await one(
-      "INSERT INTO crawl_runs(workspace_id,site_id,actor,source,consent_at,status) VALUES($1,$2,$3,'fixture',now(),'completed') RETURNING id",
-      [wid, site.id, actor],
-    );
-    const url = "https://harbor-wash.test/driveways";
-    await db.query(
-      "INSERT INTO pages(workspace_id,run_id,url,depth) VALUES($1,$2,'https://harbor-wash.test/quote',1)",
-      [wid, run.id],
-    );
-    const source = await one(
-      "INSERT INTO pages(workspace_id,run_id,url,depth) VALUES($1,$2,$3,1) RETURNING id",
-      [wid, run.id, url],
-    );
-    const { id: fact } = await one(
-      "INSERT INTO brand_facts(workspace_id,page_id,field,value,original,state) VALUES($1,$2,'offer','Driveway cleaning','Driveway cleaning','approved') RETURNING id",
-      [wid, source.id],
-    );
-    const brief: Brief = {
-      command: "Plan drafts",
-      goal: "Quote requests",
-      audience: "Homeowners",
-      source: fact,
-      start: day(new Date().toISOString().slice(0, 10), 1),
-      timezone: "UTC",
-      time: "10:00",
-      cta: "/quote",
-      budget: 8,
-      frequency: 2,
-      blackouts: "",
-      WordPress: 0,
-      Facebook: 8,
-      Instagram: 0,
-    };
-    const plan = compile(
-      brief,
-      [{ id: fact, value: "Driveway cleaning", revision: 1, url, audit: [] }],
-      ["/quote"],
-    );
-    const { id: campaign } = await one(
-      "INSERT INTO campaigns(workspace_id,snapshot) VALUES($1,$2) RETURNING id",
-      [
-        wid,
-        {
-          brief,
-          plan,
-          cancelled: false,
-          trace: {
-            fingerprint: "",
-            version: "fixture",
-            ms: 0,
-            tokens: 0,
-            cost: 0,
-          },
-        },
-      ],
-    );
+    const { campaign, brief } = await website(db, wid);
     const facebook = "/v1/facebook/" + wid;
     const auth = await post(owner, facebook + "/start", { simulated: true });
     await owner.request.get(auth.url, { maxRedirects: 0 });

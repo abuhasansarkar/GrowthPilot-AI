@@ -70,7 +70,14 @@ export function Notices({ wid, link }: { wid: string; link: string }) {
       <ul className="my-3 grid gap-2">
         {inbox.items.slice(0, 8).map((n) => (
           <li key={n.id}>
-            <a className="underline" href={link}>
+            <a
+              className="underline"
+              href={
+                ["report", "search"].includes(n.kind)
+                  ? "/workspace/insights/" + wid
+                  : link
+              }
+            >
               {n.read ? "" : "New: "}
               {noticeText[n.kind] ?? "Update"}
             </a>

@@ -1,5 +1,9 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import AxeBuilder from "@axe-core/playwright";
+import type { Pool } from "pg";
+import { day, type Brief } from "../packages/contracts/planner";
+import { compile } from "../packages/providers/planner";
 import { createOTP } from "@better-auth/utils/otp";
 import { base32 } from "@better-auth/utils/base32";
 export const inbox = "http://127.0.0.1:58025/api/v1/";
@@ -87,4 +91,105 @@ export async function create(p: Page, name: string, city: string) {
   await button(p, "Create workspace").click();
   await expect(p.getByRole("heading", { name, exact: true })).toBeVisible();
   return p.getByLabel("Active workspace").inputValue();
+}
+export async function capture(p: Page, name: string) {
+  for (const width of [360, 768, 1440]) {
+    await p.setViewportSize({ width, height: 940 });
+    expect(
+      await p.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await p.screenshot({
+      path: "docs/evidence/P10/" + name + "-" + width + ".png",
+      fullPage: true,
+    });
+    expect(
+      (await new AxeBuilder({ page: p }).analyze()).violations.map((v) => [
+        v.id,
+        v.nodes.map((n) => n.target),
+      ]),
+    ).toEqual([]);
+  }
+}
+export async function person(browser: Browser) {
+  const context = await browser.newContext({
+    baseURL: origin,
+    reducedMotion: "reduce",
+  });
+  context.setDefaultTimeout(10000);
+  const page = await context.newPage();
+  const address = email();
+  await register(page, address, randomUUID());
+  return { page, address };
+}
+// A verified website and compiled plan. Scanning and planning have their own test.
+export async function website(db: Pool, wid: string) {
+  const one = async (sql: string, values: unknown[] = []) =>
+    (await db.query(sql, values)).rows[0];
+  const actor = (
+    await one(
+      "SELECT user_id FROM memberships WHERE workspace_id=$1 AND role='owner'",
+      [wid],
+    )
+  ).user_id;
+  const site = await one(
+    "INSERT INTO sites(workspace_id,url,locale,challenge,verified_at) VALUES($1,'https://harbor-wash.test/','en-US','demo',now()) RETURNING id",
+    [wid],
+  );
+  const run = await one(
+    "INSERT INTO crawl_runs(workspace_id,site_id,actor,source,consent_at,status) VALUES($1,$2,$3,'fixture',now(),'completed') RETURNING id",
+    [wid, site.id, actor],
+  );
+  const url = "https://harbor-wash.test/driveways";
+  await db.query(
+    "INSERT INTO pages(workspace_id,run_id,url,depth) VALUES($1,$2,'https://harbor-wash.test/quote',1)",
+    [wid, run.id],
+  );
+  const source = await one(
+    "INSERT INTO pages(workspace_id,run_id,url,depth) VALUES($1,$2,$3,1) RETURNING id",
+    [wid, run.id, url],
+  );
+  const { id: fact } = await one(
+    "INSERT INTO brand_facts(workspace_id,page_id,field,value,original,state) VALUES($1,$2,'offer','Driveway cleaning','Driveway cleaning','approved') RETURNING id",
+    [wid, source.id],
+  );
+  const brief: Brief = {
+    command: "Plan drafts",
+    goal: "Quote requests",
+    audience: "Homeowners",
+    source: fact,
+    start: day(new Date().toISOString().slice(0, 10), 1),
+    timezone: "UTC",
+    time: "10:00",
+    cta: "/quote",
+    budget: 8,
+    frequency: 2,
+    blackouts: "",
+    WordPress: 0,
+    Facebook: 8,
+    Instagram: 0,
+  };
+  const plan = compile(
+    brief,
+    [{ id: fact, value: "Driveway cleaning", revision: 1, url, audit: [] }],
+    ["/quote"],
+  );
+  const { id: campaign } = await one(
+    "INSERT INTO campaigns(workspace_id,snapshot) VALUES($1,$2) RETURNING id",
+    [
+      wid,
+      {
+        brief,
+        plan,
+        cancelled: false,
+        trace: {
+          fingerprint: "",
+          version: "fixture",
+          ms: 0,
+          tokens: 0,
+          cost: 0,
+        },
+      },
+    ],
+  );
+  return { campaign: campaign as string, brief };
 }

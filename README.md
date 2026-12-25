@@ -59,3 +59,7 @@ Run pnpm migrate and pnpm generate before building. In [Workspace](http://127.0.
 ## P09 Client portal and automation
 
 Run pnpm migrate and pnpm generate before building. In [Workspace](http://127.0.0.1:3000/workspace) invite a reviewer, then open Automation for batches and weekly draft rules. Reviewers use Client portal. See [owner check](docs/testing.md#p09-owner-check) and [evidence](docs/evidence/P09/report.md). Email goes only to the local inbox.
+
+## P10 Insights
+
+Run pnpm migrate and pnpm generate before building. In [Workspace](http://127.0.0.1:3000/workspace) open Insights for tracked links, quote requests, search data, weekly summaries and CSV. The demo website and search data are simulated. See [owner check](docs/testing.md#p10-owner-check), [Search Console setup](docs/providers.md#p10-search-console) and [evidence](docs/evidence/P10/report.md).

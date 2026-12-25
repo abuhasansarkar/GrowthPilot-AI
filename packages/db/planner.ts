@@ -3,6 +3,7 @@ import type { Report } from "../contracts/seo";
 import type { Snapshot, Source } from "../contracts/planner";
 import { pack, type Pack } from "../contracts/studio";
 import { createHash } from "node:crypto";
+import { tracked, type Tracking } from "../contracts/insights";
 import { Held } from "./delivery";
 type Tx = Prisma.TransactionClient;
 export async function context(tx: Tx, workspace_id: string) {
@@ -96,7 +97,13 @@ export const packHash = (snapshot: Pack, s: Snapshot) =>
     )
     .digest("hex");
 export function reviewData(
-  version: { hash: string; snapshot: unknown; author: string },
+  version: {
+    hash: string;
+    snapshot: unknown;
+    author: string;
+    campaign_id: string;
+    revision: number;
+  },
   slot: number,
   campaign: Snapshot,
   destination: {
@@ -105,12 +112,24 @@ export function reviewData(
     article?: { slot: number; title: string };
   },
 ) {
-  const item = pack.parse(version.snapshot).items[slot]!;
+  const source = pack.parse(version.snapshot).items[slot]!;
   const { target, facebook, article } = destination;
+  // The reviewer approves the address with its parameters.
+  const tracking: Tracking = {
+    utm_source: source.channel.toLowerCase(),
+    utm_medium: source.channel === "WordPress" ? "article" : "social",
+    utm_campaign: "gp-" + version.campaign_id.slice(0, 8),
+    utm_content: createHash("sha256")
+      .update([version.campaign_id, version.revision, slot].join(":"))
+      .digest("hex")
+      .slice(0, 16),
+  };
+  const item = { ...source, cta: tracked(source.cta, tracking) };
   const snapshot = {
     ...(facebook ? { facebook } : {}),
     ...(article ? { article } : {}),
     item,
+    tracking,
     target,
     time: campaign.brief.time,
     timezone: campaign.brief.timezone,

@@ -46,6 +46,7 @@ INSERT INTO memberships(workspace_id,user_id,role) SELECT workspace_id,'test','o
   migrate("0010_social");
   migrate("0011_calendar");
   migrate("0012_agency");
+  migrate("0013_insights");
   sql(`INSERT INTO sites(workspace_id,url,locale,challenge) SELECT workspace_id,'https://example.test/','en-US','demo' FROM workspaces;
     INSERT INTO workspaces(workspace_id,name,timezone,locale,updated_at,organization_id)
     SELECT gen_random_uuid(),'Other brand','UTC','en-US',now(),id FROM organizations;`);
@@ -118,6 +119,28 @@ INSERT INTO rules(workspace_id,actor,campaign_id,reviewer,weekday,time,timezone,
     "0",
   );
   assert.equal(count("notices", "", first, "SET app.dispatcher='on';"), "0");
+  // Reviews from before P10 have no tracked link.
+  assert.equal(sql("SELECT count(*) FROM tracking_links"), "0");
+  sql(`INSERT INTO event_keys(workspace_id) VALUES('${first}');
+INSERT INTO search_connections(workspace_id,actor,simulated,property,status) VALUES('${first}','test',true,'demo','connected');
+INSERT INTO conversion_events(workspace_id,source_event_id,type,digest,occurred_at,consent) VALUES('${first}','event-0001','form_success','x',now(),false);`);
+  for (const table of [
+    "event_keys",
+    "search_connections",
+    "conversion_events",
+  ]) {
+    assert.equal(count(table, "test", first), "1");
+    assert.equal(count(table, "test", second), "0");
+    assert.equal(count(table, "review", first), "0");
+    assert.equal(count(table, "nonmember", first), "0");
+  }
+  assert.throws(
+    () =>
+      sql(
+        `INSERT INTO conversion_events(workspace_id,source_event_id,type,digest,occurred_at,consent) VALUES('${first}','event-0001','click','y',now(),false)`,
+      ),
+    (err) => String(err.stderr).includes("duplicate key"),
+  );
   // The dispatcher sees identifiers only, never scheduled content.
   const dispatcher = "SET app.dispatcher='on';";
   assert.notEqual(count("outbox", "", first, dispatcher), "0");
