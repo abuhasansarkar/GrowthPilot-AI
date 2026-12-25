@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { StudioApi } from "./studio";
 import { Planner } from "./planner";
 import { BrandHub } from "./hub";
 import { Workspaces } from "./workspaces";
@@ -77,5 +78,5 @@ class Api {
     await db.$disconnect();
   }
 }
-@Module({ controllers: [Api, Workspaces, BrandHub, Planner] })
+@Module({ controllers: [Api, Workspaces, BrandHub, Planner, StudioApi] })
 export class AppModule {}

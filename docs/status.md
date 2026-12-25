@@ -28,3 +28,7 @@ Local PASS on phase/p03. 53 tests (24 unit, 15 integration, 14 browser). Owner a
 ## P04 - AI command and campaign planner
 
 Local PASS on phase/p04 after P03 acceptance 6894607. 65 tests passed. Paid extraction and human quality evaluation remain unverified. [Evidence](evidence/P04/report.md). Owner accepted P04 locally.
+
+## P05 - Content Studio and graphics
+
+Local PASS on phase/p05 after P04 acceptance 1044669. 67 tests. [Evidence](evidence/P05/report.md). English/Spanish template rewrites only, no free-form translation or live claim verification. Owner accepted P05 locally.

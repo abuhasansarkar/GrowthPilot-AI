@@ -48,3 +48,7 @@ GET /v1/workspaces/:wid/brand includes each site's seo and seo_version. Owner PO
 ## Campaigns
 
 Owner/editor GET /v1/workspaces/:wid/campaigns returns workspace briefs, typed drafts, source choices and approved CTA paths. POST there accepts save, compile, edit, regenerate (zero-based index), undo, duplicate or cancel. Existing records require id and revision. 409 indicates stale, cancelled or locked state. 400 indicates invalid fields or constraints. POST /interpret below the same route requires an enabled provider and owner MFA. It returns proposed fields only.
+
+## Content Studio
+
+Under /v1/workspaces/:wid/campaigns/:cid/studio, authenticated owner/editor GET returns the campaign and revision history. POST {revision,campaignRevision} generates a pack. Include snapshot for edits or restore. Invalid input returns 400, inaccessible campaign 404, stale write or missing source evidence 409. POST /assets accepts multipart image and rights=true. POST /render accepts photo and optional logo IDs, color, layout, alt, x, y and zoom. Returns private PNG bytes. GET /demo/source and /demo/cta return local fixture text with demo mode enabled.

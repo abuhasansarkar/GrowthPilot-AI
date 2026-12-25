@@ -13,3 +13,5 @@
 P03 uses a per-site versioned audit snapshot. See [ADR 0004](adr/0004-seo.md).
 
 P04 separates optional model extraction from authoritative compilation. See [ADR 0005](adr/0005-planner.md).
+
+P05 uses immutable campaign versions and local rendering. See [ADR 0006](adr/0006-studio.md).

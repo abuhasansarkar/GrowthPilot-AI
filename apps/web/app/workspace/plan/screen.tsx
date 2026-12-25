@@ -320,6 +320,14 @@ export function PlanScreen({
           {plan && (
             <>
               <p>
+                {!closed && (
+                  <a
+                    className="block mb-3"
+                    href={"/workspace/studio/" + w.id + "/" + campaign.id}
+                  >
+                    Open Content Studio
+                  </a>
+                )}
                 {plan.credits} deliverables &middot;{" "}
                 {campaign.snapshot.brief.time}{" "}
                 {campaign.snapshot.brief.timezone} &middot; CTA{" "}

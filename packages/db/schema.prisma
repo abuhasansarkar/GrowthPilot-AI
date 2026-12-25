@@ -136,13 +136,13 @@ model twoFactor {
 }
 
 model user {
-  id               String           @id
+  id               String            @id
   name             String
-  email            String           @unique
+  email            String            @unique
   emailVerified    Boolean
   image            String?
-  createdAt        DateTime         @default(now()) @db.Timestamptz(6)
-  updatedAt        DateTime         @default(now()) @db.Timestamptz(6)
+  createdAt        DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime          @default(now()) @db.Timestamptz(6)
   twoFactorEnabled Boolean?
   access_events    access_events[]
   account          account[]
@@ -151,6 +151,8 @@ model user {
   memberships      memberships[]
   organizations    organizations?
   session          session[]
+  studio_assets    studio_assets[]
+  studio_versions  studio_versions[]
   twoFactor        twoFactor[]
 }
 
@@ -269,13 +271,46 @@ model sites {
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model campaigns {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id    String            @db.Uuid
+  revision        Int               @default(1)
+  snapshot        Json
+  previous        Json?
+  updated_at      DateTime          @default(now()) @db.Timestamptz(6)
+  workspaces      Workspace         @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  studio_assets   studio_assets[]
+  studio_versions studio_versions[]
+
+  @@unique([workspace_id, id])
+  @@index([workspace_id, updated_at(sort: Desc)], map: "campaigns_recent")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model studio_assets {
   id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   workspace_id String    @db.Uuid
-  revision     Int       @default(1)
-  snapshot     Json
-  previous     Json?
-  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
-  workspaces   Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  campaign_id  String    @db.Uuid
+  author       String
+  rights       Boolean
+  image        Bytes
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  user         user      @relation(fields: [author], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  campaigns    campaigns @relation(fields: [workspace_id, campaign_id], references: [workspace_id, id], onDelete: NoAction, onUpdate: NoAction)
+}
 
-  @@index([workspace_id, updated_at(sort: Desc)], map: "campaigns_recent")
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model studio_versions {
+  workspace_id      String    @db.Uuid
+  campaign_id       String    @db.Uuid
+  revision          Int
+  campaign_revision Int
+  author            String
+  snapshot          Json
+  hash              String
+  created_at        DateTime  @default(now()) @db.Timestamptz(6)
+  user              user      @relation(fields: [author], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  campaigns         campaigns @relation(fields: [workspace_id, campaign_id], references: [workspace_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([workspace_id, campaign_id, revision])
 }

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import sharp from "sharp";
 import { randomUUID } from "node:crypto";
 import { createOTP } from "@better-auth/utils/otp";
 import { base32 } from "@better-auth/utils/base32";
@@ -185,7 +186,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P04/brand-" + width + ".png",
+      path: "docs/evidence/P05/brand-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -235,7 +236,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P04/seo-" + width + ".png",
+      path: "docs/evidence/P05/seo-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -285,7 +286,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P04/planner-" + width + ".png",
+      path: "docs/evidence/P05/planner-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -294,6 +295,100 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
   }
   await button(p, "Undo").click();
   await expect(p.getByLabel("Week 2 goal")).toHaveValue(/Explain the process/);
+  const plannerUrl = p.url();
+  const campaignId = await p.getByLabel("Saved campaigns").inputValue();
+  await p.getByRole("link", { name: "Open Content Studio" }).click();
+  await button(p, "Generate drafts").click();
+  await expect(p.getByText("Saved version 1")).toBeVisible();
+  const studioPath = base + "/campaigns/" + campaignId + "/studio";
+  expect((await p.request.get(studioPath + "/demo/cta")).status()).toBe(200);
+  expect((await p.request.get(studioPath + "/demo/source")).status()).toBe(200);
+  const firstVersion = await (await p.request.get(studioPath)).json();
+  expect(
+    (
+      await p.request.get(
+        root + "/" + second + "/campaigns/" + campaignId + "/studio",
+      )
+    ).status(),
+  ).toBe(404);
+  const facebook = p.getByRole("button", { name: /Facebook \// }).first();
+  await facebook.click();
+  const draft = p.getByLabel("Draft text");
+  const original = await draft.inputValue();
+  await draft.fill("Save 50% discount");
+  await expect(p.locator("main").getByRole("alert")).toContainText(
+    "unverified",
+  );
+  await draft.fill("What would you like to know before requesting a quote?");
+  await expect(p.getByText("Saved version 2")).toBeVisible();
+  expect(
+    (
+      await p.request.post(studioPath, {
+        headers,
+        data: {
+          revision: 1,
+          campaignRevision: firstVersion.revision,
+          snapshot: firstVersion.versions[0].snapshot,
+        },
+      })
+    ).status(),
+  ).toBe(409);
+  await p.reload();
+  await facebook.click();
+  await expect(draft).toHaveValue(/What would/);
+  await button(p, "Regenerate selected").click();
+  await expect(draft).toHaveValue(/What would/);
+  await button(p, "Discard suggestion").click();
+  await p.getByLabel("Compare versions").selectOption("1");
+  await button(p, "Restore entire version").click();
+  await expect(draft).toHaveValue(original);
+  await p.getByText("Graphics & image rights").click();
+  const photo = p.getByLabel("Upload photo");
+  await expect(photo).toBeDisabled();
+  const file = {
+    name: "sample.png",
+    mimeType: "image/png",
+    buffer: await sharp({
+      create: { width: 500, height: 330, channels: 3, background: "#7da9b1" },
+    })
+      .png()
+      .toBuffer(),
+  };
+  expect(
+    (
+      await p.request.post(studioPath + "/assets", {
+        headers,
+        multipart: { image: file },
+      })
+    ).status(),
+  ).toBe(400);
+  await p.getByLabel(/I have rights/).check();
+  await photo.setInputFiles(file);
+  await p.getByLabel("Image alt text").fill("Blue sample");
+  const preview = p.getByAltText("Blue sample");
+  await expect
+    .poll(() => preview.evaluate((e: HTMLImageElement) => e.naturalWidth))
+    .toBe(1200);
+  await button(p, "Square").click();
+  await expect
+    .poll(() => preview.evaluate((e: HTMLImageElement) => e.naturalWidth))
+    .toBe(1080);
+  await button(p, "Attach graphic").click();
+  await expect(p.getByText("Saved version 4")).toBeVisible();
+  for (const width of [360, 768, 1440]) {
+    await p.setViewportSize({ width, height: 960 });
+    expect(
+      await p.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await p.screenshot({
+      path: "docs/evidence/P05/studio-" + width + ".png",
+      fullPage: true,
+    });
+    expect(
+      (await new AxeBuilder({ page: p }).analyze()).violations.map((v) => v.id),
+    ).toEqual([]);
+  }
+  await p.goto(plannerUrl);
   await button(p, "Duplicate campaign").click();
   await expect(p.getByLabel("Saved campaigns").locator("option")).toHaveCount(
     3,
@@ -351,7 +446,7 @@ test("private workspaces, invitations, tenant isolation and ownership", async ({
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P04/workspace-" + width + ".png",
+      path: "docs/evidence/P05/workspace-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -562,7 +657,7 @@ test("Google button starts the redirect and cancellation preserves email sign-in
   await page.goto("/account");
   await expect(button(page, "Continue with Google")).toBeVisible();
   await page.screenshot({
-    path: "docs/evidence/P04/google-button-simulated.png",
+    path: "docs/evidence/P05/google-button-simulated.png",
     fullPage: true,
   });
   await button(page, "Continue with Google").click();
@@ -581,7 +676,7 @@ for (const width of [360, 768, 1440])
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await page.screenshot({
-      path: "docs/evidence/P04/account-" + width + ".png",
+      path: "docs/evidence/P05/account-" + width + ".png",
       fullPage: true,
     });
     expect(

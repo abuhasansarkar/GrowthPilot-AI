@@ -24,3 +24,7 @@ The verified scan worker collects static metadata alongside candidates. seo-1 co
 ## P04
 
 The planner has two steps. Local command extraction or an explicitly enabled Responses request proposes form fields. The server evaluates the reviewed brief against workspace facts, CTA allowlist, SEO observations, dates, blackouts and estimated credit limit. A deterministic compiler returns four weeks validated with Zod. Edits use the workspace transaction lock plus revision checks. The synchronous draft path has no delivery jobs. Week regeneration changes only that goal and retains dates. A full rebuild replaces edits. The brief is private application data. Traces omit command text.
+
+## P05
+
+Local bilingual templates create a draft per scheduled slot. The campaign pins the approved offer, its version and the page. The API rechecks ownership and website crawl evidence for both the service and CTA before saving. Tiptap-compatible doc, paragraph and text nodes are rendered as escaped React text. No raw HTML. Manual editing uses a textarea. Transformations propose replacements for one selected item and preserve the graphic. Autosave waits 1.2 seconds. The API serializes edits within the workspace and checks both campaign and content revisions. A changed campaign starts a new pack on the next generation. Filters flag obvious unsupported numerical, promotional and credential claims. They cannot establish factual accuracy of arbitrary prose. No publication path.

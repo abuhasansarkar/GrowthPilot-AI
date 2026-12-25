@@ -30,3 +30,7 @@ Adds sites.seo (nullable JSONB), sites.seo_version (optimistic concurrency) and 
 ## 0006_campaigns
 
 Forced RLS restricts campaign rows to owners and editors in the current workspace. JSONB stores brief, plan and redacted trace, with one previous snapshot for undo, revision and timestamp. No delete grant. Backup comparisons include campaigns. No wallet debit or reservation occurs for a local draft.
+
+## Migration 0007_studio
+
+Composite campaign foreign keys, forced RLS, owner/editor membership, SELECT and INSERT only for runtime. studio_versions stores an immutable pack, SHA-256 digest including local time and timezone, campaign revision, author and timestamp. Restoring appends a version. studio_assets stores normalized PNG bytes, author, mandatory rights flag and creation time. Backups compare versions and image checksums. UI reads the newest 30 versions. Uploaded but unattached assets remain stored. Plan limits and retention before production.

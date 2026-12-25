@@ -39,3 +39,7 @@ Run pnpm migrate and pnpm generate before building. Open [Workspace](http://127.
 ## P04 campaign planner
 
 Apply pnpm migrate and pnpm generate. In [Workspace](http://127.0.0.1:3000/workspace) confirm an offer and CTA in Brand Hub, then choose Campaign planner. See [walkthrough](docs/testing.md#p04-owner-check) and [verification](docs/evidence/P04/report.md). Local parsing is deterministic. Paid model extraction defaults off.
+
+## P05 Content Studio
+
+Install locked dependencies, run pnpm migrate and pnpm generate, then start the app. In [Workspace](http://127.0.0.1:3000/workspace) open Campaign planner and choose an active plan with a verified website offer. Select Open Content Studio. See [manual checks](docs/testing.md#p05-owner-check) and [report](docs/evidence/P05/report.md).

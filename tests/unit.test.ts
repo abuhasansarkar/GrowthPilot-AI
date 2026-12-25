@@ -152,3 +152,71 @@ it("runs a 20 brief local evaluation with isolated sources", () => {
     expect(() => compile(brief, [], ["/quote"])).toThrow(/approved service/);
   }
 });
+
+import {
+  generate,
+  pack,
+  body,
+  validatePack,
+  blocks,
+} from "../packages/contracts/studio";
+import { normalizeImage, renderGraphic } from "../packages/providers/graphics";
+import sharp from "sharp";
+const campaign = {
+  brief,
+  plan: compile(brief, [approved], ["/quote"]),
+  cancelled: false,
+  trace: { version: "test", tokens: 0, cost: 0, ms: 0, fingerprint: "test" },
+};
+it("generates one article and four distinct captions with one verified CTA", () => {
+  const draft = pack.parse({
+    items: Array.from({ length: 5 }, (_, i) => generate(campaign, i)),
+    folder: "",
+    tags: "",
+    ideas: "",
+  });
+  expect(validatePack(draft, campaign)).toBe("");
+  expect(draft.items[0]?.outline).toHaveLength(3);
+  expect(new Set(draft.items.slice(1).map(body)).size).toBe(4);
+  expect(
+    draft.items.every((i) => i.cta === "https://harbor-wash.test/quote"),
+  ).toBe(true);
+  const article = draft.items[0]!;
+  const es = generate(campaign, 0, { ...article, language: "Spanish" });
+  expect(body(es)).toContain("Limpieza");
+  expect(
+    body(generate(campaign, 0, { ...article, short: true })).length,
+  ).toBeLessThan(body(article).length);
+  article.blocks = blocks("Half off today");
+  expect(validatePack(draft, campaign)).toContain("unverified");
+  article.blocks = blocks("a".repeat(12000));
+  expect(validatePack(draft, campaign)).toContain("Shorten");
+});
+it("rejects unsupported files and renders a focal crop with logo", async () => {
+  await expect(
+    normalizeImage(Buffer.from("<svg width='10' height='10'></svg>")),
+  ).rejects.toThrow();
+  const file = await normalizeImage(
+    await sharp({
+      create: { width: 600, height: 300, channels: 3, background: "#edfdee" },
+    })
+      .jpeg()
+      .toBuffer(),
+  );
+  const image = await renderGraphic(
+    {
+      x: 80,
+      y: 30,
+      zoom: 2,
+      layout: "square",
+      color: "#002233",
+      photo: "photo",
+      logo: "logo",
+      alt: "Test",
+    },
+    file,
+    file,
+  );
+  const meta = await sharp(image).metadata();
+  expect([meta.width, meta.height, meta.format]).toEqual([1080, 1080, "png"]);
+});

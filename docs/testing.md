@@ -43,3 +43,11 @@ Follow P02 step 1. Open SEO audit. Expect four findings including Noindex on /qu
 2. Return to Workspace, select Harbor Wash and open Campaign planner. Use sample, Extract fields, enter Homeowners and start 2030-01-07. Check timezone and /quote. Save brief. Try a budget of four, expect a correction. Set five and Compile plan.
 3. Expect four weekly goals with one WordPress article, two Facebook posts and two Instagram captions represented as draft slots. Move the week two Facebook date to 2030-01-16, lock it, Save edits and Regenerate week 2. Reload to verify the date remains locked. Undo, duplicate and cancel the copy. Switch workspace and confirm no campaign transfer.
 4. Run pnpm verify with preview stopped. Run node infra/migration-check.mjs for tenant policies. Never enable paid extraction during local tests.
+
+## P05 owner check
+
+1. Follow the P04 owner check through compilation. Use the verified Harbor Wash demo source. Choose Open Content Studio and Generate drafts.
+2. Inspect the article outline, title, slug, description, excerpt and source. Check all five items. Demo source and CTA open local text previews. Try an invented discount, then replace it with a question. Wait for Saved version before reloading.
+3. Compare the prior version. Restore entire version creates a new pack revision. Regenerate selected shows a proposal, which you can discard. Test Shorten, Tone, Spanish template, tags, folder and ideas. Use Export Markdown for the selected saved item.
+4. Under Graphics & image rights, confirm rights for images you control. Upload a static PNG, JPEG or WebP under 5 MB and 16 MP. Enter alt text. Adjust crop, focal position, logo and color. Switch Wide and Square. Download PNG or Attach graphic. Reopen the panel after saving.
+5. Run pnpm verify with preview stopped. The browser test uses a synthetic color swatch. No live publishing, storage service or paid model is required.

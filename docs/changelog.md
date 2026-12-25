@@ -28,3 +28,7 @@ Owner accepted P03 locally.
 P04 introduces saved campaign briefs, optional command extraction, draft-only weekly planning, approval-based sources, edit locks, undo, duplication and cancellation. Added evaluation and browser coverage.
 
 Owner accepted P04 locally.
+
+P05 adds source-backed content packs, revision checks, template transformations, Markdown export, graphics uploads and private PNG rendering.
+
+Owner accepted P05 locally.
