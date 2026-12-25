@@ -83,3 +83,7 @@ Follow the [LinkedIn owner check](docs/testing.md#p13-linkedin-owner-check). Use
 ## P13 local Google Business Profile rehearsal
 
 Run pnpm migrate and pnpm generate before building. Follow the [Google Business owner check](docs/testing.md#p13-google-business-owner-check). Locations are fictional. No Google credentials or public posts are needed.
+
+## P13 local Threads rehearsal
+
+Run pnpm migrate and pnpm generate before building. Follow the [Threads owner check](docs/testing.md#p13-threads-owner-check). Profiles are fictional. No Meta credentials or public posts are needed.

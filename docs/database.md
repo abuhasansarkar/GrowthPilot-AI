@@ -86,3 +86,9 @@ Apply pnpm migrate and pnpm generate. For rollback freeze writes and retain a ve
 google_demo_accounts and google_demo_posts match the LinkedIn tables, with a button and url column on posts. Forced RLS limits both to the owner. Runtime can insert posts but not change them. No existing row changes.
 
 Apply pnpm migrate and pnpm generate. On Windows stop the preview first, because it locks the generated client. For rollback freeze writes, keep a verified dump and return to c055645 while keeping the tables. Older code cannot read Google Business briefs and reviews, so isolate those workspaces until forward recovery.
+
+## P13 migration 0019_threads_demo
+
+threads_demo_accounts and threads_demo_posts match the LinkedIn tables. Forced RLS limits both to the owner. Runtime can insert posts but not change them. No existing row changes.
+
+Apply pnpm migrate and pnpm generate. On Windows stop the preview first. For rollback freeze writes, keep a verified dump and return to 0b5308e while keeping the tables. Older code cannot read Threads briefs and reviews, so isolate those workspaces until forward recovery.

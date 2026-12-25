@@ -655,9 +655,11 @@ it("reads the Google Business count from model output", async () => {
     Instagram: 0,
     LinkedIn: 0,
     GoogleBusiness: 3,
+    Threads: 2,
   };
   const fields = await interpret(sample, async () => JSON.stringify(output));
   expect(fields["Google Business"]).toBe(3);
+  expect(fields.Threads).toBe(2);
   expect(fields).not.toHaveProperty("GoogleBusiness");
 });
 it("keeps the Google Business link in the button and out of the text", async () => {
@@ -688,3 +690,112 @@ it("accepts only known Google Business locations and commands", () => {
   );
   expect(demoName({})).toBeUndefined();
 });
+
+import { threadsAction, threadsProblem } from "../packages/contracts/threads";
+import { lengthOf } from "../packages/contracts/studio";
+import { prepareThreads } from "../packages/providers/threads";
+const threads = {
+  ...article,
+  channel: "Threads" as const,
+  graphic: null,
+  cta: "https://harbor-wash.test/quote",
+  blocks: blocks("Think about access before booking."),
+};
+const threadsTracking =
+  "?utm_source=threads&utm_medium=social&utm_campaign=gp-00000000&utm_content=" +
+  "0".repeat(16);
+it("plans Threads posts and keeps older briefs valid", () => {
+  expect(parseCommand("Plan three Threads posts to /quote")).toMatchObject({
+    Threads: 3,
+    "Google Business": 0,
+  });
+  expect(() => parseCommand("Post on Threads for /quote")).not.toThrow();
+  expect(() => parseCommand("Post on Pinterest for /quote")).toThrow(/Threads/);
+  expect(
+    compile({ ...brief, Threads: undefined }, [approved], ["/quote"]).credits,
+  ).toBe(5);
+  const plan = compile(
+    { ...brief, budget: 12, Threads: 2 },
+    [approved],
+    ["/quote"],
+  );
+  expect(
+    plan.weeks.flatMap((w) => w.items).filter((i) => i.channel === "Threads"),
+  ).toHaveLength(2);
+});
+it("counts the tracked link and emoji bytes in a Threads post", () => {
+  const draft = lengthOf(threads);
+  expect(draft).toBe(
+    Array.from(
+      "Think about access before booking.\n\n" + threads.cta + threadsTracking,
+    ).length,
+  );
+  // Submission adds the tracking, so the count must not grow afterwards.
+  expect(lengthOf({ ...threads, cta: threads.cta + threadsTracking })).toBe(
+    draft,
+  );
+  const size = (text: string) =>
+    lengthOf({ ...threads, blocks: blocks(text) }) -
+    lengthOf({ ...threads, blocks: blocks("a") }) +
+    1;
+  expect(size("ñ")).toBe(1);
+  expect(size("🌊")).toBe(4);
+  expect(size("👨‍👩‍👧")).toBe(18);
+  const room = 500 - draft + "Think about access before booking.".length;
+  const fits = (n: number) =>
+    threadsProblem({ ...threads, blocks: blocks("x".repeat(n)) });
+  expect(fits(room)).toBeUndefined();
+  expect(fits(room + 1)).toMatch(/500/);
+  expect(threadsProblem({ ...threads, channel: "LinkedIn" })).toBeTruthy();
+});
+it("shortens a generated Threads draft when the service name is long", () => {
+  const plan = compile(
+    { ...brief, budget: 12, Threads: 1 },
+    [approved],
+    ["/quote"],
+  );
+  const index = plan.weeks
+    .flatMap((w) => w.items)
+    .findIndex((i) => i.channel === "Threads");
+  const make = (service: string) =>
+    generate(
+      { brief, plan: { ...plan, service } } as Parameters<typeof generate>[0],
+      index,
+    );
+  expect(make("Driveway cleaning").blocks.content).toHaveLength(2);
+  const long = make("Cleaning ".repeat(33).trim());
+  expect(long.blocks.content).toHaveLength(1);
+  expect(threadsProblem(long)).toBeUndefined();
+});
+it("keeps the approved text, link and photo in a Threads post", async () => {
+  const cta = threads.cta + threadsTracking;
+  const post = await prepareThreads({ ...threads, cta });
+  expect(post.caption).toBe("Think about access before booking.\n\n" + cta);
+  expect(post).not.toHaveProperty("url");
+  expect(post.jpeg).toHaveLength(0);
+  await expect(
+    prepareThreads({ ...threads, blocks: blocks("x".repeat(500)) }),
+  ).rejects.toThrow(/500/);
+  await expect(
+    prepareThreads({ ...threads, graphic: article.graphic ?? square }),
+  ).rejects.toThrow(/unavailable/);
+  const connect = { action: "connect", handle: "harbor_threads", revision: 0 };
+  expect(threadsAction.safeParse(connect).success).toBe(true);
+  expect(
+    threadsAction.safeParse({ ...connect, handle: "harbor_tampa" }).success,
+  ).toBe(false);
+  expect(boundNetwork({ threads: "harbor_threads" })).toBe("threads");
+  expect(demoName({ threads: "harbor_threads" })).toBe(
+    "Threads demo @harbor_threads",
+  );
+});
+const square = {
+  photo: "00000000-0000-4000-8000-000000000001",
+  logo: null,
+  color: "#123456",
+  alt: "Sample",
+  x: 50,
+  y: 50,
+  zoom: 1,
+  layout: "square" as const,
+};

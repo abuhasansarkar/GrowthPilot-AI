@@ -347,6 +347,7 @@ export class Reviews {
         linkedin: input.linkedin,
         instagram: input.instagram,
         google: input.google,
+        threads: input.threads,
         target,
         facebook,
         article,

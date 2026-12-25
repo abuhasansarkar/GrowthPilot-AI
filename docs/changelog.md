@@ -76,3 +76,7 @@ Recorded local Instagram acceptance at 13ee755. Added LinkedIn campaign counts, 
 Recorded local LinkedIn acceptance at c055645. Added Google Business campaign counts, two fictional locations, location-bound approval, a tracked Learn more button, an optional image, simulated receipts, revocation and channel attribution in Insights. Added migration 0018 and one shared channel list for the three simulators.
 
 Checked every page in a browser for each role. Fixed the access messages, planner and billing frames, home channel list, Google Business character label, automation reason and tab icon. Added tests/access.spec.ts.
+
+## P13 - Threads local
+
+Recorded local Google Business Profile acceptance at 0b5308e. Added Threads campaign counts, two fictional profiles, profile-bound approval, a 500-character count that includes the tracked link and emoji bytes, an optional image, simulated receipts, revocation and channel attribution in Insights. Added migration 0019 and one shared image step for LinkedIn, Google Business and Threads.

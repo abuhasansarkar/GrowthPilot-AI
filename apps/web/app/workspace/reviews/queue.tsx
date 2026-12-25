@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { LinkedIn } from "./linkedin";
 import { GoogleBusiness } from "./google";
+import { Threads } from "./threads";
 import {
   boundNetwork,
   demoName,
@@ -246,6 +247,9 @@ export function ReviewQueue({
                 account={queue.google}
                 run={runChannel("google")}
               />
+            )}
+            {queue?.threads && (
+              <Threads account={queue.threads} run={runChannel("threads")} />
             )}
             {queue?.instagram && (
               <Instagram

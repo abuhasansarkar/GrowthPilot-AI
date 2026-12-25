@@ -545,8 +545,8 @@ export function CalendarScreen({ wid }: { wid: string }) {
                 {!chosen && (
                   <p>
                     Approve a Facebook post, or create a simulated WordPress
-                    draft, in the Approval queue. Instagram, LinkedIn and Google
-                    Business scheduling is unavailable.
+                    draft, in the Approval queue. Instagram, LinkedIn, Google
+                    Business and Threads scheduling is unavailable.
                   </p>
                 )}
                 {chosen && (

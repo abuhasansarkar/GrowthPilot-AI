@@ -45,3 +45,7 @@ P10 puts UTM inside the approved snapshot and never guesses a source. See [ADR 0
 ## P13 Google Business Profile
 
 [ADR 0016](adr/0016-google-business.md) records the location binding, the button link, the simulator limits and what a live adapter still needs.
+
+## P13 Threads
+
+[ADR 0017](adr/0017-threads.md) records the link in the text, the character count, the simulator limits and what a live adapter still needs.

@@ -110,6 +110,7 @@ export function reviewData(
     target: import("../contracts/review").Target | null;
     linkedin?: string;
     google?: string;
+    threads?: string;
     instagram?: string;
     facebook?: import("../contracts/social").PageIdentity;
     article?: { slot: number; title: string };
@@ -131,6 +132,7 @@ export function reviewData(
   const snapshot = {
     ...(destination.linkedin ? { linkedin: destination.linkedin } : {}),
     ...(destination.google ? { google: destination.google } : {}),
+    ...(destination.threads ? { threads: destination.threads } : {}),
     ...(destination.instagram ? { instagram: destination.instagram } : {}),
     ...(facebook ? { facebook } : {}),
     ...(article ? { article } : {}),

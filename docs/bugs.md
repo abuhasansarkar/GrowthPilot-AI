@@ -59,3 +59,5 @@ Vitest also discovered a temporary P12 scan copy under .local. Removed the gener
 P13 LinkedIn: the Calendar hint named only Instagram as unavailable for scheduling, although LinkedIn is refused too. Fixed and covered in tests/linkedin.spec.ts.
 
 P13 browser pass: pages a role cannot open showed a raw Forbidden, and some stayed marked as loading. The planner had no way back and billing had no heading. Home listed three of five channels, and Studio mislabelled the Google Business character count. The tab icon was missing. Fixed and covered in tests/access.spec.ts. The automation reason text was also corrected, without its own test. The access test first measured a button during its colour transition. It now waits for transitions to finish and still checks contrast. Open: all pages share one tab title, and the calendar does not move to a newly scheduled month.
+
+P13 Threads: with three browser groups and the integration tests running together, one measure test passed its five-second limit and the billing test met the sign-in rate limit. Both full groups passed when rerun with one browser group beside the integration tests. No test or limit was changed.

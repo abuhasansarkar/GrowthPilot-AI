@@ -72,3 +72,7 @@ Local PASS on phase/p13-linkedin after Instagram acceptance 13ee755. 147 tests p
 ## P13 - Google Business Profile local simulator
 
 Local PASS on phase/p13-google-business after LinkedIn acceptance c055645. 153 tests passed (84 unit, 46 integration, 23 browser). A browser pass over every page followed, and its defects are fixed. [Evidence](evidence/P13-Google/report.md) and [owner check](testing.md#p13-google-business-owner-check). Live Google Business Profile BLOCKED. Owner accepted Google Business Profile locally on 2026-12-25 and requested Threads local.
+
+## P13 - Threads local simulator
+
+Local PASS on phase/p13-threads after Google Business Profile acceptance 0b5308e. 158 tests passed across runs (88 unit, 46 integration, 24 browser). [Evidence](evidence/P13-Threads/report.md) and [owner check](testing.md#p13-threads-owner-check). Live Threads BLOCKED. Owner accepted Threads locally on 2026-12-25 and requested Pinterest local.

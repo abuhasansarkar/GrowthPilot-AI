@@ -23,7 +23,7 @@ test("each role gets a clear page, with a way back when access is denied", async
   expect((await p.request.get("/icon.svg")).status()).toBe(200);
   await p.goto("/");
   await expect(p.locator('link[rel="icon"]')).toHaveCount(1);
-  for (const name of ["LinkedIn", "Google Business"])
+  for (const name of ["LinkedIn", "Google Business", "Threads"])
     await expect(p.locator(".channel").filter({ hasText: name })).toBeVisible();
   const db = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL });
   try {

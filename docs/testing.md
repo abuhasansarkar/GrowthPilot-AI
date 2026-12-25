@@ -144,3 +144,12 @@ Stop preview workers before pnpm verify. The suite stops and restarts local Redi
 4. Choose Connect @harbor_orlando. The approved post cannot be sent from this location. Reconnect @harbor_tampa, then Simulate Google Business post and Verify Google Business receipt.
 5. Choose Revoke Google Business demo, reconnect and verify the same receipt.
 6. Open Insights and choose Google Business under Channel. Open the tracked link in the demo website, allow measurement and send one request. One lead appears for this channel.
+
+## P13 Threads owner check
+
+1. Sign in at http://127.0.0.1:3000/account as a workspace owner. Use a disposable workspace with an approved service and CTA.
+2. Open Campaign planner. Set Threads to two and all other counts to zero, then compile and generate drafts in Studio. The count under the text ends with "500 characters including tracked link".
+3. Choose Send for review, Connect @harbor_threads and select Simulate @harbor_threads in Threads destination. Submit and approve.
+4. Choose Connect @studio_threads. The approved post cannot be sent from this profile. Reconnect @harbor_threads, then Simulate Threads post and Verify Threads receipt.
+5. Choose Revoke Threads demo, reconnect and verify the same receipt.
+6. Open Insights and choose Threads under Channel. Open the tracked link in the demo website, allow measurement and send one request. One lead appears for this channel.

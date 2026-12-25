@@ -22,11 +22,13 @@ import type { Actor } from "./identity";
 import { networks, type Network } from "../../packages/contracts/demo";
 import { prepareGoogle } from "../../packages/providers/google-business";
 import { prepareLinkedIn } from "../../packages/providers/linkedin";
+import { prepareThreads } from "../../packages/providers/threads";
 type Tx = Prisma.TransactionClient;
 const prepare = {
   instagram: prepareInstagram,
   linkedin: prepareLinkedIn,
   google: prepareGoogle,
+  threads: prepareThreads,
 };
 type Post = Awaited<ReturnType<(typeof prepare)[Network]>> & {
   handle: string;

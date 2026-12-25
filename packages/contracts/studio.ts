@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { tracked } from "./insights";
 import { channels, type Snapshot } from "./planner";
 const line = z.string().trim().min(1).max(300);
 export const graphic = z.strictObject({
@@ -18,6 +19,7 @@ export const limits = {
   Instagram: 2200,
   LinkedIn: 3000,
   "Google Business": 1500,
+  Threads: 500,
 };
 export const item = z.strictObject({
   channel: z.enum(channels),
@@ -99,8 +101,32 @@ export const body = (v: Item) =>
   v.blocks.content.map((p) => p.content[0]!.text).join("\n\n");
 // A Google Business post carries its link in a button, outside the text.
 export const lengthOf = (v: Item) =>
-  Array.from(body(v) + (v.channel === "Google Business" ? "" : "\n\n" + v.cta))
-    .length;
+  v.channel === "Threads"
+    ? threadsLength(body(v) + "\n\n" + withTracking(v.cta))
+    : Array.from(
+        body(v) + (v.channel === "Google Business" ? "" : "\n\n" + v.cta),
+      ).length;
+// Threads counts an emoji as its UTF-8 bytes. Its limit is short, so a draft
+// also reserves room for the tracking that submission adds to the link.
+const segments = new Intl.Segmenter("en", { granularity: "grapheme" });
+const threadsLength = (text: string) =>
+  [...segments.segment(text)].reduce(
+    (n, { segment: s }) =>
+      n +
+      (/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(s)
+        ? new TextEncoder().encode(s).length
+        : Array.from(s).length),
+    0,
+  );
+const withTracking = (cta: string) =>
+  !URL.canParse(cta) || new URL(cta).searchParams.has("utm_content")
+    ? cta
+    : tracked(cta, {
+        utm_source: "threads",
+        utm_medium: "social",
+        utm_campaign: "gp-00000000",
+        utm_content: "0".repeat(16),
+      });
 export function generate(s: Snapshot, index: number, previous?: Item): Item {
   const p = s.plan!;
   const slot = p.weeks.flatMap((w) => w.items)[index]!;
@@ -190,7 +216,7 @@ export function generate(s: Snapshot, index: number, previous?: Item): Item {
       ]
     : [(slot.channel === "Instagram" ? "✦ " : "") + intro, tips[n]!];
   const description = (intro + " " + tips[n]).slice(0, 160);
-  return {
+  const draft: Item = {
     channel: slot.channel,
     date: slot.date,
     title,
@@ -224,6 +250,10 @@ export function generate(s: Snapshot, index: number, previous?: Item): Item {
     short,
     variation,
   };
+  // A long service name can fill a Threads post. Keep only the tip then.
+  return slot.channel === "Threads" && lengthOf(draft) > limits.Threads
+    ? { ...draft, blocks: blocks(tips[n]!) }
+    : draft;
 }
 export function validatePack(data: Pack, s: Snapshot) {
   if (data.items.length !== s.plan!.weeks.flatMap((w) => w.items).length)

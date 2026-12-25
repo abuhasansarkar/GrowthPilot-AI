@@ -148,3 +148,25 @@ Not confirmed: price, text length limit, photo formats and sizes. The [photo rul
 | @harbor_orlando | Standard update, Learn more button, optional Studio JPEG | Manual simulation, no reminder, 3 per rolling 24 h | Neither       | Neither                   | Workspace owner, local $0 |
 
 Before any live work the owner applies for API access, and the price, limits and photo rules are checked again.
+
+## P13 Threads simulator - 2026-12-25
+
+Reviewed Meta's official pages for the [overview](https://developers.facebook.com/docs/threads/overview), [getting started](https://developers.facebook.com/docs/threads/get-started), [posts](https://developers.facebook.com/docs/threads/posts), [publishing reference](https://developers.facebook.com/docs/threads/reference/publishing), [insights](https://developers.facebook.com/docs/threads/insights), [deleting posts](https://developers.facebook.com/docs/threads/posts/delete-posts), [troubleshooting](https://developers.facebook.com/docs/threads/troubleshooting) and [changelog](https://developers.facebook.com/docs/threads/changelog). The pages show no update date. The newest changelog entry is from August 18, 2026.
+
+- Text is limited to 500 characters. Emoji count as UTF-8 bytes.
+- A profile can publish 250 posts and delete 100 in a rolling 24 hours.
+- Publishing takes two steps: create a container, wait about 30 seconds, then publish it. An unpublished container expires after 24 hours.
+- Images are JPEG or PNG up to 8 MB at a public address. Alternative text can have 1,000 characters.
+- The link_attachment field works only for text posts. A post can have at most five links.
+- Posting needs threads_basic and threads_content_publish. Without App Review only invited testers can post. Long-lived tokens last 60 days.
+- Deleting needs threads_delete. Analytics need threads_manage_insights. No edit endpoint is listed.
+- From March 22, 2027 only public profiles of people aged 18 or over can use the API.
+
+Not confirmed: price, business verification, how characters other than emoji count, and whether threads_delete needs a separate review. It is missing from the scope list on the getting started page.
+
+| Demo profile    | Formats                                     | Delivery and quota                                 | Edit / delete | Analytics / first comment | Permission and cost       |
+| --------------- | ------------------------------------------- | -------------------------------------------------- | ------------- | ------------------------- | ------------------------- |
+| @harbor_threads | Text with tracked URL, optional Studio JPEG | Manual simulation, no reminder, 3 per rolling 24 h | Neither       | Neither                   | Workspace owner, local $0 |
+| @studio_threads | Text with tracked URL, optional Studio JPEG | Manual simulation, no reminder, 3 per rolling 24 h | Neither       | Neither                   | Workspace owner, local $0 |
+
+Before any live work the price, scopes, review steps and limits are checked again.

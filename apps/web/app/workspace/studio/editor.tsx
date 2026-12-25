@@ -250,7 +250,9 @@ export function Editor({ wid, cid }: { wid: string; cid: string }) {
                 {lengthOf(item)} / {limits[item.channel]} characters
                 {item.channel === "Google Business"
                   ? ", link not counted"
-                  : " including CTA"}
+                  : item.channel === "Threads"
+                    ? " including tracked link"
+                    : " including CTA"}
               </small>
               <div className="tools">
                 <Button

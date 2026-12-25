@@ -74,3 +74,7 @@ The API social-demo service serializes owner actions per workspace for LinkedIn 
 ## P13 Google Business local
 
 The social-demo service handles three networks from one list in packages/contracts/demo.ts. The Google provider separates the approved text from the button link and prepares an optional JPEG. Links use utm_source=google_business, so Insights attributes leads to this channel. See [ADR 0016](adr/0016-google-business.md).
+
+## P13 Threads local
+
+Threads is the fourth network in packages/contracts/demo.ts. The provider keeps the tracked link in the text. LinkedIn, Google Business and Threads share one image step in packages/providers/photo.ts. Studio counts a Threads draft with its tracking already added, so the count does not grow at submission. See [ADR 0017](adr/0017-threads.md).

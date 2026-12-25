@@ -154,3 +154,9 @@ POST /v1/workspaces/:wid/reviews/linkedin accepts connect with handle and accoun
 GET /v1/workspaces/:wid/reviews exposes google state to demo workspace owners. Pass google with the connected location to /reviews/submit for a Google Business item. Without it the item is export-only.
 
 POST /v1/workspaces/:wid/reviews/google takes the same connect, publish, verify and revoke commands as LinkedIn. Use /google/revoke for revocation during read-only access. A location other than the approved one, a stale revision or a full quota returns 409. Another workspace returns 404. Only the owner can call it.
+
+## P13 Threads local
+
+GET /v1/workspaces/:wid/reviews exposes threads state to demo workspace owners. Pass threads with the connected profile to /reviews/submit for a Threads item. Without it the item is export-only. Text and tracked link above 500 characters return 400, when saving in Studio and when submitting.
+
+POST /v1/workspaces/:wid/reviews/threads takes the same connect, publish, verify and revoke commands as LinkedIn. Use /threads/revoke for revocation during read-only access. A profile other than the approved one, a stale revision or a full quota returns 409. Another workspace returns 404. Only the owner can call it.
