@@ -13,7 +13,7 @@ const rows = (db) =>
     "-d",
     db,
     "-Atc",
-    "SELECT * FROM workspaces ORDER BY workspace_id; SELECT * FROM sites ORDER BY id; SELECT * FROM crawl_runs ORDER BY id; SELECT * FROM pages ORDER BY id; SELECT * FROM brand_facts ORDER BY id; SELECT * FROM brand_versions ORDER BY id",
+    "SELECT * FROM workspaces ORDER BY workspace_id; SELECT * FROM sites ORDER BY id; SELECT * FROM campaigns ORDER BY id; SELECT * FROM crawl_runs ORDER BY id; SELECT * FROM pages ORDER BY id; SELECT * FROM brand_facts ORDER BY id; SELECT * FROM brand_versions ORDER BY id",
   ]);
 run("createdb", [name]);
 try {

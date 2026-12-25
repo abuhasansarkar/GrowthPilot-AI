@@ -1,0 +1,3 @@
+# 0005 - Reviewed draft compiler
+
+A user reviews editable fields before compilation. Local parsing recognizes a limited set of command patterns. Optional OpenAI extraction may suggest fields but cannot select a workspace, create destinations or authorize spending on campaign delivery. Server validation binds a workspace-scoped approved offer and internal CTA. One estimated credit per slot is a planning assumption. No billable content, wallet reservations or scheduled actions are created. The planner stores dates as local calendar days with a separate IANA timezone. DST conversion must occur before actual scheduling in a later phase. One-level undo limits accidental overwrites.

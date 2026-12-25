@@ -44,3 +44,7 @@ No external send operations. Source history shows queued, running, completed, pa
 ## P03
 
 GET /v1/workspaces/:wid/brand includes each site's seo and seo_version. Owner POST /v1/workspaces/:wid/sites/:id/seo accepts {version,issue,ignored} or {version,competitors} (up to five HTTPS URLs). Use the latest seo_version. Stale writes return 412. POST /scans under the same workspace accepts optional repair=true for the local fixture only. Consent remains required.
+
+## Campaigns
+
+Owner/editor GET /v1/workspaces/:wid/campaigns returns workspace briefs, typed drafts, source choices and approved CTA paths. POST there accepts save, compile, edit, regenerate (zero-based index), undo, duplicate or cancel. Existing records require id and revision. 409 indicates stale, cancelled or locked state. 400 indicates invalid fields or constraints. POST /interpret below the same route requires an enabled provider and owner MFA. It returns proposed fields only.

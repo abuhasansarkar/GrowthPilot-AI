@@ -39,6 +39,7 @@ INSERT INTO memberships(workspace_id,user_id,role) SELECT workspace_id,'test','o
   migrate("0003_google_identity");
   migrate("0004_brand_hub");
   migrate("0005_seo");
+  migrate("0006_campaigns");
   sql(`INSERT INTO sites(workspace_id,url,locale,challenge) SELECT workspace_id,'https://example.test/','en-US','demo' FROM workspaces;
     INSERT INTO workspaces(workspace_id,name,timezone,locale,updated_at,organization_id)
     SELECT gen_random_uuid(),'Other brand','UTC','en-US',now(),id FROM organizations;`);
@@ -53,6 +54,17 @@ INSERT INTO memberships(workspace_id,user_id,role) SELECT workspace_id,'test','o
       `SET ROLE gp_runtime; SET app.actor='${actor}'; SET app.workspace_id='${workspace}'; SELECT count(*) FROM sites;`,
     );
   }
+  sql(
+    "INSERT INTO campaigns(workspace_id,snapshot) SELECT workspace_id,'{}' FROM workspaces",
+  );
+  function campaignCount(actor, workspace) {
+    return sql(
+      `SET ROLE gp_runtime; SET app.actor='${actor}'; SET app.workspace_id='${workspace}'; SELECT count(*) FROM campaigns;`,
+    );
+  }
+  assert.equal(campaignCount("test", first), "1");
+  assert.equal(campaignCount("test", second), "0");
+  assert.equal(campaignCount("nonmember", first), "0");
   assert.equal(asRuntime("test", first), "1");
   assert.equal(asRuntime("test", second), "0");
   assert.equal(asRuntime("nonmember", first), "0");

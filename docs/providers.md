@@ -35,3 +35,9 @@ Public IPv4 DNS only. The transport pins a validated IP and keeps the original h
 ## P03
 
 No external keyword or competitor service. Topic ideas use indexable page headings and have no volume estimates. Competitor references are labeled user input, never fetched. The verified crawler checks the first declared sitemap or /sitemap.xml under the same robots, origin, delay, size and timeout rules. It looks for a sitemap root marker, without schema or URL coverage validation.
+
+## P04 - OpenAI, reviewed 2026-12-25
+
+[Quickstart](https://developers.openai.com/api/docs/quickstart), [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs), [GPT-4.1 mini](https://developers.openai.com/api/docs/models/gpt-4.1-mini). Optional server-only Responses POST with a project API key permitted to create responses. No OAuth scopes, publishing tools or account credentials sent in input. PLANNER_LIVE defaults false. Only enable with separate spend authorization and secret storage for OPENAI_API_KEY. Owner click sends the command to OpenAI. Do not include personal data or secrets. Pattern checks are limited.
+
+GPT-4.1 mini text estimate USD 0.40 input / 1.60 output per million tokens before caching discounts. One schema retry, output capped at 400 tokens per call, 15-second timeout per request. Five uncached extraction attempts per workspace per UTC day including failed attempts. Redis caches parsed results for one hour. store=false. Local rule parsing costs zero. Live compatibility, provider billing and model quality remain unverified.

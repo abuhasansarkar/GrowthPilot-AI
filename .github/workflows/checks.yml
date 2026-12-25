@@ -27,7 +27,7 @@ jobs:
         if: always()
         with:
           name: p02-evidence-${{ github.sha }}
-          path: docs/evidence/P03/
+          path: docs/evidence/P04/
       - name: Prepare reviewed release source
         if: github.event_name == 'workflow_dispatch'
         run: git archive --format=tar.gz -o candidate.tar.gz HEAD

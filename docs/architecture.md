@@ -20,3 +20,7 @@ Next.js guards /workspace/brand/{wid} with a server-side membership request. The
 ## P03
 
 The verified scan worker collects static metadata alongside candidates. seo-1 compares each result with the last site snapshot in the same transaction as source writes. It keeps unresolved evidence when a recheck fails. Duplicate detection covers normalized titles in the bounded crawl. A reported broken link identifies the target and referring pages. Only observed HTTP 404/410 are classified as unavailable. Other fetch or parsing failures remain unknown.
+
+## P04
+
+The planner has two steps. Local command extraction or an explicitly enabled Responses request proposes form fields. The server evaluates the reviewed brief against workspace facts, CTA allowlist, SEO observations, dates, blackouts and estimated credit limit. A deterministic compiler returns four weeks validated with Zod. Edits use the workspace transaction lock plus revision checks. The synchronous draft path has no delivery jobs. Week regeneration changes only that goal and retains dates. A full rebuild replaces edits. The brief is private application data. Traces omit command text.

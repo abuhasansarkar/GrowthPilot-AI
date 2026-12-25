@@ -26,3 +26,7 @@ Use pnpm migrate and pnpm generate with the application stopped. The disposable 
 ## Migration 0005_seo
 
 Adds sites.seo (nullable JSONB), sites.seo_version (optimistic concurrency) and crawl_runs.repair (default false). Existing workspace RLS and grants apply. The snapshot holds current audit issues, evidence, dismissals, references, observations and the latest 100 resolutions. No backfill. Roll back application code first, retaining additive columns and data.
+
+## 0006_campaigns
+
+Forced RLS restricts campaign rows to owners and editors in the current workspace. JSONB stores brief, plan and redacted trace, with one previous snapshot for undo, revision and timestamp. No delete grant. Backup comparisons include campaigns. No wallet debit or reservation occurs for a local draft.

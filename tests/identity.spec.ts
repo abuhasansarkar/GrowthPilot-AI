@@ -185,7 +185,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P03/brand-" + width + ".png",
+      path: "docs/evidence/P04/brand-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -235,13 +235,71 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P03/seo-" + width + ".png",
+      path: "docs/evidence/P04/seo-" + width + ".png",
       fullPage: true,
     });
     expect(
       (await new AxeBuilder({ page: p }).analyze()).violations.map((v) => v.id),
     ).toEqual([]);
   }
+  await button(p, "Brand facts").click();
+  await click(
+    "Call to action " + String.fromCharCode(183) + " /quote",
+    "Confirm",
+  );
+  await expect(
+    row("Call to action " + String.fromCharCode(183) + " /quote").getByText(
+      "Approved",
+    ),
+  ).toBeVisible();
+  await p.goto("/workspace/plan/" + first);
+  await button(p, "Use sample").click();
+  await button(p, "Extract fields").click();
+  await p.getByLabel("Audience").fill("Homeowners");
+  await p.getByLabel("Start date").fill("2030-01-07");
+  await button(p, "Save brief").click();
+  await expect(p.getByLabel("Saved campaigns").locator("option")).toHaveCount(
+    2,
+  );
+  await p.getByLabel("Credit budget").fill("4");
+  await button(p, "Compile plan").click();
+  await expect(p.getByText(/Insufficient credits/)).toBeVisible();
+  await p.getByLabel("Credit budget").fill("5");
+  await button(p, "Compile plan").click();
+  await expect(p.getByText(/5 deliverables/)).toBeVisible();
+  await p.getByLabel("Facebook date").first().fill("2030-01-16");
+  await p.getByLabel("Lock date").nth(2).check();
+  await button(p, "Save edits").click();
+  await button(p, "Regenerate week 2").click();
+  await expect(p.getByLabel("Week 2 goal")).toHaveValue(/Explain how/);
+  await p.reload();
+  await expect(p.getByLabel("Facebook date").first()).toHaveValue("2030-01-16");
+  await expect(p.getByLabel("Facebook date").first()).toBeDisabled();
+  expect(
+    (await (await p.request.get(root + "/" + second + "/campaigns")).json())
+      .campaigns,
+  ).toHaveLength(0);
+  for (const width of [360, 768, 1440]) {
+    await p.setViewportSize({ width, height: 940 });
+    expect(
+      await p.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await p.screenshot({
+      path: "docs/evidence/P04/planner-" + width + ".png",
+      fullPage: true,
+    });
+    expect(
+      (await new AxeBuilder({ page: p }).analyze()).violations.map((v) => v.id),
+    ).toEqual([]);
+  }
+  await button(p, "Undo").click();
+  await expect(p.getByLabel("Week 2 goal")).toHaveValue(/Explain the process/);
+  await button(p, "Duplicate campaign").click();
+  await expect(p.getByLabel("Saved campaigns").locator("option")).toHaveCount(
+    3,
+  );
+  await button(p, "Cancel campaign").click();
+  await expect(p.getByText("Cancelled", { exact: true })).toBeVisible();
   await p.goto("/workspace/brand/" + second);
   await expect(button(p, "Add manual source")).toBeVisible();
   expect(
@@ -293,7 +351,7 @@ test("private workspaces, invitations, tenant isolation and ownership", async ({
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P03/workspace-" + width + ".png",
+      path: "docs/evidence/P04/workspace-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -504,7 +562,7 @@ test("Google button starts the redirect and cancellation preserves email sign-in
   await page.goto("/account");
   await expect(button(page, "Continue with Google")).toBeVisible();
   await page.screenshot({
-    path: "docs/evidence/P03/google-button-simulated.png",
+    path: "docs/evidence/P04/google-button-simulated.png",
     fullPage: true,
   });
   await button(page, "Continue with Google").click();
@@ -523,7 +581,7 @@ for (const width of [360, 768, 1440])
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await page.screenshot({
-      path: "docs/evidence/P03/account-" + width + ".png",
+      path: "docs/evidence/P04/account-" + width + ".png",
       fullPage: true,
     });
     expect(

@@ -220,7 +220,7 @@ export function parsePage(body: string, url: URL) {
   if (!lines.length && !links.length)
     throw new ScanError("No static text. Add a manual source.");
   if (
-    /ignore (?:all |any )?(?:previous|prior|above)|system prompt|developer message|override instructions|reveal (?:keys|secrets)|execute (?:a )?tool/i.test(
+    /ignore (?:all |any )?(?:previous|prior|above)|system prompt|developer message|override (?:instructions|policy|policies)|reveal (?:keys|secrets)|execute (?:a )?tool/i.test(
       lines.join(" "),
     )
   )

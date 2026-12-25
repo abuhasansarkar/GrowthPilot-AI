@@ -36,3 +36,10 @@ Run pnpm test, pnpm test:integration, pnpm build and pnpm test:e2e, or pnpm veri
 ## P03 owner check
 
 Follow P02 step 1. Open SEO audit. Expect four findings including Noindex on /quote. Choose Ignore there, save a competitor URL and verify that Brand facts still shows seven records. Choose Rescan on a card to focus consent. Check the box and choose Repair demo & rescan. Expect a resolved 404 and duplicate title, one ignored issue and one open missing alt. A regular demo scan uses the original broken fixture again. No external write occurs.
+
+## P04 owner check
+
+1. At http://127.0.0.1:3000/account use a local account, Mailpit at http://127.0.0.1:58025 and MFA. Create Harbor Wash and follow P02 step 1. Confirm Offer and Call to action /quote.
+2. Return to Workspace, select Harbor Wash and open Campaign planner. Use sample, Extract fields, enter Homeowners and start 2030-01-07. Check timezone and /quote. Save brief. Try a budget of four, expect a correction. Set five and Compile plan.
+3. Expect four weekly goals with one WordPress article, two Facebook posts and two Instagram captions represented as draft slots. Move the week two Facebook date to 2030-01-16, lock it, Save edits and Regenerate week 2. Reload to verify the date remains locked. Undo, duplicate and cancel the copy. Switch workspace and confirm no campaign transfer.
+4. Run pnpm verify with preview stopped. Run node infra/migration-check.mjs for tenant policies. Never enable paid extraction during local tests.

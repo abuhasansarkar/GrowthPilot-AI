@@ -35,3 +35,7 @@ The local fixture is simulated and does not fetch a real site. For a domain you 
 ## P03 SEO audit
 
 Run pnpm migrate and pnpm generate before building. Open [Workspace](http://127.0.0.1:3000/workspace), choose Open Brand Hub, verify and scan a site, then select SEO audit. Existing P02 sites require a new scan. See [manual checks](docs/testing.md) and [evidence](docs/evidence/P03/report.md).
+
+## P04 campaign planner
+
+Apply pnpm migrate and pnpm generate. In [Workspace](http://127.0.0.1:3000/workspace) confirm an offer and CTA in Brand Hub, then choose Campaign planner. See [walkthrough](docs/testing.md#p04-owner-check) and [verification](docs/evidence/P04/report.md). Local parsing is deterministic. Paid model extraction defaults off.

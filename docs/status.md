@@ -24,3 +24,7 @@
 ## P03 - SEO audit and opportunities
 
 Local PASS on phase/p03. 53 tests (24 unit, 15 integration, 14 browser). Owner accepted P03 locally. Live domain check blocked. [Evidence](evidence/P03/report.md).
+
+## P04 - AI command and campaign planner
+
+Local PASS on phase/p04 after P03 acceptance 6894607. 65 tests passed. Paid extraction and human quality evaluation remain unverified. [Evidence](evidence/P04/report.md). Owner accepted P04 locally.

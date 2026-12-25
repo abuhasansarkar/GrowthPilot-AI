@@ -11,3 +11,5 @@
 - [0003 Website control and fact review](adr/0003-brand-hub.md) records the verification method, parser choice and review policy.
 
 P03 uses a per-site versioned audit snapshot. See [ADR 0004](adr/0004-seo.md).
+
+P04 separates optional model extraction from authoritative compilation. See [ADR 0005](adr/0005-planner.md).

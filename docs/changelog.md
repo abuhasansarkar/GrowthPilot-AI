@@ -24,3 +24,7 @@ Owner accepted P02 locally.
 P03 adds SEO evidence, review actions, resolution tracking, competitor references, topic ideas and the local repair fixture. Corrected encoding in P02 acceptance notes.
 
 Owner accepted P03 locally.
+
+P04 introduces saved campaign briefs, optional command extraction, draft-only weekly planning, approval-based sources, edit locks, undo, duplication and cancellation. Added evaluation and browser coverage.
+
+Owner accepted P04 locally.

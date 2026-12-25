@@ -13,6 +13,8 @@ function launch(args, keys) {
     "APP_PASSWORD",
     "REDIS_PASSWORD",
     "MIGRATION_DATABASE_URL",
+    "OPENAI_API_KEY",
+    "PLANNER_LIVE",
     "SESSION_SECRET",
     "GOOGLE_CLIENT_ID",
     "GOOGLE_CLIENT_SECRET",
@@ -40,7 +42,15 @@ function startService(app) {
       : ["dist/apps/" + app + "/main.js"],
     [
       "APP_ENV",
-      ...(app === "api" ? ["SESSION_SECRET", "APP_URL", ...googleKeys] : []),
+      ...(app === "api"
+        ? [
+            "OPENAI_API_KEY",
+            "PLANNER_LIVE",
+            "SESSION_SECRET",
+            "APP_URL",
+            ...googleKeys,
+          ]
+        : []),
       "API_URL",
       "DEMO_ENABLED",
       "LIVE_PUBLISH_ENABLED",

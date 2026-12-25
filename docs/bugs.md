@@ -25,3 +25,5 @@
 Google configuration diagnostics now distinguish missing and malformed settings without reporting secrets. Verified preview reload in an isolated launcher fixture. The project .env had two blank Google fields during inspection.
 
 P03 fixed fixture ordering and linked H1 text extraction. Regression coverage in tests/crawl.test.ts. A timeout cannot confirm a repair.
+
+P04 evaluation reproduced a missed Override policy instruction. Extended the static page filter and added five hostile page regressions. Approval and tenant filtering remain mandatory. Removed an unused ESLint directive for a plugin absent from this repository.
