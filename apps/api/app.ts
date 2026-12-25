@@ -1,4 +1,6 @@
 import "reflect-metadata";
+import { Workspaces } from "./workspaces";
+import { pool } from "./identity";
 import {
   Controller,
   Get,
@@ -8,22 +10,16 @@ import {
   Res,
 } from "@nestjs/common";
 import { ApiOkResponse, ApiServiceUnavailableResponse } from "@nestjs/swagger";
-import { Redis } from "ioredis";
+import { redis } from "./limits";
 import { db, readWorkspace } from "../../packages/db";
 import { ids, workspace, probe } from "../../packages/contracts";
 import { settings, demoDestinations } from "../../packages/providers";
 import { z } from "zod";
 const env = settings();
-const redis = new Redis(env.REDIS_URL, {
-  enableOfflineQueue: false,
-  commandTimeout: 750,
-  connectTimeout: 1000,
-});
-redis.on("error", () => {});
 const schema = (shape: z.ZodType) => {
   const result = z.toJSONSchema(shape, { target: "openapi-3.0" });
   delete result.$schema;
-  return result as import("@nestjs/swagger/dist/interfaces/open-api-spec.interface").SchemaObject;
+  return result as import("@nestjs/swagger").SchemaObject;
 };
 @Controller()
 class Api {
@@ -75,8 +71,9 @@ class Api {
   }
   async onModuleDestroy() {
     redis.disconnect();
+    await pool.end();
     await db.$disconnect();
   }
 }
-@Module({ controllers: [Api] })
+@Module({ controllers: [Api, Workspaces] })
 export class AppModule {}

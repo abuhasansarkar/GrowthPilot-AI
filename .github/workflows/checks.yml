@@ -1,4 +1,4 @@
-name: Foundation
+name: Identity and foundation
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -21,12 +21,13 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm run setup
       - run: pnpm migrate
+      - run: node infra/migration-check.mjs
       - run: pnpm verify
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: p00-evidence-${{ github.sha }}
-          path: docs/evidence/P00/
+          name: p01-evidence-${{ github.sha }}
+          path: docs/evidence/P01/
       - name: Prepare reviewed release source
         if: github.event_name == 'workflow_dispatch'
         run: git archive --format=tar.gz -o candidate.tar.gz HEAD

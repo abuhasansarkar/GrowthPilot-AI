@@ -1,9 +1,11 @@
 import { NestFactory } from "@nestjs/core";
+import { identityHandler } from "./identity";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app";
 import { settings } from "../../packages/providers";
 async function start() {
   const app = await NestFactory.create(AppModule);
+  app.getHttpAdapter().getInstance().all("/api/auth/*path", identityHandler);
   app.enableShutdownHooks();
   const spec = SwaggerModule.createDocument(
     app,

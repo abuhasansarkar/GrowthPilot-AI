@@ -108,7 +108,13 @@ function Overview() {
       <main className="wrap">
         <div className="flex items-center justify-between mt-9 mb-5 gap-2">
           <h1>{t.overview}</h1>
-          <span className="badge">
+          <a
+            href="/account"
+            className="rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white"
+          >
+            Sign in
+          </a>
+          <span className="badge hidden! sm:inline-flex!">
             <Monitor size={14} />
             {t.demo}
           </span>

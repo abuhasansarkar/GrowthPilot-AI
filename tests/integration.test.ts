@@ -22,6 +22,20 @@ it("reports liveness", async () => {
     .get("/health")
     .expect(200, { status: "alive" });
 });
+it("rejects unauthenticated workspace lists", async () => {
+  await request(app.getHttpServer()).get("/v1/workspaces").expect(401);
+});
+it("does not disclose memberships without actor or workspace context", async () => {
+  expect(await db.memberships.count()).toBe(0);
+  expect(await db.invitations.count()).toBe(0);
+});
+it("refuses unauthenticated edits from a different origin", async () => {
+  await request(app.getHttpServer())
+    .post("/v1/workspaces")
+    .set("Origin", "https://untrusted.invalid")
+    .send({})
+    .expect(403);
+});
 it.each(demos)("reads only %s", async (slug, name, city) => {
   const res = await request(app.getHttpServer())
     .get("/v1/demo/" + slug)

@@ -1,21 +1,158 @@
 generator client {
   provider = "prisma-client-js"
 }
+
 datasource db {
-  provider = "postgresql"
-  url = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
   directUrl = env("MIGRATION_DATABASE_URL")
 }
+
 model Workspace {
-  id String @id @map("workspace_id") @db.Uuid
-  name String
-  timezone String
-  locale String
-  service String?
-  city String?
-  cta String?
-  revision Int @default(1)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  id              String          @id @map("workspace_id") @db.Uuid
+  name            String
+  timezone        String
+  locale          String
+  service         String?
+  city            String?
+  cta             String?
+  revision        Int             @default(1)
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization_id String?         @db.Uuid
+  access_events   access_events[]
+  invitations     invitations[]
+  memberships     memberships[]
+  organizations   organizations?  @relation(fields: [organization_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
   @@map("workspaces")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model access_events {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id String    @db.Uuid
+  actor        String
+  action       String
+  target       String?
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  user         user      @relation(fields: [actor], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  workspaces   Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime? @db.Timestamptz(6)
+  refreshTokenExpiresAt DateTime? @db.Timestamptz(6)
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime  @db.Timestamptz(6)
+  user                  user      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([userId])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model invitations {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id String    @db.Uuid
+  email        String
+  role         String
+  digest       String    @unique
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  expires_at   DateTime  @db.Timestamptz(6)
+  used_at      DateTime? @db.Timestamptz(6)
+  revoked_at   DateTime? @db.Timestamptz(6)
+  workspaces   Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model memberships {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id String    @db.Uuid
+  user_id      String
+  role         String
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
+  revision     Int       @default(1)
+  user         user      @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  workspaces   Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([workspace_id, user_id])
+  @@index([user_id, workspace_id], map: "my_roles")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model organizations {
+  id         String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  payer      String      @unique
+  created_at DateTime    @default(now()) @db.Timestamptz(6)
+  user       user        @relation(fields: [payer], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  workspaces Workspace[]
+}
+
+model session {
+  google_mfa_verified Boolean @default(false)
+  id        String   @id
+  expiresAt DateTime @db.Timestamptz(6)
+  token     String   @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @db.Timestamptz(6)
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      user     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([userId])
+}
+
+model twoFactor {
+  id                      String    @id
+  secret                  String
+  backupCodes             String
+  userId                  String
+  verified                Boolean?
+  failedVerificationCount Int?
+  lockedUntil             DateTime? @db.Timestamptz(6)
+  user                    user      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([secret])
+  @@index([userId])
+}
+
+model user {
+  id               String          @id
+  name             String
+  email            String          @unique
+  emailVerified    Boolean
+  image            String?
+  createdAt        DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime        @default(now()) @db.Timestamptz(6)
+  twoFactorEnabled Boolean?
+  access_events    access_events[]
+  account          account[]
+  memberships      memberships[]
+  organizations    organizations?
+  session          session[]
+  twoFactor        twoFactor[]
+}
+
+model verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([identifier])
 }

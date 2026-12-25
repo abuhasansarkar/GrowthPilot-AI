@@ -8,3 +8,7 @@ The worker consumes only BullMQ probe jobs. Redis holds the queue and a heartbea
 - packages/contracts shares schemas and IDs. packages/db owns migrations and transaction helpers. packages/providers validates flags and returns demo capabilities. packages/ui owns component source. packages/evals holds regression fixtures.
 - infra provides startup, smoke and restore scripts. Compose binds data services to loopback. No external provider secrets are needed.
 - CI installs a frozen lockfile on Linux, scans dependencies and secrets, applies the initial migration twice, runs verification and saves evidence. Manual candidate packaging has no deployment credentials. Prior release migration testing starts with a second migration.
+
+## P01 private application
+
+Next.js checks the database session server-side on /workspace. Same-origin rewrites pass /api/auth and /v1 to loopback Nest. Better Auth handles a restricted endpoint list before body parsing. Private APIs check verified session and write origin. The only browser-persisted workspace preference is an ID per user. Private JSON uses no-store. PostgreSQL remains authoritative for roles and invites. See [identity decisions](adr/0002-identity.md).

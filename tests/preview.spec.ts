@@ -38,7 +38,7 @@ for (const width of [360, 768, 1440])
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await page.screenshot({
-      path: "docs/evidence/P00/" + width + ".png",
+      path: "docs/evidence/P01/demo-" + width + ".png",
       fullPage: true,
     });
     const issues = (await new AxeBuilder({ page }).analyze()).violations;
@@ -77,7 +77,7 @@ test("Redis failure and recovery", async ({ page }) => {
     await expect(page.getByText("Tampa")).toBeVisible();
     await expect(page.getByText("Degraded", { exact: true })).toHaveCount(2);
     await page.screenshot({
-      path: "docs/evidence/P00/degraded.png",
+      path: "docs/evidence/P01/demo-degraded.png",
       fullPage: true,
     });
   } finally {

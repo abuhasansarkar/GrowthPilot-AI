@@ -1,0 +1,159 @@
+.identity {
+  color: #16343c;
+  overflow-wrap: anywhere;
+}
+.identity.wrap {
+  display: grid;
+  align-items: center;
+  min-height: 100svh;
+  padding-block: 32px;
+  max-width: 970px;
+}
+.auth-card {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  background: white;
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 16px 56px #16445012;
+  border: 1px solid #dfe9e7;
+}
+.seascape {
+  background: #103f49 url(/coast.svg) right bottom / auto 34% no-repeat;
+  color: white;
+  padding: 40px 36px 230px;
+  position: relative;
+}
+.seascape:after {
+  content: "";
+  position: absolute;
+  inset: 66% 0 0;
+  background: linear-gradient(#103f49, transparent 44%);
+}
+.seascape .tagline {
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  font-size: 42px;
+  line-height: 1.1;
+  margin: 60px 0 20px;
+}
+.identity .seascape p {
+  color: #c4e5dd;
+  max-width: 310px;
+  font-size: 16px;
+}
+.entry {
+  padding: 50px clamp(24px, 5vw, 64px);
+  align-self: center;
+}
+.identity form,
+.identity label,
+.member {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.identity label,
+.identity summary,
+.identity .link {
+  font-weight: 600;
+  font-size: 14px;
+  gap: 6px;
+}
+.identity summary,
+.identity .link {
+  color: #07665d;
+  cursor: pointer;
+}
+.identity form input,
+.identity select {
+  font-size: 15px;
+  font-weight: 400;
+  background: white;
+  border: 1px solid #a9bdbc;
+  border-radius: 9px;
+  padding: 10px 12px;
+  min-width: 0;
+  max-width: 100%;
+  color: #16343c;
+}
+.identity select {
+  padding-right: 24px;
+  max-width: min(270px, 85vw);
+}
+.identity form select {
+  max-width: none;
+}
+.identity p,
+.identity .mail {
+  color: #506870;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.identity .mail {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid #dde7e5;
+}
+.identity [role="alert"],
+.identity .notice,
+.identity code {
+  display: block;
+  padding: 12px 14px;
+  background: #fff0ea;
+  color: #8c2c11;
+  font-size: 14px;
+  border-radius: 10px;
+  margin-bottom: 14px;
+}
+.identity .notice,
+.identity code {
+  background: #e0f6ee;
+  color: #07584d;
+}
+.member {
+  border-top: 1px solid #dfe9e7;
+  padding-block: 16px;
+  gap: 8px;
+}
+.identity .hero {
+  background-image:
+    linear-gradient(100deg, #103f49 30%, #103f49ac), url(/coast.svg);
+  background-size:
+    cover,
+    auto 100%;
+  background-position: right bottom;
+  padding: 30px;
+}
+.identity .hero h2 {
+  font-size: 32px;
+}
+@media (max-width: 760px) {
+  .auth-card {
+    display: block;
+  }
+  .seascape {
+    padding: 20px;
+    background-size: auto 100%;
+  }
+  .seascape:after,
+  .seascape .tagline,
+  .seascape p {
+    display: none;
+  }
+  .entry {
+    padding: 28px 20px;
+  }
+  .identity.wrap {
+    min-height: 0;
+  }
+  .identity .hero {
+    padding: 22px;
+  }
+  .identity header .wrap {
+    height: 70px;
+  }
+}

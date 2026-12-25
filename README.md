@@ -1,6 +1,8 @@
 # GrowthPilot AI
 
-P00 local foundation. Fictional business profiles, dependency health, disabled publishing and a real queue worker. No login required. Do not expose the fixture server to the internet.
+P01 adds private workspaces to the local foundation. [Sign in or register](http://127.0.0.1:3000/account) with a fictional address and a unique test password of at least 12 characters. Use [Mailpit](http://127.0.0.1:58025) for verification, reset and invite links. This inbox is shared by local users. Never use live credentials. Stay on 127.0.0.1 for all account pages.
+
+After verification, sign in and set up time-based MFA with an authenticator app. Store the recovery codes privately before confirming. Create a workspace or open a matching invitation. The public home page still shows P00 samples without login. Do not expose these services to the internet.
 
 ## Windows PowerShell and Linux
 
@@ -19,3 +21,7 @@ Use **pnpm run setup** because bare pnpm setup invokes pnpm's own environment in
 Open [workspace](http://127.0.0.1:3000), [liveness](http://127.0.0.1:4000/health), [readiness](http://127.0.0.1:4000/ready) and [Swagger](http://127.0.0.1:4000/docs). Run `pnpm smoke` in another terminal. For a compiled preview use `node infra/start.mjs --preview` after build. Stop the foreground processes with Ctrl+C. `docker compose stop` keeps both volumes. Restart with `docker compose up -d --wait`.
 
 See [status](docs/status.md), [testing](docs/testing.md), [provider limits](docs/providers.md), [architecture](docs/architecture.md), [database](docs/database.md) and [API](docs/api.md).
+
+## Google sign-in
+
+In [Google Auth Platform](https://console.cloud.google.com/auth/clients) create a Web application. Configure Branding and Audience, adding your test address for external testing where required. Register this exact authorized redirect URI: `http://127.0.0.1:3000/api/auth/callback/google`. Use a dedicated test project and account. Keep both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the private root .env. Restart the preview after saving. See [the provider guide](docs/providers.md).

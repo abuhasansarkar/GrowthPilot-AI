@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { en } from "../en";
 const pages = {
   privacy:
-    "This local demo reads fictional business profiles from PostgreSQL. No provider accounts are connected. Do not enter personal information or credentials.",
+    "The public demo contains fictional profiles. The private workspace stores test account details, password hashes, sessions and team actions in local PostgreSQL. Anyone with local inbox access can read test links. Use a fictional email and a unique test password.",
   disconnect:
     "There are no live connections to revoke. This demo stores no WordPress or social access tokens.",
   deletion:

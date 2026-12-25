@@ -1,0 +1,351 @@
+import { test, expect, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { createOTP } from "@better-auth/utils/otp";
+import { base32 } from "@better-auth/utils/base32";
+import AxeBuilder from "@axe-core/playwright";
+import { Pool } from "pg";
+const inbox = "http://127.0.0.1:58025/api/v1/";
+const root = "/v1/workspaces";
+const origin = process.env.APP_URL!;
+const headers = { origin };
+const email = () => randomUUID() + "@example.test";
+const button = (p: Page, name: string) =>
+  p.getByRole("button", { name, exact: true });
+async function submitAuth(p: Page, label: string, route: string) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const result = p.waitForResponse(
+      (res) =>
+        res.url().endsWith("/api/auth/" + route) &&
+        res.request().method() === "POST",
+    );
+    await button(p, label).click();
+    const response = await result;
+    if (response.status() !== 429) {
+      expect(response.ok()).toBeTruthy();
+      return;
+    }
+    const seconds = Number(response.headers()["retry-after"] || 10);
+    await new Promise((resolve) =>
+      setTimeout(resolve, Math.min(12, seconds + 1) * 1000),
+    );
+  }
+  throw Error("Auth rate limit persisted");
+}
+async function mail(address: string, subject: string) {
+  let url = "";
+  await expect
+    .poll(
+      async () => {
+        const { messages } = await (
+          await fetch(inbox + "messages?limit=50")
+        ).json();
+        const msg = messages.find(
+          (m: { Subject: string; To: { Address: string }[] }) =>
+            m.To[0]?.Address === address && m.Subject.includes(subject),
+        );
+        if (!msg) return false;
+        const body = await (await fetch(inbox + "message/" + msg.ID)).json();
+        url = body.Text.match(/http:\/\/127\.0\.0\.1:3000\/\S+/)?.[0];
+        return !!url;
+      },
+      { timeout: 12000 },
+    )
+    .toBe(true);
+  return url;
+}
+async function signIn(p: Page, address: string, password: string) {
+  await p.getByLabel("Email address").fill(address);
+  await p.getByLabel("Password", { exact: true }).fill(password);
+  await submitAuth(p, "Sign in", "sign-in/email");
+}
+async function register(p: Page, address: string, password: string) {
+  await p.goto("/account");
+  await button(p, "Create an account").click();
+  await p.getByLabel("Full name").fill("Demo user");
+  await p.getByLabel("Email address").fill(address);
+  await p.getByLabel("Password", { exact: true }).fill(password);
+  await submitAuth(p, "Create account", "sign-up/email");
+  await expect(p.getByRole("status")).toContainText("Check your inbox");
+  expect((await p.request.get(root)).status()).toBe(401);
+  await p.goto(await mail(address, "Verify"));
+  await expect(p.getByRole("status")).toContainText("Email verified");
+  await signIn(p, address, password);
+  await expect(p.getByText("My workspaces")).toBeVisible();
+}
+async function enroll(p: Page, password: string) {
+  await p.getByLabel("Current password").fill(password);
+  await button(p, "Set up MFA").click();
+  const key = await p.getByTestId("setup-key").innerText({ timeout: 8000 });
+  const otp = createOTP(base32.decode(key));
+  await p.getByLabel("Authenticator code").fill(await otp.totp());
+  await button(p, "Confirm setup").click();
+  await expect(p.getByText("Two-step verification is on.")).toBeVisible();
+  return otp;
+}
+async function create(p: Page, name: string, city: string) {
+  await button(p, "New workspace").click();
+  await p.getByLabel("Business name").fill(name);
+  await p.getByLabel("City").fill(city);
+  await button(p, "Create workspace").click();
+  await expect(p.getByRole("heading", { name, exact: true })).toBeVisible();
+  return p.getByLabel("Active workspace").inputValue();
+}
+test.beforeEach(() => {
+  expect(process.env.APP_ENV).toBe("local");
+  expect(origin).toBe("http://127.0.0.1:3000");
+});
+test("private workspaces, invitations, tenant isolation and ownership", async ({
+  page: p,
+  browser,
+}) => {
+  test.setTimeout(120000);
+  const address = email(),
+    password = randomUUID(),
+    other = email(),
+    otherPass = randomUUID();
+  const editor = await browser.newPage({ baseURL: origin });
+  await p.goto("/workspace");
+  await expect(p).toHaveURL(/account/);
+  await register(p, address, password);
+  expect((await p.request.post(root, { headers, data: {} })).status()).toBe(
+    403,
+  );
+  const otp = await enroll(p, password);
+  const harbor = await create(p, "Harbor Wash", "Tampa");
+  const north = await create(p, "North Studio", "London");
+  await p.getByLabel("Active workspace").selectOption(harbor);
+  await p.reload();
+  await expect(p.getByText("Tampa")).toBeVisible();
+  await expect(p.getByText("London")).toHaveCount(0);
+  for (const width of [360, 768, 1440]) {
+    await p.setViewportSize({ width, height: 900 });
+    expect(
+      await p.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await p.screenshot({
+      path: "docs/evidence/P01/workspace-" + width + ".png",
+      fullPage: true,
+    });
+    expect(
+      (await new AxeBuilder({ page: p }).analyze()).violations.map((v) => v.id),
+    ).toEqual([]);
+  }
+  expect(
+    (
+      await p.request.post(root, {
+        headers: { origin: "https://untrusted.invalid" },
+        data: {},
+      })
+    ).status(),
+  ).toBe(403);
+  await p.getByLabel("Invite email").fill(other);
+  await button(p, "Send invitation").click();
+  await expect(
+    p.getByText("Invitation sent to the local inbox."),
+  ).toBeVisible();
+  const link = await mail(other, "Join");
+  const token = link.split(".").at(-1)!;
+  const post = async (page: Page, data: unknown) =>
+    page.request.post(root + "/" + harbor + "/access", { headers, data });
+  expect((await post(p, { action: "accept", token })).status()).toBe(403);
+  await register(editor, other, otherPass);
+  await editor.goto(link);
+  await button(editor, "Accept invitation").click();
+  await expect(editor.getByText("Tampa")).toBeVisible();
+  expect((await post(editor, { action: "accept", token })).status()).toBe(403);
+  expect(
+    (
+      await post(editor, { action: "invite", email: email(), role: "editor" })
+    ).status(),
+  ).toBe(403);
+  expect(await (await editor.request.get(root + "?q=North")).json()).toEqual(
+    [],
+  );
+  expect(
+    (await (await editor.request.get(root)).json()).map(
+      (r: { id: string }) => r.id,
+    ),
+  ).toEqual([harbor]);
+  for (const path of ["", "/download", "/cache", "/jobs"]) {
+    const response = await editor.request.get(root + "/" + north + path);
+    expect(response.status()).toBe(404);
+    expect(await response.text()).not.toMatch(/London|North Studio/);
+  }
+  const detail = async () => (await p.request.get(root + "/" + harbor)).json();
+  const [owner, member] = (await detail()).members;
+  expect(
+    (await post(p, { action: "role", id: member.id, role: "owner" })).status(),
+  ).toBe(400);
+  for (const command of [
+    { action: "remove" },
+    { action: "role", role: "viewer" },
+  ])
+    expect((await post(p, { ...command, id: owner.id })).status()).toBe(409);
+  expect(
+    (await post(p, { action: "role", role: "reviewer", id: member.id })).ok(),
+  ).toBeTruthy();
+  expect(
+    (await (await editor.request.get(root + "/" + harbor)).json()).role,
+  ).toBe("reviewer");
+  expect(
+    (await post(p, { action: "transfer", id: member.id, password })).status(),
+  ).toBe(409);
+  await enroll(editor, otherPass);
+  expect(
+    (
+      await post(p, {
+        action: "transfer",
+        id: member.id,
+        password: randomUUID(),
+      })
+    ).status(),
+  ).toBe(401);
+  expect(
+    (await post(p, { action: "transfer", id: member.id, password })).ok(),
+  ).toBeTruthy();
+  expect((await detail()).role).toBe("editor");
+  expect(
+    (await post(editor, { action: "remove", id: owner.id })).ok(),
+  ).toBeTruthy();
+  expect((await p.request.get(root + "/" + harbor)).status()).toBe(404);
+  await button(p, "Sign out").click();
+  await expect(p).toHaveURL(/account/);
+  expect((await p.request.get(root)).status()).toBe(401);
+  await signIn(p, address, password);
+  await p.getByLabel("Authenticator code").fill(await otp.totp());
+  await button(p, "Verify code").click();
+  await expect(p.getByText("London")).toBeVisible();
+  await editor.close();
+});
+test("password reset and session revocation", async ({ page: p, browser }) => {
+  test.setTimeout(90000);
+  const address = email(),
+    password = randomUUID(),
+    replacement = randomUUID();
+  await register(p, address, password);
+  const second = await browser.newPage({ baseURL: origin });
+  await second.goto("/account");
+  await signIn(second, address, password);
+  await expect(second.getByText("My workspaces")).toBeVisible();
+  await button(p, "Sign out other sessions").click();
+  await expect(p.getByText("Other sessions revoked.")).toBeVisible();
+  expect((await second.request.get(root)).status()).toBe(401);
+  await second.goto("/account");
+  await button(second, "Forgot password?").click();
+  await second.getByLabel("Email address").fill(address);
+  await button(second, "Send reset link").click();
+  await second.goto(await mail(address, "Reset"));
+  await expect(
+    second.getByRole("heading", { name: "Choose a new password" }),
+  ).toBeVisible();
+  await second.getByLabel("Password", { exact: true }).fill(replacement);
+  await button(second, "Save password").click();
+  await expect(second.getByText(/Password updated/)).toBeVisible();
+  expect((await p.request.get(root)).status()).toBe(401);
+  await signIn(second, address, replacement);
+  await expect(second.getByText("My workspaces")).toBeVisible();
+  await second.close();
+});
+test("expired and canceled invitations fail closed", async ({
+  page: p,
+  browser,
+}) => {
+  test.setTimeout(80000);
+  const pass = randomUUID(),
+    other = email();
+  await register(p, email(), pass);
+  await enroll(p, pass);
+  const id = await create(p, "Studio", "London");
+  const actor = await browser.newPage({ baseURL: origin });
+  await register(actor, other, randomUUID());
+  const api = root + "/" + id + "/access";
+  const admin = new Pool({
+    connectionString: process.env.MIGRATION_DATABASE_URL,
+  });
+  try {
+    for (const action of ["cancel", "expire"]) {
+      expect(
+        (
+          await p.request.post(api, {
+            headers,
+            data: { action: "invite", role: "viewer", email: other },
+          })
+        ).ok(),
+      ).toBeTruthy();
+      const token = (await mail(other, "Join")).split(".").at(-1);
+      const invite = (await (await p.request.get(root + "/" + id)).json())
+        .invitations[0];
+      if (action === "cancel")
+        expect(
+          (
+            await p.request.post(api, {
+              headers,
+              data: { action: "cancel", id: invite.id },
+            })
+          ).ok(),
+        ).toBeTruthy();
+      else
+        await admin.query(
+          "UPDATE invitations SET expires_at=now()-interval '1 minute' WHERE id=$1 AND workspace_id=$2",
+          [invite.id, id],
+        );
+      expect(
+        (
+          await actor.request.post(api, {
+            headers,
+            data: { action: "accept", token },
+          })
+        ).status(),
+      ).toBe(403);
+    }
+  } finally {
+    await admin.end();
+    await actor.close();
+  }
+});
+test("Google button starts the redirect and cancellation preserves email sign-in", async ({
+  page,
+}) => {
+  await page.route("**/api/auth/status", (r) =>
+    r.fulfill({ json: { googleEnabled: true, user: null, challenge: false } }),
+  );
+  await page.route("**/api/auth/google", (r) =>
+    r.fulfill({
+      json: { url: "https://accounts.google.com/o/oauth2/v2/auth" },
+    }),
+  );
+  await page.route("https://accounts.google.com/**", (r) =>
+    r.fulfill({
+      status: 302,
+      headers: { location: origin + "/account?google=error" },
+    }),
+  );
+  await page.goto("/account");
+  await expect(button(page, "Continue with Google")).toBeVisible();
+  await page.screenshot({
+    path: "docs/evidence/P01/google-button-simulated.png",
+    fullPage: true,
+  });
+  await button(page, "Continue with Google").click();
+  await expect(page.getByText(/Google sign-in was canceled/)).toBeVisible();
+  await expect(button(page, "Sign in")).toBeEnabled();
+});
+for (const width of [360, 768, 1440])
+  test("sign in accessibility " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/account");
+    await expect(page.getByText("Welcome back")).toBeVisible();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(page.getByLabel("Email address")).toBeFocused();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await page.screenshot({
+      path: "docs/evidence/P01/account-" + width + ".png",
+      fullPage: true,
+    });
+    expect(
+      (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
+    ).toEqual([]);
+  });

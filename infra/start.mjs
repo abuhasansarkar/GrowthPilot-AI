@@ -12,9 +12,11 @@ function launch(args, keys) {
     "REDIS_PASSWORD",
     "MIGRATION_DATABASE_URL",
     "SESSION_SECRET",
+    "GOOGLE_CLIENT_ID",
+    "GOOGLE_CLIENT_SECRET",
   ])
     delete env[key];
-  for (const key of keys) env[key] = config[key];
+  for (const key of keys) if (config[key] !== undefined) env[key] = config[key];
   const child = spawn(process.execPath, args, { stdio: "inherit", env });
   children.push(child);
   child.on("exit", (code) => stop(code ?? 1));
@@ -32,6 +34,14 @@ for (const app of ["worker", "api"])
       : ["dist/apps/" + app + "/main.js"],
     [
       "APP_ENV",
+      ...(app === "api"
+        ? [
+            "SESSION_SECRET",
+            "APP_URL",
+            "GOOGLE_CLIENT_ID",
+            "GOOGLE_CLIENT_SECRET",
+          ]
+        : []),
       "API_URL",
       "DEMO_ENABLED",
       "LIVE_PUBLISH_ENABLED",

@@ -12,4 +12,16 @@ All three demo destinations are deterministic local metadata. No OAuth, uploads,
 
 - Staging WordPress Dashboard → Users → Profile → Application Passwords. Prepare a dedicated staging user, HTTPS origin and an approved sample photo. Use a secret manager when connection work is authorized.
 - [Meta My Apps](https://developers.facebook.com/apps/) → Create App. Owner must select business and test Page, provide reviewed public privacy and data deletion URLs and choose authorized callback domain. Prepare review instructions and test recording before submission. No application submitted. Local policy pages are drafts.
-- AI, Google, billing and mail integrations are outside this phase. Do not paste keys into chat.
+- AI, Google, billing and live mail integrations are outside this phase. Do not paste keys into chat.
+
+## Identity and mail, reviewed 2026-12-25
+
+The local adapter submits messages via the [Mailpit HTTP Send API](https://mailpit.axllent.org/docs/api-v1/) on port 58025. Checked the running v1.27.11 schema. No relay configured.
+
+Better Auth 1.7.32 uses local PostgreSQL. Reviewed [email/password](https://www.better-auth.com/docs/authentication/email-password), [sessions](https://www.better-auth.com/docs/concepts/session-management), [Express mounting](https://www.better-auth.com/docs/integrations/express) and installed TOTP plugin source. Local Mailpit listens on 127.0.0.1 ports 51025 (SMTP) and 58025 (inbox). No external delivery, commercial verification or paid account. Before staging require a verified sender, HTTPS origin, private inbox and deployment-specific secrets.
+
+## Google OAuth sign-in ? 2026-12-25
+
+Reviewed [Better Auth Google](https://better-auth.com/docs/authentication/google), [Google web-server flow](https://developers.google.com/identity/protocols/oauth2/web-server) and [OpenID Connect](https://developers.google.com/identity/protocols/oauth2/openid-connect). Better Auth 1.7.32 manages state, PKCE, callback exchange and database sessions. Only openid, email and profile are requested. The app requires a verified email. No offline grant, Google Drive, Gmail, Search Console, publishing or API tokens are required. OAuth tokens are discarded by the database trigger. Identity persists through the local session, independent of Google access token expiry.
+
+Owner setup: Google Auth Platform > Branding and Audience > Clients > Create client > Web application. Use a test account allowed by your Audience. Set the authorized redirect URI to http://127.0.0.1:3000/api/auth/callback/google and put GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env. Use the exact same 127.0.0.1 host in the browser. Restart the API. For public use, confirm domain, privacy policy, review and fees separately. No live Google console actions, paid account or external delivery during local tests.

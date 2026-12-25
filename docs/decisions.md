@@ -3,3 +3,7 @@
 - [0001 Local stack and isolation](adr/0001-local.md)
 - Node 26.13.0, pnpm 10.34.10, Prisma 6 on PostgreSQL 17 and Redis 7.4. Lockfile is authoritative. BullMQ 6 removes an affected cron-parser dependency. Prisma tooling uses patched overrides for effect, deepmerge-ts and semver. Reassess at upgrade.
 - P00 builds a candidate archive on manual GitHub Actions dispatch. Deployment stays disabled pending a staging account, reviewed image and owner authorization.
+
+- [0002 Identity, RLS, MFA and billing boundaries](adr/0002-identity.md)
+
+- Google is an optional sign-in method only. Automatic linking by matching email is disabled. Existing password users keep their original login. Google-only users enroll MFA without a password and use an authenticator code for ownership transfer. A per-session gate protects Google users with MFA before workspace access.
