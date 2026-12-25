@@ -136,3 +136,9 @@ POST /v1/billing/sandbox/webhook accepts raw JSON with x-signature (lowercase he
 ## P12 operations
 
 GET /ready returns 503 when the billing schema probe, Redis or worker heartbeat fails. GET /health remains liveness only. Aggregate minute counters cover the Nest API and auth handler. The operator command reads them locally without exposing a public metrics endpoint. An outbound pause prevents new manual sends and model extraction. Queue leases are deferred. Requests denied by the budget return 403.
+
+## P13 Instagram local simulator
+
+GET /v1/workspaces/:wid/reviews includes instagram only for an owner with DEMO_ENABLED. Send the optional instagram handle to POST /reviews/submit on the same workspace. Without a handle the review is export-only for this channel.
+
+POST /v1/workspaces/:wid/reviews/instagram supports connect (handle and account revision), publish (review id, review version and account revision), verify (review id) and revoke (account revision). Start at revision 0. The /instagram/revoke subroute accepts only revoke and permits disconnection during read-only access. Refresh the queue after changes. The server renders the approved image, checks rights and source freshness and rejects stale or mismatched accounts. Only approved snapshot content is used. No external URL or token is accepted.

@@ -71,3 +71,7 @@ Open [Workspaces](http://127.0.0.1:3000/workspace) as a workspace owner and choo
 ## P12 private release rehearsal
 
 Use Getting started in [My workspaces](http://127.0.0.1:3000/workspace). Run pnpm ops:check while the preview runs. After building, use pnpm release:load for a ten-minute local demo read test. Review the [support runbook](docs/runbook.md) before pnpm release:drill, which also requires the compiled previous API. These commands do not deploy or grant live access. See [P12 evidence](docs/evidence/P12/report.md).
+
+## P13 local Instagram rehearsal
+
+See the [Instagram walkthrough](docs/testing.md#p13-owner-check). Use fictional images you have permission to use. Account names and posts are local fixtures behind DEMO_ENABLED. No Instagram login, token, payment or public posting is needed.

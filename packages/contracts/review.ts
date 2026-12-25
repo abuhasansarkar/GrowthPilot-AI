@@ -34,6 +34,7 @@ export const submit = z.strictObject({
   facebook: z
     .strictObject({ id: z.string(), name: z.string(), simulated: z.boolean() })
     .optional(),
+  instagram: z.string().max(50).optional(),
   article: z.int().nonnegative().optional(),
 });
 export const decision = z.strictObject({
@@ -78,6 +79,7 @@ export type Delivery = {
   status:
     "sending" | "paused" | "conflict" | "uncertain" | "draft" | "published";
   remote?: Remote;
+  instagram?: import("./instagram").InstagramReceipt;
   receipt?: import("./social").Receipt;
   reason?: string;
 };
@@ -116,6 +118,7 @@ export type Review = {
     target: Target | null;
     // Missing on reviews from before P10.
     tracking?: import("./insights").Tracking;
+    instagram?: string;
     facebook?: import("./social").PageIdentity;
     article?: { slot: number; title: string };
     time: string;
@@ -124,6 +127,7 @@ export type Review = {
   };
 };
 export type QueueData = {
+  instagram?: import("./instagram").InstagramState;
   role: string;
   membership: string;
   demo: boolean;

@@ -106,3 +106,14 @@ Lemon Squeezy remains a candidate. Its [country list](https://docs.lemonsqueezy.
 Reviewed the [WordPress Posts API](https://developer.wordpress.org/rest-api/reference/posts/), [Facebook Pages posts](https://developers.facebook.com/documentation/pages-api/posts), [Search Console query](https://developers.google.com/webmaster-tools/v1/searchanalytics/query) and [Lemon Squeezy webhook signing](https://docs.lemonsqueezy.com/help/webhooks/signing-requests). These describe provider capabilities. No account-specific eligibility, pricing agreement, OAuth approval or publishing permission was established.
 
 WordPress and Facebook publishing remain simulated for the rehearsal. Live Facebook send is hidden without the enabled Page capability. Instagram remains a preview. Search Console, transactional mail and merchant verification are open. Keep AI_DAILY_CENTS at zero until paid use is explicitly approved. The planner hides live extraction without a positive budget, key and opt-in. Local Google login credentials do not authorize Search Console or publication.
+
+## P13 Instagram professional - 2026-12-25
+
+Reviewed [Meta Content Publishing](https://developers.facebook.com/documentation/instagram-platform/content-publishing). For a potential Instagram Login integration, verify instagram_business_basic and instagram_business_content_publish for the actual professional account, API version, access level, app review, rate limits, media requirements, costs and revocation before any live work. No live account, scope or commercial entitlement has been verified. No API version is invoked locally.
+
+| Local account | Format                                | Direct / reminder             | Quota              | Edit / delete | Analytics / first comment | Permission                | Cost           |
+| ------------- | ------------------------------------- | ----------------------------- | ------------------ | ------------- | ------------------------- | ------------------------- | -------------- |
+| @studio_demo  | Single 1080 square JPEG with alt text | Manual simulation only / none | 3 per rolling 24 h | Neither       | Neither                   | Workspace owner, no OAuth | Local only, $0 |
+| @harbor_demo  | Single 1080 square JPEG with alt text | Manual simulation only / none | 3 per rolling 24 h | Neither       | Neither                   | Workspace owner, no OAuth | Local only, $0 |
+
+Other formats, including videos, Stories and carousels, are unsupported. Exporting a caption remains available without connecting. LinkedIn, Google Business Profile, Threads, Pinterest, TikTok, Shorts, X, Bluesky, Mastodon and Substack are queued under the one-adapter-at-a-time rule.

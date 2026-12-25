@@ -62,3 +62,7 @@ Accepted P10 locally at 7670d86. Added workspace pricing, metering, simulated ch
 ## P12 - Release and recovery rehearsal
 
 Accepted local P11 at 3f4de1f. Added operator monitoring, workspace canary and publication pause, global model budget, safer provider visibility, onboarding, isolated rollback and stale migration drills, duplicate delivery load fixtures and CI quick load check. Documented support and privacy constraints.
+
+## P13 - First channel rehearsal
+
+Accepted local P12 at 577fbaf. Added an owner-only Instagram professional simulator, account capability matrix, explicit destination at review, local image delivery, receipt verification, revocation and reconnect. No external requests or scheduled Instagram publishing.

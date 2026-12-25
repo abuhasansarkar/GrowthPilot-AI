@@ -1,5 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
+import { Instagram } from "./instagram";
+import { imageProblem } from "../../../../../packages/contracts/instagram";
 import { Facebook } from "./facebook";
 import type { SocialState } from "../../../../../packages/contracts/social";
 import { request } from "../../request";
@@ -28,6 +30,7 @@ export function ReviewQueue({
 }) {
   const base = "/v1/workspaces/" + wid,
     root = base + "/reviews";
+  const [destination, setDestination] = useState("");
   const [social, setSocial] = useState<SocialState>();
   const [queue, setQueue] = useState<QueueData>(),
     [studio, setStudio] = useState<Studio>(),
@@ -101,6 +104,30 @@ export function ReviewQueue({
   async function refresh() {
     setQueue(await request<QueueData>(root));
   }
+  const ig = queue?.instagram;
+  const useInstagram =
+    item?.channel === "Instagram" && ig?.connected && destination === ig.handle;
+  const instagram = (action: string, handle?: string) =>
+    void execute(async () => {
+      const payload =
+        action === "connect" || action === "revoke"
+          ? { action, handle, revision: ig?.revision }
+          : action === "verify"
+            ? { action, id: row?.id }
+            : {
+                action,
+                id: row?.id,
+                version: row?.version,
+                revision: ig?.revision,
+              };
+      const result = await request<{ message: string }>(
+        root + "/instagram" + (action === "revoke" ? "/revoke" : ""),
+        payload,
+      );
+      if (action === "connect" || action === "revoke") setDestination("");
+      await refresh();
+      notify(result.message);
+    });
   function submit() {
     void execute(async () => {
       const target =
@@ -117,6 +144,7 @@ export function ReviewQueue({
         campaign,
         slot,
         revision: version?.revision,
+        instagram: useInstagram ? destination : undefined,
         reviewer: reviewer || undefined,
         facebook:
           item?.channel === "Facebook"
@@ -195,6 +223,7 @@ export function ReviewQueue({
         </div>
         <div className="layout">
           <div>
+            {ig && <Instagram account={ig} run={instagram} />}
             {owner && social && (
               <Facebook
                 wid={wid}
@@ -362,7 +391,11 @@ export function ReviewQueue({
                     : item.channel === "Facebook" && social?.page
                       ? social.page.name + " / " + social.page.id
                       : owner
-                        ? "HTML export only"
+                        ? useInstagram
+                          ? "Local simulation @" + destination
+                          : item.channel === "Instagram"
+                            ? "Caption export only"
+                            : "HTML export only"
                         : "Goes to the workspace reviewer. A connected Page or earlier destination is kept."}
                 </p>
                 {owner && article >= 0 && (
@@ -375,7 +408,27 @@ export function ReviewQueue({
                     Link to the WordPress article once it is published
                   </label>
                 )}
-                <Button onClick={submit}>Submit selected</Button>
+                {item.channel === "Instagram" && ig?.connected && (
+                  <label>
+                    Instagram destination
+                    <select
+                      value={useInstagram ? destination : ""}
+                      onChange={(e) => setDestination(e.target.value)}
+                    >
+                      <option value="">Export only</option>
+                      <option value={ig.handle!}>Simulate @{ig.handle}</option>
+                    </select>
+                  </label>
+                )}
+                {useInstagram && imageProblem(item) && (
+                  <p role="alert">{imageProblem(item)}</p>
+                )}
+                <Button
+                  disabled={!!(useInstagram && imageProblem(item))}
+                  onClick={submit}
+                >
+                  Submit selected
+                </Button>
               </section>
             )}
             <section className="box">
@@ -420,7 +473,9 @@ export function ReviewQueue({
                       row.snapshot.facebook.name +
                       " / " +
                       row.snapshot.facebook.id
-                    : "Export only"}
+                    : row.snapshot.instagram
+                      ? "Instagram demo @" + row.snapshot.instagram
+                      : "Export only"}
               </p>
               <small>Snapshot {row.hash}</small>
               {row.snapshot.item.graphic && (
@@ -543,6 +598,28 @@ export function ReviewQueue({
                   Export caption
                 </a>
               )}
+              {row.snapshot.instagram && (
+                <div className="week">
+                  <h3>Instagram demo @{row.snapshot.instagram}</h3>
+                  {row.delivery?.instagram && (
+                    <p>Simulated receipt {row.delivery.instagram.media}</p>
+                  )}
+                  {ig &&
+                    (!ig.connected || ig.handle !== row.snapshot.instagram ? (
+                      <p>Reconnect the approved demo account.</p>
+                    ) : row.delivery?.instagram ? (
+                      <Button onClick={() => instagram("verify")}>
+                        Verify Instagram receipt
+                      </Button>
+                    ) : (
+                      row.state === "approved" && (
+                        <Button onClick={() => instagram("publish")}>
+                          Simulate Instagram post
+                        </Button>
+                      )
+                    ))}
+                </div>
+              )}
               {row.snapshot.facebook && (
                 <>
                   <div className="week">
@@ -628,12 +705,14 @@ export function ReviewQueue({
                   )}
                 </>
               )}
-              {row.delivery && !row.snapshot.facebook && (
-                <p role="status">
-                  {demo ? "Simulation" : "Staging"} / {row.delivery.status}{" "}
-                  {row.delivery.reason}
-                </p>
-              )}
+              {row.delivery &&
+                !row.snapshot.facebook &&
+                !row.snapshot.instagram && (
+                  <p role="status">
+                    {demo ? "Simulation" : "Staging"} / {row.delivery.status}{" "}
+                    {row.delivery.reason}
+                  </p>
+                )}
               {row.snapshot.facebook && row.delivery?.reason && (
                 <p role="alert">{row.delivery.reason}</p>
               )}

@@ -49,6 +49,7 @@ INSERT INTO memberships(workspace_id,user_id,role) SELECT workspace_id,'test','o
   migrate("0013_insights");
   migrate("0014_billing");
   migrate("0015_billing_access");
+  migrate("0016_instagram_demo");
   sql(`INSERT INTO sites(workspace_id,url,locale,challenge) SELECT workspace_id,'https://example.test/','en-US','demo' FROM workspaces;
     INSERT INTO workspaces(workspace_id,name,timezone,locale,updated_at,organization_id)
     SELECT gen_random_uuid(),'Other brand','UTC','en-US',now(),id FROM organizations;`);
@@ -99,6 +100,14 @@ INSERT INTO outbox(publication_id,workspace_id,state,next_attempt) SELECT id,wor
     sql(
       `SET ROLE gp_runtime; SET app.actor='${actor}'; SET app.workspace_id='${w}'; ${extra} SELECT count(*) FROM ${table}`,
     );
+  sql(`INSERT INTO instagram_demo_accounts(workspace_id,actor,handle,connected) VALUES('${first}','test','studio_demo',true);
+ INSERT INTO instagram_demo_posts(workspace_id,review_id,handle,caption,alt,jpeg,approved_hash) SELECT workspace_id,id,'studio_demo','Demo','Alt','fixture','v1' FROM reviews WHERE workspace_id='${first}' LIMIT 1;`);
+  for (const table of ["instagram_demo_accounts", "instagram_demo_posts"]) {
+    assert.equal(count(table, "test", first), "1");
+    assert.equal(count(table, "review", first), "0");
+    assert.equal(count(table, "test", second), "0");
+    assert.equal(count(table, "nonmember", first), "0");
+  }
   assert.equal(count("publications", "test", first), "2");
   assert.equal(count("publications", "review", first), "1");
   assert.equal(count("publications", "test", second), "0");

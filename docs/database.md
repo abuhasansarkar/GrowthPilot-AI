@@ -68,3 +68,9 @@ Apply with pnpm migrate. For rollback stop writers, retain a verified backup and
 ## P12 rollback drill
 
 No schema changes. The current migration set ends at 0015_billing_access. pnpm release:drill restores a local custom-format dump into a randomly named database, runs candidate and previous read checks and compares checksums for reviews, publications and outbox. A malformed configuration and stale migration are injected only in the disposable exercise. The database is dropped after the exercise. See [runbook](runbook.md).
+
+## P13 migration 0016_instagram_demo
+
+instagram_demo_accounts stores the current owner connection and revision. instagram_demo_posts stores the immutable simulated JPEG, caption, alt text and approved hash. The review foreign key includes workspace ID. RLS restricts access to workspace owners. Runtime cannot update or delete posts. Treat local images as private customer content. Use fictional assets only. Revocation preserves historical receipts.
+
+Apply pnpm migrate and pnpm generate. Stop writers before rollback and retain a verified backup. Revert application code to 577fbaf, leaving additive tables for recovery. Restore the pre-phase backup into an isolated database for exact schema reversal. Reconcile simulated review history before enabling writes.

@@ -51,3 +51,7 @@ Two P09 automation tests exhausted the shared trial by generating independent ei
 A delivery queue message for a removed workspace could fail owner lookup. The worker now records an orphan outcome and discards that message without contacting a provider. Other database errors propagate. The old readiness check could report healthy when the billing schema was missing. Readiness now probes the entitlement function and sequence column. The recovery drill separately validates the migration manifest.
 
 Release blockers remain in the [support runbook](runbook.md) and [privacy review](privacy-review.md). Hosted staging, provider eligibility, managed recovery and complete erasure are open.
+
+## P13 verification
+
+Vitest also discovered a temporary P12 scan copy under .local. Removed the generated scan copy and restricted Vitest to the tests directory. Count only the reruns of 76 unit and 46 integration tests. The standalone Instagram browser rerun initially raced preview startup on port 3000. After API readiness it passed with the additional quota assertions.

@@ -108,6 +108,7 @@ export function reviewData(
   campaign: Snapshot,
   destination: {
     target: import("../contracts/review").Target | null;
+    instagram?: string;
     facebook?: import("../contracts/social").PageIdentity;
     article?: { slot: number; title: string };
   },
@@ -126,6 +127,7 @@ export function reviewData(
   };
   const item = { ...source, cta: tracked(source.cta, tracking) };
   const snapshot = {
+    ...(destination.instagram ? { instagram: destination.instagram } : {}),
     ...(facebook ? { facebook } : {}),
     ...(article ? { article } : {}),
     item,

@@ -62,3 +62,7 @@ The contracts package defines billing states, limits and commands. The simulator
 ## P12 controls
 
 The API records short-lived minute buckets in Redis. The local operator combines five complete buckets, heartbeat, readiness and PostgreSQL delivery counts. The global model reservation and workspace quota are updated atomically. Publication checks honor a local file, environment freeze and workspace canary. These cover this host only. See the [operator procedure](runbook.md) and [privacy review](privacy-review.md).
+
+## P13 Instagram
+
+[ADR 0014](adr/0014-instagram.md) describes the review-bound local simulator. The review queue and client portal display the selected handle. The simulator reads existing Studio assets and writes one immutable media record per review. Calendar and background scheduling remain unavailable for Instagram.

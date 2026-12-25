@@ -465,3 +465,71 @@ it("does not let a late provider result replace an owner decision", () => {
   for (const status of ["paused", "published", "sending"] as const)
     expect(accepts({ version: 6, delivery: { status } }, 4)).toBe(false);
 });
+
+import { imageProblem, instagramAction } from "../packages/contracts/instagram";
+import { fingerprint, prepareInstagram } from "../packages/providers/instagram";
+const squareIG = {
+  ...article,
+  channel: "Instagram" as const,
+  graphic: {
+    photo: "photo",
+    logo: null,
+    layout: "square" as const,
+    x: 50,
+    y: 50,
+    zoom: 1,
+    color: "#123456",
+    alt: "Driveway",
+  },
+};
+it("checks Instagram layout, alt and final tracked caption size", () => {
+  expect(imageProblem(squareIG)).toBeUndefined();
+  expect(imageProblem({ ...squareIG, graphic: null })).toMatch(/square/);
+  expect(
+    imageProblem({ ...squareIG, graphic: { ...squareIG.graphic, alt: " " } }),
+  ).toMatch(/alt/);
+  expect(imageProblem({ ...squareIG, cta: "x".repeat(2201) })).toMatch(/2,200/);
+});
+it("rejects an unlisted account or client-supplied post body", () => {
+  expect(
+    instagramAction.safeParse({
+      action: "connect",
+      handle: "other",
+      revision: 0,
+    }).success,
+  ).toBe(false);
+  expect(
+    instagramAction.safeParse({
+      action: "publish",
+      id: crypto.randomUUID(),
+      version: 1,
+      revision: 1,
+      caption: "replace",
+    }).success,
+  ).toBe(false);
+});
+it("rejects a non-square render even with a square declaration", async () => {
+  const png = await sharp({
+    create: { width: 1200, height: 630, channels: 3, background: "#fff" },
+  })
+    .png()
+    .toBuffer();
+  await expect(prepareInstagram(squareIG, png)).rejects.toThrow(/1080/);
+});
+it("binds the simulated receipt to approved content and account", () => {
+  const post = {
+    caption: "hello",
+    handle: "harbor_demo",
+    alt: "driveway",
+    jpeg: Buffer.from([1, 2]),
+    approved_hash: "v1",
+  };
+  for (const change of [
+    { handle: "studio_demo" },
+    { caption: "changed" },
+    { alt: "changed" },
+    { jpeg: Buffer.from([2, 1]) },
+    { approved_hash: "v2" },
+  ])
+    expect(fingerprint({ ...post, ...change })).not.toBe(fingerprint(post));
+});

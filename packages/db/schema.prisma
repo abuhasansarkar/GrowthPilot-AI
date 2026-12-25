@@ -31,6 +31,8 @@ model Workspace {
   crawl_runs               crawl_runs[]
   delivery_controls        delivery_controls?
   event_keys               event_keys?
+  instagram_demo_accounts  instagram_demo_accounts?
+  instagram_demo_posts     instagram_demo_posts[]
   invitations              invitations[]
   memberships              memberships[]
   metric_daily             metric_daily[]
@@ -346,23 +348,24 @@ model studio_versions {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model reviews {
-  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  workspace_id    String          @db.Uuid
-  campaign_id     String          @db.Uuid
-  revision        Int
-  slot            Int
-  reviewer        String          @db.Uuid
-  hash            String
-  snapshot        Json
-  history         Json
-  state           String          @default("in_review")
-  version         Int             @default(1)
-  delivery        Json?
-  updated_at      DateTime        @default(now()) @db.Timestamptz(6)
-  batch_items     batch_items[]
-  publications    publications?
-  studio_versions studio_versions @relation(fields: [workspace_id, campaign_id, revision], references: [workspace_id, campaign_id, revision], onDelete: NoAction, onUpdate: NoAction)
-  tracking_links  tracking_links?
+  id                   String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id         String                @db.Uuid
+  campaign_id          String                @db.Uuid
+  revision             Int
+  slot                 Int
+  reviewer             String                @db.Uuid
+  hash                 String
+  snapshot             Json
+  history              Json
+  state                String                @default("in_review")
+  version              Int                   @default(1)
+  delivery             Json?
+  updated_at           DateTime              @default(now()) @db.Timestamptz(6)
+  batch_items          batch_items[]
+  instagram_demo_posts instagram_demo_posts?
+  publications         publications?
+  studio_versions      studio_versions       @relation(fields: [workspace_id, campaign_id, revision], references: [workspace_id, campaign_id, revision], onDelete: NoAction, onUpdate: NoAction)
+  tracking_links       tracking_links?
 
   @@unique([workspace_id, campaign_id, revision, slot])
   @@unique([workspace_id, id], map: "reviews_scope")
@@ -694,4 +697,32 @@ model usage_ledger {
   workspaces   Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([workspace_id, cycle], map: "usage_cycle")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model instagram_demo_accounts {
+  workspace_id String    @id @db.Uuid
+  actor        String
+  handle       String
+  connected    Boolean
+  revision     Int       @default(1)
+  workspaces   Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model instagram_demo_posts {
+  workspace_id  String    @db.Uuid
+  review_id     String    @db.Uuid
+  handle        String
+  media_id      String    @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  caption       String
+  alt           String
+  jpeg          Bytes
+  approved_hash String
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  workspaces    Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reviews       reviews   @relation(fields: [workspace_id, review_id], references: [workspace_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([workspace_id, review_id])
+  @@index([workspace_id, handle, created_at], map: "instagram_window")
 }

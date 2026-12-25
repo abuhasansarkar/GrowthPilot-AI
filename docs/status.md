@@ -60,3 +60,7 @@ Local PASS on phase/p11 after P10 acceptance 7670d86. 129 distinct tests passed 
 ## P12 - Release and recovery
 
 Local rehearsal PASS on phase/p12 after P11 acceptance 3f4de1f. Final pnpm verify passed 136 tests (72 unit, 46 integration, 18 browser). [Evidence](evidence/P12/report.md), [owner check](testing.md#p12-owner-check) and [runbook](runbook.md). Hosted staging and production BLOCKED. No production window or external authorization. Owner accepted local P12 on 2026-12-25 and requested P13.
+
+## P13 - Channels, Instagram local simulator
+
+P12 accepted at 577fbaf. The owner confirmed paid validation is pending and authorized local-only P13. Instagram simulator PASS on phase/p13 with 141 distinct tests across runs (76 unit, 46 integration, 19 browser). [Evidence](evidence/P13/report.md) and [owner check](testing.md#p13-owner-check). Owner accepted Instagram locally on 2026-12-25 and requested LinkedIn local. Live access remains pending. No P14 work.

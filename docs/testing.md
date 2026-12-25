@@ -119,3 +119,11 @@ If numbers look wrong, check that the website keeps the UTM parameters after red
 4. Check [readiness](http://127.0.0.1:4000/ready) and run pnpm ops:check. Review [recovery instructions](runbook.md) and [evidence](evidence/P12/report.md).
 
 Stop preview workers before pnpm verify. The suite stops and restarts local Redis. Use pnpm release:load after build for 20 virtual clients with one second between completed reads. For a short check use node infra/load.mjs --quick. The separate database dispatcher fixture invokes the delivery handler twice per job. It excludes third-party latency.
+
+## P13 owner check
+
+1. Sign in at http://127.0.0.1:3000/account and open a disposable owner workspace. In Campaign planner include Instagram and compile using an approved service fact.
+2. Generate drafts in Studio. Choose an Instagram item. In Graphics & image rights confirm rights for a test photo, upload it, add alt text, choose Square and Attach graphic. Wait for the saved version.
+3. Send for review. Choose Connect @studio_demo and select Simulate @studio_demo in Instagram destination. Submit selected and have the assigned reviewer approve.
+4. Switch to @harbor_demo. The original approval cannot be sent to it. Reconnect @studio_demo and select Simulate Instagram post, then Verify Instagram receipt.
+5. Revoke Instagram demo and confirm verification is unavailable until reconnect. Check the capability panel and meter. The receipt is local and there is no public permalink.

@@ -103,7 +103,6 @@ export function Facebook({
           ))}
         </div>
       )}
-      <p>Instagram remains export-only.</p>
     </section>
   );
 }

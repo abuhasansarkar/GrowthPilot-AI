@@ -13,6 +13,8 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import type { Request } from "express";
+import { instagram, profile } from "./instagram";
+import { imageProblem } from "../../packages/contracts/instagram";
 import { frozen } from "../../packages/providers/release";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
@@ -130,6 +132,10 @@ export class Reviews {
         role: m.role,
         membership: m.id,
         reviewers: reviewers.map((x) => ({ id: x.id, email: x.user.email })),
+        instagram:
+          m.role === "owner" && settings().DEMO_ENABLED
+            ? await profile(tx, id, actor.id)
+            : undefined,
         demo: settings().DEMO_ENABLED,
         staging: m.role === "owner" ? staging(id) : "",
         rows: await tx.reviews.findMany({
@@ -153,6 +159,27 @@ export class Reviews {
       const png = await conflict(() => graphic(tx, id, r));
       if (!png) throw new NotFoundException();
       return new StreamableFile(png, { type: "image/png" });
+    });
+  }
+  @Post(["instagram", "instagram/revoke"])
+  async instagramDemo(
+    @Req() req: Request,
+    @Param("wid") id: string,
+    @Body() raw: unknown,
+  ) {
+    const actor = await principal(req);
+    if (req.path.endsWith("/revoke"))
+      parse(
+        z.strictObject({
+          action: z.literal("revoke"),
+          revision: z.int().positive(),
+        }),
+        raw,
+      );
+    return scoped(actor, id, async (tx) => {
+      if ((await member(tx, actor, id)).role !== "owner")
+        throw new ForbiddenException();
+      return instagram(tx, id, actor, raw);
     });
   }
   @Post("connect")
@@ -287,11 +314,27 @@ export class Reviews {
           throw new BadRequestException("Choose a WordPress article to link.");
         article = { slot: input.article, title: linked.title };
       }
+      if (input.instagram !== undefined) {
+        if (
+          m.role !== "owner" ||
+          !settings().DEMO_ENABLED ||
+          item.channel !== "Instagram"
+        )
+          throw new ForbiddenException();
+        const ig = await profile(tx, workspace_id, actor.id);
+        if (!ig.connected || ig.handle !== input.instagram)
+          throw new ConflictException(
+            "Select the connected Instagram demo account.",
+          );
+      }
       const { snapshot, hash } = reviewData(version, input.slot, campaign, {
+        instagram: input.instagram,
         target,
         facebook,
         article,
       });
+      const problem = input.instagram && imageProblem(snapshot.item);
+      if (problem) throw new BadRequestException(problem);
       const key = { ...where, revision: version.revision, slot: input.slot };
       if (await tx.reviews.findFirst({ where: key }))
         throw new ConflictException(

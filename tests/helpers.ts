@@ -99,7 +99,7 @@ export async function capture(p: Page, name: string) {
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P12/" + name + "-" + width + ".png",
+      path: "docs/evidence/P13/" + name + "-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -122,7 +122,7 @@ export async function person(browser: Browser) {
   return { page, address };
 }
 // A verified website and compiled plan. Scanning and planning have their own test.
-export async function website(db: Pool, wid: string) {
+export async function website(db: Pool, wid: string, instagram = false) {
   const one = async (sql: string, values: unknown[] = []) =>
     (await db.query(sql, values)).rows[0];
   const actor = (
@@ -165,8 +165,8 @@ export async function website(db: Pool, wid: string) {
     frequency: 2,
     blackouts: "",
     WordPress: 0,
-    Facebook: 8,
-    Instagram: 0,
+    Facebook: instagram ? 0 : 8,
+    Instagram: instagram ? 8 : 0,
   };
   const plan = compile(
     brief,
