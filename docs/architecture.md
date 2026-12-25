@@ -66,3 +66,7 @@ The API records short-lived minute buckets in Redis. The local operator combines
 ## P13 Instagram
 
 [ADR 0014](adr/0014-instagram.md) describes the review-bound local simulator. The review queue and client portal display the selected handle. The simulator reads existing Studio assets and writes one immutable media record per review. Calendar and background scheduling remain unavailable for Instagram.
+
+## P13 LinkedIn local
+
+The API social-demo service serializes owner actions per workspace for LinkedIn and Instagram. Network-specific contracts restrict authors. The LinkedIn provider prepares approved text, CTA and an optional JPEG. The UI distinguishes a fictional member from a company page. See [ADR 0015](adr/0015-linkedin.md).

@@ -66,3 +66,7 @@ Accepted local P11 at 3f4de1f. Added operator monitoring, workspace canary and p
 ## P13 - First channel rehearsal
 
 Accepted local P12 at 577fbaf. Added an owner-only Instagram professional simulator, account capability matrix, explicit destination at review, local image delivery, receipt verification, revocation and reconnect. No external requests or scheduled Instagram publishing.
+
+## P13 - LinkedIn local
+
+Recorded local Instagram acceptance at 13ee755. Added LinkedIn campaign counts, local member and company authors, explicit review binding, approved text with tracked URL and optional single image, usage display, simulated receipts, verification and reconnect. Added migration 0017 and separate CI evidence paths.

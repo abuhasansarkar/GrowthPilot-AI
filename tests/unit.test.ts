@@ -82,7 +82,7 @@ it.each([
   { cta: "//evil" },
   { budget: 4 },
   { command: "10 am and 2 pm" },
-  { command: "post on LinkedIn" },
+  { command: "post on TikTok" },
   { frequency: 1 },
   { start: "" },
   { source: "wrong" },
@@ -533,3 +533,76 @@ it("binds the simulated receipt to approved content and account", () => {
   ])
     expect(fingerprint({ ...post, ...change })).not.toBe(fingerprint(post));
 });
+
+import {
+  linkedInAction,
+  linkedInProblem,
+} from "../packages/contracts/linkedin";
+import { prepareLinkedIn } from "../packages/providers/linkedin";
+it("compiles LinkedIn commands and preserves pre-LinkedIn campaign counts", () => {
+  const counts = parseCommand("Plan two LinkedIn posts to /quote");
+  expect(counts.LinkedIn).toBe(2);
+  const plan = compile(
+    {
+      ...brief,
+      ...counts,
+      start: brief.start,
+      time: brief.time,
+      goal: brief.goal,
+    },
+    [approved],
+    ["/quote"],
+  );
+  expect(plan.weeks.flatMap((w) => w.items.map((i) => i.channel))).toEqual([
+    "LinkedIn",
+    "LinkedIn",
+  ]);
+  expect(
+    compile({ ...brief, LinkedIn: undefined }, [approved], ["/quote"]).credits,
+  ).toBe(5);
+});
+it("limits the LinkedIn simulator to its own accounts and approved payload", () => {
+  expect(
+    linkedInAction.safeParse({
+      action: "connect",
+      handle: "studio_demo",
+      revision: 0,
+    }).success,
+  ).toBe(false);
+  expect(
+    linkedInAction.safeParse({
+      action: "publish",
+      id: crypto.randomUUID(),
+      version: 2,
+      revision: 1,
+      text: "override",
+    }).success,
+  ).toBe(false);
+  expect(
+    linkedInProblem({ ...article, channel: "LinkedIn", cta: "x".repeat(3001) }),
+  ).toMatch(/3,000/);
+});
+it.each(["square", "wide"] as const)(
+  "prepares LinkedIn %s images with approved alt text",
+  async (layout) => {
+    const item = {
+      ...squareIG,
+      channel: "LinkedIn" as const,
+      graphic: { ...squareIG.graphic, layout },
+    };
+    const png = await sharp({
+      create: {
+        width: layout === "wide" ? 1200 : 1080,
+        height: layout === "wide" ? 630 : 1080,
+        channels: 3,
+        background: "#fff",
+      },
+    })
+      .png()
+      .toBuffer();
+    const post = await prepareLinkedIn(item, png);
+    expect(post.alt).toBe(item.graphic.alt);
+    expect((await sharp(post.jpeg).metadata()).format).toBe("jpeg");
+    await expect(prepareLinkedIn(item)).rejects.toThrow(/unavailable/);
+  },
+);

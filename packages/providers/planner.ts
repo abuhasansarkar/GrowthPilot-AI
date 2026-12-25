@@ -51,8 +51,8 @@ export function compile(
     blocked.every((d) => z.iso.date().safeParse(d).success),
     "Use comma-separated YYYY-MM-DD blackout dates.",
   );
-  const total = channels.reduce((n, c) => n + b[c], 0);
-  requireInput(total, "Select WordPress, Facebook or Instagram.");
+  const total = channels.reduce((n, c) => n + (b[c] ?? 0), 0);
+  requireInput(total, "Select WordPress, Facebook, Instagram or LinkedIn.");
   requireInput(
     total <= b.budget,
     "Insufficient credits. Raise the draft budget or reduce deliverables.",
@@ -103,7 +103,7 @@ export function compile(
   if (!edited) {
     let n = 0;
     for (const channel of channels)
-      for (let i = 0; i < b[channel]; i++) {
+      for (let i = 0; i < (b[channel] ?? 0); i++) {
         const date = order[n++]!;
         weeks[Math.floor(dates.indexOf(date) / 7)]!.items.push({
           channel,
@@ -135,7 +135,7 @@ export function compile(
   const items = weeks.flatMap((w) => w.items);
   for (const c of channels)
     requireInput(
-      items.filter((i) => i.channel === c).length === b[c],
+      items.filter((i) => i.channel === c).length === (b[c] ?? 0),
       "Deliverable counts changed. Recompile the brief.",
     );
   requireInput(
@@ -170,6 +170,7 @@ const intent = z.strictObject({
   WordPress: z.int(),
   Facebook: z.int(),
   Instagram: z.int(),
+  LinkedIn: z.int(),
 });
 export async function interpret(
   command: string,

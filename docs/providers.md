@@ -116,4 +116,15 @@ Reviewed [Meta Content Publishing](https://developers.facebook.com/documentation
 | @studio_demo  | Single 1080 square JPEG with alt text | Manual simulation only / none | 3 per rolling 24 h | Neither       | Neither                   | Workspace owner, no OAuth | Local only, $0 |
 | @harbor_demo  | Single 1080 square JPEG with alt text | Manual simulation only / none | 3 per rolling 24 h | Neither       | Neither                   | Workspace owner, no OAuth | Local only, $0 |
 
-Other formats, including videos, Stories and carousels, are unsupported. Exporting a caption remains available without connecting. LinkedIn, Google Business Profile, Threads, Pinterest, TikTok, Shorts, X, Bluesky, Mastodon and Substack are queued under the one-adapter-at-a-time rule.
+Other formats, including videos, Stories and carousels, are unsupported. Exporting a caption remains available without connecting. Google Business Profile, Threads, Pinterest, TikTok, Shorts, X, Bluesky, Mastodon and Substack are queued under the one-adapter-at-a-time rule.
+
+## P13 LinkedIn simulator - 2026-12-25
+
+Reviewed [LinkedIn Posts API, 2026-09 documentation](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api?view=li-lms-2026-09) and [Share on LinkedIn](https://learn.microsoft.com/en-us/linkedin/consumer/integrations/self-serve/share-on-linkedin). Real member posting would require w_member_social. Organization posting would require w_organization_social and an authorized organization role. Separately verify read permissions for receipt retrieval, app access, current API version, account quotas, media handling, pricing and commercial eligibility before any live implementation.
+
+| Demo author               | Formats                                     | Delivery and quota                                 | Edit / delete | Analytics / first comment | Permission and cost       |
+| ------------------------- | ------------------------------------------- | -------------------------------------------------- | ------------- | ------------------------- | ------------------------- |
+| @alex_demo (member)       | Text with tracked URL, optional Studio JPEG | Manual simulation, no reminder, 3 per rolling 24 h | Neither       | Neither                   | Workspace owner, local $0 |
+| @harbor_company (company) | Text with tracked URL, optional Studio JPEG | Manual simulation, no reminder, 3 per rolling 24 h | Neither       | Neither                   | Workspace owner, local $0 |
+
+No external grants, tokens, quota checks, scheduled sends, remote reads, rich article previews, documents, carousels or videos. No public permalink. Local UTM attribution is separate from native analytics.

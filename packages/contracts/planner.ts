@@ -1,5 +1,10 @@
 import { z } from "zod";
-export const channels = ["WordPress", "Facebook", "Instagram"] as const;
+export const channels = [
+  "WordPress",
+  "Facebook",
+  "Instagram",
+  "LinkedIn",
+] as const;
 const text = z.string().trim().max(300);
 export const briefSchema = z.strictObject({
   command: z.string().trim().max(3000),
@@ -16,6 +21,7 @@ export const briefSchema = z.strictObject({
   WordPress: z.int().min(0).max(4),
   Facebook: z.int().min(0).max(12),
   Instagram: z.int().min(0).max(12),
+  LinkedIn: z.int().min(0).max(12).optional(),
 });
 export type Brief = z.infer<typeof briefSchema>;
 export const sample =
@@ -102,7 +108,7 @@ export function parseCommand(command: string) {
   )?.[1];
   if (target && !channels.some((c) => c.toLowerCase() === target.toLowerCase()))
     throw new Correction(
-      "Unsupported channel. Choose WordPress, Facebook or Instagram.",
+      "Unsupported channel. Choose WordPress, Facebook, Instagram or LinkedIn.",
     );
   if (
     new Set(times.map((m) => m[0])).size > 1 ||
@@ -110,11 +116,13 @@ export function parseCommand(command: string) {
   )
     throw new Correction("Conflicting times. Specify one local time.");
   if (
-    /\b(tiktok|twitter|linkedin|youtube|pinterest|threads|snapchat|reddit|mastodon|bluesky|whatsapp|x)\b/i.test(
+    /\b(tiktok|twitter|youtube|pinterest|threads|snapchat|reddit|mastodon|bluesky|whatsapp|x)\b/i.test(
       command,
     )
   )
-    throw new Correction("Choose only WordPress, Facebook or Instagram.");
+    throw new Correction(
+      "Choose only WordPress, Facebook, Instagram or LinkedIn.",
+    );
   const time = t
     ? String(
         (Number(t[1]) % 12) + (t[3]?.toLowerCase() === "pm" ? 12 : 0),
@@ -142,6 +150,7 @@ export function parseCommand(command: string) {
     WordPress: count("WordPress"),
     Facebook: count("Facebook"),
     Instagram: count("Instagram"),
+    LinkedIn: count("LinkedIn"),
     goal: /quote/i.test(command) ? "Quote requests" : "",
   };
 }

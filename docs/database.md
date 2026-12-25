@@ -74,3 +74,9 @@ No schema changes. The current migration set ends at 0015_billing_access. pnpm r
 instagram_demo_accounts stores the current owner connection and revision. instagram_demo_posts stores the immutable simulated JPEG, caption, alt text and approved hash. The review foreign key includes workspace ID. RLS restricts access to workspace owners. Runtime cannot update or delete posts. Treat local images as private customer content. Use fictional assets only. Revocation preserves historical receipts.
 
 Apply pnpm migrate and pnpm generate. Stop writers before rollback and retain a verified backup. Revert application code to 577fbaf, leaving additive tables for recovery. Restore the pre-phase backup into an isolated database for exact schema reversal. Reconcile simulated review history before enabling writes.
+
+## P13 migration 0017_linkedin_demo
+
+linkedin_demo_accounts keeps the active handle, actor, revision and connection state. linkedin_demo_posts stores a local ID, caption, alt text, approved hash and zero or more JPEG bytes. The workspace and review form a unique key and reference a review in the same workspace. Owner-only RLS, insert-only runtime posts and a rolling usage index match the private simulator model. Use synthetic content and keep backups private.
+
+Apply pnpm migrate and pnpm generate. For rollback freeze writes and retain a verified dump. Revert app code to 13ee755 while preserving additive tables. Older code cannot interpret LinkedIn briefs and snapshots, so isolate affected workspaces until forward recovery or restore a pre-phase backup separately. Do not discard newer approvals or receipts.

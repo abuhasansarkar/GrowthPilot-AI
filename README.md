@@ -50,7 +50,7 @@ Run pnpm migrate and pnpm generate before building. Open [Workspace](http://127.
 
 ## P07 Facebook Page
 
-Run pnpm migrate and pnpm generate. In [Workspace](http://127.0.0.1:3000/workspace), open Approval queue for connection management. To submit an item, open a saved Facebook variant in Studio and choose Send for review. Follow [local steps](docs/testing.md#p07-owner-check) and [provider setup](docs/providers.md#p07-facebook-pages). [Evidence](docs/evidence/P07/report.md). Instagram remains export-only.
+Run pnpm migrate and pnpm generate. In [Workspace](http://127.0.0.1:3000/workspace), open Approval queue for connection management. To submit an item, open a saved Facebook variant in Studio and choose Send for review. Follow [local steps](docs/testing.md#p07-owner-check) and [provider setup](docs/providers.md#p07-facebook-pages). [Evidence](docs/evidence/P07/report.md). Instagram and LinkedIn now have optional local simulators under P13.
 
 ## P08 Calendar
 
@@ -75,3 +75,7 @@ Use Getting started in [My workspaces](http://127.0.0.1:3000/workspace). Run pnp
 ## P13 local Instagram rehearsal
 
 See the [Instagram walkthrough](docs/testing.md#p13-owner-check). Use fictional images you have permission to use. Account names and posts are local fixtures behind DEMO_ENABLED. No Instagram login, token, payment or public posting is needed.
+
+## P13 local LinkedIn rehearsal
+
+Follow the [LinkedIn owner check](docs/testing.md#p13-linkedin-owner-check). Use a fictional member or organization and test content only. No LinkedIn credentials or external posting are needed.

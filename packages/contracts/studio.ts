@@ -12,7 +12,12 @@ export const graphic = z.strictObject({
   layout: z.enum(["wide", "square"]),
 });
 export type Graphic = z.infer<typeof graphic>;
-export const limits = { WordPress: 12000, Facebook: 2000, Instagram: 2200 };
+export const limits = {
+  WordPress: 12000,
+  Facebook: 2000,
+  Instagram: 2200,
+  LinkedIn: 3000,
+};
 export const item = z.strictObject({
   channel: z.enum(channels),
   date: z.iso.date(),

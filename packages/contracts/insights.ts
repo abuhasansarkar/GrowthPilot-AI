@@ -42,7 +42,12 @@ export const siteEvent = z.discriminatedUnion("type", [
 ]);
 export type SiteEvent = z.infer<typeof siteEvent>;
 export const attributionDays = 7;
-export const channelsTracked = ["Facebook", "WordPress", "Instagram"] as const;
+export const channelsTracked = [
+  "Facebook",
+  "WordPress",
+  "Instagram",
+  "LinkedIn",
+] as const;
 export const query = z
   .strictObject({
     from: z.iso.date(),

@@ -127,3 +127,11 @@ Stop preview workers before pnpm verify. The suite stops and restarts local Redi
 3. Send for review. Choose Connect @studio_demo and select Simulate @studio_demo in Instagram destination. Submit selected and have the assigned reviewer approve.
 4. Switch to @harbor_demo. The original approval cannot be sent to it. Reconnect @studio_demo and select Simulate Instagram post, then Verify Instagram receipt.
 5. Revoke Instagram demo and confirm verification is unavailable until reconnect. Check the capability panel and meter. The receipt is local and there is no public permalink.
+
+## P13 LinkedIn owner check
+
+1. Sign in at http://127.0.0.1:3000/account as a workspace owner. Use a disposable workspace with an approved service and CTA.
+2. Open Campaign planner. Set LinkedIn to two and all other counts to zero. Choose a start date and audience, confirm the credit budget, then compile and generate drafts in Studio.
+3. Open a LinkedIn draft. Optionally attach one rights-cleared Studio graphic with alt text. Choose Send for review, Connect @harbor_company and select Simulate @harbor_company in LinkedIn destination. Submit and approve as the assigned reviewer.
+4. Switch to @alex_demo. Check that the company post cannot be sent as this member. Reconnect the company, select Simulate LinkedIn post and Verify LinkedIn receipt.
+5. Revoke LinkedIn demo, reconnect and verify the same receipt. Use the second draft for the member account. Compare usage. The simulation does not create public posts.

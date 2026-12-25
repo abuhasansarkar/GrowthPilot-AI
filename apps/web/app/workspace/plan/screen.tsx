@@ -50,6 +50,7 @@ export function PlanScreen({
         WordPress: 1,
         Facebook: 2,
         Instagram: 2,
+        LinkedIn: 0,
       },
     );
     setMessage("");
@@ -138,7 +139,7 @@ export function PlanScreen({
         {label}
         <input
           type={type}
-          value={b[key]}
+          value={b[key] ?? 0}
           onChange={(e) =>
             update({
               [key]:
@@ -286,8 +287,8 @@ export function PlanScreen({
             {channels.map((c) => field(c, c, "number"))}
           </div>
           <p>
-            Estimate: {channels.reduce((n, c) => n + b[c], 0)} credits &middot;
-            Local cost $0
+            Estimate: {channels.reduce((n, c) => n + (b[c] ?? 0), 0)} credits
+            &middot; Local cost $0
           </p>
           <div className="tools">
             {!plan && (
@@ -313,9 +314,8 @@ export function PlanScreen({
               : "Start with an approved service"}
           </h2>
           <p>
-            Tuesday and Thursday by default. One credit per deliverable. All
-            channels are export-only. No automatic publication, asset upload or
-            reporting.
+            Tuesday and Thursday by default. One credit per deliverable. Drafts
+            require review. No automatic publication, asset upload or reporting.
           </p>
           {plan && (
             <>

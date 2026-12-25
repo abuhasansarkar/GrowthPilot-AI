@@ -55,3 +55,5 @@ Release blockers remain in the [support runbook](runbook.md) and [privacy review
 ## P13 verification
 
 Vitest also discovered a temporary P12 scan copy under .local. Removed the generated scan copy and restricted Vitest to the tests directory. Count only the reruns of 76 unit and 46 integration tests. The standalone Instagram browser rerun initially raced preview startup on port 3000. After API readiness it passed with the additional quota assertions.
+
+P13 LinkedIn: the Calendar hint named only Instagram as unavailable for scheduling, although LinkedIn is refused too. Fixed and covered in tests/linkedin.spec.ts.

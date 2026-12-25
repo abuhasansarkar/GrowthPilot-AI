@@ -64,3 +64,7 @@ Local rehearsal PASS on phase/p12 after P11 acceptance 3f4de1f. Final pnpm verif
 ## P13 - Channels, Instagram local simulator
 
 P12 accepted at 577fbaf. The owner confirmed paid validation is pending and authorized local-only P13. Instagram simulator PASS on phase/p13 with 141 distinct tests across runs (76 unit, 46 integration, 19 browser). [Evidence](evidence/P13/report.md) and [owner check](testing.md#p13-owner-check). Owner accepted Instagram locally on 2026-12-25 and requested LinkedIn local. Live access remains pending. No P14 work.
+
+## P13 - LinkedIn local simulator
+
+Local PASS on phase/p13-linkedin after Instagram acceptance 13ee755. 147 tests passed (80 unit, 46 integration, 21 browser). [Evidence](evidence/P13-LinkedIn/report.md) and [owner check](testing.md#p13-linkedin-owner-check). Live LinkedIn BLOCKED. Owner accepted LinkedIn locally on 2026-12-25 and requested Google Business Profile local.

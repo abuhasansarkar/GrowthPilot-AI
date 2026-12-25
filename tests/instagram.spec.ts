@@ -25,7 +25,7 @@ test("Instagram demo binds the approved photo to its account and verifies one re
     await enroll(p, password);
     const other = await create(p, "Second business", "London");
     const wid = await create(p, "Image studio", "Tampa");
-    const { campaign } = await website(db, wid, true);
+    const { campaign } = await website(db, wid, "Instagram");
     await p.goto("/workspace/studio/" + wid + "/" + campaign);
     await button(p, "Generate drafts").click();
     await expect(p.getByText("Saved version 1")).toBeVisible();

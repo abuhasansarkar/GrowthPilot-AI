@@ -37,3 +37,7 @@ P10 puts UTM inside the approved snapshot and never guesses a source. See [ADR 0
 ## P13
 
 [ADR 0014](adr/0014-instagram.md) records the owner's local-only constraint, the first channel and the simulator quota.
+
+## P13 LinkedIn
+
+[ADR 0015](adr/0015-linkedin.md) records the local-only scope, per-author limits, legacy campaign handling and separation of the two simulator stores.

@@ -13,7 +13,8 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import type { Request } from "express";
-import { instagram, profile } from "./instagram";
+import { simulate, profile } from "./social-demo";
+import { linkedInProblem } from "../../packages/contracts/linkedin";
 import { imageProblem } from "../../packages/contracts/instagram";
 import { frozen } from "../../packages/providers/release";
 import { randomUUID } from "node:crypto";
@@ -132,6 +133,10 @@ export class Reviews {
         role: m.role,
         membership: m.id,
         reviewers: reviewers.map((x) => ({ id: x.id, email: x.user.email })),
+        linkedin:
+          m.role === "owner" && settings().DEMO_ENABLED
+            ? await profile(tx, id, actor.id, "linkedin")
+            : undefined,
         instagram:
           m.role === "owner" && settings().DEMO_ENABLED
             ? await profile(tx, id, actor.id)
@@ -161,8 +166,8 @@ export class Reviews {
       return new StreamableFile(png, { type: "image/png" });
     });
   }
-  @Post(["instagram", "instagram/revoke"])
-  async instagramDemo(
+  @Post(["linkedin", "linkedin/revoke", "instagram", "instagram/revoke"])
+  async channelDemo(
     @Req() req: Request,
     @Param("wid") id: string,
     @Body() raw: unknown,
@@ -179,7 +184,15 @@ export class Reviews {
     return scoped(actor, id, async (tx) => {
       if ((await member(tx, actor, id)).role !== "owner")
         throw new ForbiddenException();
-      return instagram(tx, id, actor, raw);
+      return simulate(
+        tx,
+        id,
+        actor,
+        raw,
+        req.path.toLowerCase().split("/").includes("linkedin")
+          ? "linkedin"
+          : "instagram",
+      );
     });
   }
   @Post("connect")
@@ -314,6 +327,19 @@ export class Reviews {
           throw new BadRequestException("Choose a WordPress article to link.");
         article = { slot: input.article, title: linked.title };
       }
+      if (input.linkedin !== undefined) {
+        if (
+          m.role !== "owner" ||
+          !settings().DEMO_ENABLED ||
+          item.channel !== "LinkedIn"
+        )
+          throw new ForbiddenException();
+        const account = await profile(tx, workspace_id, actor.id, "linkedin");
+        if (!account.connected || account.handle !== input.linkedin)
+          throw new ConflictException(
+            "Select the connected LinkedIn demo account.",
+          );
+      }
       if (input.instagram !== undefined) {
         if (
           m.role !== "owner" ||
@@ -328,12 +354,15 @@ export class Reviews {
           );
       }
       const { snapshot, hash } = reviewData(version, input.slot, campaign, {
+        linkedin: input.linkedin,
         instagram: input.instagram,
         target,
         facebook,
         article,
       });
-      const problem = input.instagram && imageProblem(snapshot.item);
+      const problem = input.linkedin
+        ? linkedInProblem(snapshot.item)
+        : input.instagram && imageProblem(snapshot.item);
       if (problem) throw new BadRequestException(problem);
       const key = { ...where, revision: version.revision, slot: input.slot };
       if (await tx.reviews.findFirst({ where: key }))

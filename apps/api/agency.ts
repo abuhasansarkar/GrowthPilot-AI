@@ -121,14 +121,17 @@ export class Agency {
               ? "The published address of: " + article.title
               : item.cta,
             alt: item.graphic?.alt ?? null,
-            destination: r.snapshot.instagram
-              ? "Instagram demo @" + r.snapshot.instagram
-              : where(r) || "Export only",
-            simulated: r.snapshot.instagram
-              ? true
-              : (facebook?.simulated ??
-                target?.site.endsWith(".test") ??
-                false),
+            destination: r.snapshot.linkedin
+              ? "LinkedIn demo @" + r.snapshot.linkedin
+              : r.snapshot.instagram
+                ? "Instagram demo @" + r.snapshot.instagram
+                : where(r) || "Export only",
+            simulated:
+              r.snapshot.linkedin || r.snapshot.instagram
+                ? true
+                : (facebook?.simulated ??
+                  target?.site.endsWith(".test") ??
+                  false),
             planned: planned(r),
             timezone: r.snapshot.timezone,
             previous: before

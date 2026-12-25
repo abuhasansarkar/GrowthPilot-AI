@@ -20,25 +20,34 @@ import { settings } from "../../packages/providers";
 import { pending } from "../../packages/contracts/calendar";
 import { audit, parse } from "./workspaces";
 import type { Actor } from "./identity";
+import { linkedInAction } from "../../packages/contracts/linkedin";
+import { prepareLinkedIn } from "../../packages/providers/linkedin";
+type Network = "instagram" | "linkedin";
 type Tx = Prisma.TransactionClient;
 export async function profile(
   tx: Tx,
   workspace_id: string,
   actor: string,
+  network: Network = "instagram",
 ): Promise<InstagramState> {
-  const row = await tx.instagram_demo_accounts.findUnique({
-    where: { workspace_id },
-  });
+  const where = { workspace_id };
+  const row =
+    network === "linkedin"
+      ? await tx.linkedin_demo_accounts.findUnique({ where })
+      : await tx.instagram_demo_accounts.findUnique({ where });
   const handle = row?.actor === actor ? row.handle : null;
-  const used = handle
-    ? await tx.instagram_demo_posts.count({
-        where: {
-          workspace_id,
-          handle,
-          created_at: { gt: new Date(Date.now() - 86400000) },
-        },
-      })
-    : 0;
+  const filter = {
+    where: {
+      workspace_id,
+      handle: handle ?? "",
+      created_at: { gt: new Date(Date.now() - 86400000) },
+    },
+  };
+  const used = !handle
+    ? 0
+    : network === "linkedin"
+      ? await tx.linkedin_demo_posts.count(filter)
+      : await tx.instagram_demo_posts.count(filter);
   return {
     handle,
     connected: !!(handle && row?.connected),
@@ -46,18 +55,21 @@ export async function profile(
     used,
   };
 }
-export async function instagram(
+export async function simulate(
   tx: Tx,
   workspace_id: string,
   actor: Actor,
   raw: unknown,
+  network: Network,
 ) {
   if (!settings().DEMO_ENABLED) throw new NotFoundException();
-  const input = parse(instagramAction, raw);
-  const account = await profile(tx, workspace_id, actor.id);
+  const linked = network === "linkedin";
+  const name = linked ? "LinkedIn" : "Instagram";
+  const input = parse(linked ? linkedInAction : instagramAction, raw);
+  const account = await profile(tx, workspace_id, actor.id, network);
   const conflict = () =>
     new ConflictException(
-      "Instagram account or approval changed. Refresh the queue.",
+      name + " account or approval changed. Refresh the queue.",
     );
   if (input.action !== "verify" && account.revision !== input.revision)
     throw conflict();
@@ -69,12 +81,14 @@ export async function instagram(
       connected: input.action === "connect",
       revision: account.revision + 1,
     };
-    await tx.instagram_demo_accounts.upsert({
+    const args = {
       where: { workspace_id },
       create: { workspace_id, ...data },
       update: data,
-    });
-    await audit(tx, actor, workspace_id, "instagram_demo_" + input.action);
+    };
+    if (linked) await tx.linkedin_demo_accounts.upsert(args);
+    else await tx.instagram_demo_accounts.upsert(args);
+    await audit(tx, actor, workspace_id, network + "_demo_" + input.action);
     return {
       message: data.connected
         ? "Demo account connected."
@@ -85,14 +99,17 @@ export async function instagram(
     where: { workspace_id, id: input.id },
   })) as unknown as Review | null;
   if (!row) throw new NotFoundException();
-  const handle = row.snapshot.instagram;
+  const handle = row.snapshot[network];
   if (!handle || handle !== account.handle || !account.connected)
     throw conflict();
-  const receipt = row.delivery?.instagram;
+  const receipt = row.delivery?.[network];
   if (input.action === "verify" || receipt) {
-    const post = await tx.instagram_demo_posts.findUnique({
-      where: { workspace_id_review_id: { workspace_id, review_id: row.id } },
-    });
+    const where = {
+      workspace_id_review_id: { workspace_id, review_id: row.id },
+    };
+    const post = linked
+      ? await tx.linkedin_demo_posts.findUnique({ where })
+      : await tx.instagram_demo_posts.findUnique({ where });
     if (
       !post ||
       !receipt ||
@@ -104,8 +121,8 @@ export async function instagram(
       throw new ConflictException(
         "Simulated receipt does not match. Check history.",
       );
-    await audit(tx, actor, workspace_id, "instagram_demo_verify", row.id);
-    return { message: "Verified against the local Instagram simulator." };
+    await audit(tx, actor, workspace_id, network + "_demo_verify", row.id);
+    return { message: "Verified against the local " + name + " simulator." };
   }
   if (
     row.version !== input.version ||
@@ -120,22 +137,24 @@ export async function instagram(
     throw new ConflictException("Demo quota reached for this account.");
   try {
     await currentApproval(tx, workspace_id, row);
-    const media = await prepareInstagram(
+    const prepare = !linked ? prepareInstagram : prepareLinkedIn;
+    const media = await prepare(
       row.snapshot.item,
       await graphic(tx, workspace_id, row),
     );
-    const post = await tx.instagram_demo_posts.create({
-      data: {
-        workspace_id,
-        handle,
-        review_id: row.id,
-        approved_hash: row.hash,
-        ...media,
-      },
-    });
+    const data = {
+      workspace_id,
+      handle,
+      review_id: row.id,
+      approved_hash: row.hash,
+      ...media,
+    };
+    const post = linked
+      ? await tx.linkedin_demo_posts.create({ data })
+      : await tx.instagram_demo_posts.create({ data });
     const delivery: Delivery = {
       status: "published",
-      instagram: {
+      [network]: {
         media: post.media_id,
         digest: fingerprint(post),
         at: post.created_at.toISOString(),
@@ -154,15 +173,15 @@ export async function instagram(
             id: crypto.randomUUID(),
             actor: actor.id,
             at: new Date().toISOString(),
-            action: "instagram_demo_publish",
+            action: network + "_demo_publish",
             text: handle,
             parent: null,
           },
         ],
       },
     });
-    await audit(tx, actor, workspace_id, "instagram_demo_publish", row.id);
-    return { message: "Simulated Instagram post saved locally." };
+    await audit(tx, actor, workspace_id, network + "_demo_publish", row.id);
+    return { message: "Simulated " + name + " post saved locally." };
   } catch (e) {
     if (e instanceof Held) throw new ConflictException(e.message);
     throw e;
