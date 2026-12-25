@@ -7,6 +7,7 @@ import { Pool } from "pg";
 import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { z } from "zod";
+import { sendMail } from "../../packages/providers/mail";
 
 export const origin = z.url().parse(process.env.APP_URL);
 const local = process.env.APP_ENV === "local";
@@ -14,25 +15,15 @@ if (!local)
   throw Error(
     "Configure a verified transactional mail provider before enabling identity outside local development",
   );
-export async function sendLink(to: string, subject: string, url: string) {
-  const response = await fetch("http://127.0.0.1:58025/api/v1/send", {
-    method: "POST",
-    redirect: "error",
-    signal: AbortSignal.timeout(5000),
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      From: { Name: "GrowthPilot", Email: "accounts@growthpilot.test" },
-      To: [{ Email: to }],
-      Subject: subject,
-      Text:
-        subject +
-        "\n\n" +
-        url +
-        "\n\nIf you did not request this, ignore this message.",
-    }),
-  });
-  if (!response.ok) throw Error("Local inbox unavailable");
-}
+export const sendLink = (to: string, subject: string, url: string) =>
+  sendMail(
+    to,
+    subject,
+    subject +
+      "\n\n" +
+      url +
+      "\n\nIf you did not request this, ignore this message.",
+  );
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   max: 8,

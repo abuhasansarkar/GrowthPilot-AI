@@ -55,3 +55,7 @@ Run pnpm migrate and pnpm generate. In [Workspace](http://127.0.0.1:3000/workspa
 ## P08 Calendar
 
 Run pnpm migrate and pnpm generate before building. In [Workspace](http://127.0.0.1:3000/workspace) open Calendar to schedule approved items. See [owner check](docs/testing.md#p08-owner-check) and [evidence](docs/evidence/P08/report.md). Live delivery stays disabled.
+
+## P09 Client portal and automation
+
+Run pnpm migrate and pnpm generate before building. In [Workspace](http://127.0.0.1:3000/workspace) invite a reviewer, then open Automation for batches and weekly draft rules. Reviewers use Client portal. See [owner check](docs/testing.md#p09-owner-check) and [evidence](docs/evidence/P09/report.md). Email goes only to the local inbox.

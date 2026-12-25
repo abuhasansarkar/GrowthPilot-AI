@@ -22,9 +22,8 @@ import {
   parseCommand,
   Correction,
   type Snapshot,
-  type Source,
 } from "../../packages/contracts/planner";
-import type { Report } from "../../packages/contracts/seo";
+import { context } from "../../packages/db/planner";
 import { compile, openaiIntent } from "../../packages/providers/planner";
 type Tx = Prisma.TransactionClient;
 const live = () =>
@@ -32,50 +31,6 @@ const live = () =>
 async function authorize(tx: Tx, a: Actor, id: string) {
   if (!["owner", "editor"].includes((await member(tx, a, id)).role))
     throw new ForbiddenException();
-}
-async function context(tx: Tx, workspace_id: string) {
-  const facts = await tx.brand_facts.findMany({
-    where: { workspace_id, state: "approved" },
-    include: {
-      pages: { include: { crawl_runs: { include: { sites: true } } } },
-    },
-    orderBy: [{ locked: "desc" }, { updated_at: "desc" }],
-  });
-  const workspace = await tx.workspace.findUniqueOrThrow({
-    where: { id: workspace_id },
-  });
-  const sources: Source[] = facts
-    .filter((f) => f.field === "offer")
-    .map((f) => {
-      const site = f.pages.crawl_runs.sites;
-      const report = site?.seo as Report | null;
-      return {
-        id: f.id,
-        value: f.value,
-        revision: f.revision,
-        url: f.pages.url,
-        audit: [
-          ...new Set(
-            report?.issues
-              .filter((i) => !i.ignored && !i.unknown)
-              .map((i) => i.rule),
-          ),
-        ],
-      };
-    });
-  const ctas = [
-    ...new Set(
-      [
-        workspace.cta,
-        ...facts.filter((f) => f.field === "cta").map((f) => f.value),
-      ].filter((s): s is string => !!s && /^\/(?!\/)[\w/-]+$/.test(s)),
-    ),
-  ];
-  return {
-    sources,
-    ctas,
-    audience: facts.find((f) => f.field === "audience")?.value ?? "",
-  };
 }
 @Controller("v1/workspaces/:wid/campaigns")
 export class Planner {

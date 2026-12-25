@@ -17,6 +17,7 @@ import type {
 import { request } from "../request";
 import { Security } from "./security";
 import { Team } from "./team";
+import { Notices } from "./notices";
 const path = "/v1/workspaces";
 type User = { id: string; email: string; mfa: boolean; google: boolean };
 export function Dashboard({ user }: { user: User }) {
@@ -87,6 +88,7 @@ export function Dashboard({ user }: { user: User }) {
       setBusy(false);
     }
   }
+  const clients = list.filter((w) => w.role === "owner");
   if (!ready) return <main>Loading…</main>;
   return (
     <div className="identity">
@@ -281,6 +283,22 @@ export function Dashboard({ user }: { user: User }) {
                       Calendar
                     </a>
                   )}
+                  {["owner", "reviewer"].includes(current.role) && (
+                    <a
+                      className="mt-4 block font-semibold underline"
+                      href={"/workspace/portal/" + current.id}
+                    >
+                      Client portal
+                    </a>
+                  )}
+                  {current.role === "owner" && (
+                    <a
+                      className="mt-4 block font-semibold underline"
+                      href={"/workspace/automation/" + current.id}
+                    >
+                      Automation
+                    </a>
+                  )}
                   {["owner", "editor"].includes(current.role) && (
                     <a
                       className="mt-4 block font-semibold underline"
@@ -290,6 +308,42 @@ export function Dashboard({ user }: { user: User }) {
                     </a>
                   )}
                 </section>
+                {current.role !== "viewer" && (
+                  <Notices
+                    key={current.id}
+                    wid={current.id}
+                    link={
+                      "/workspace/" +
+                      (current.role === "reviewer" ? "portal/" : "reviews/") +
+                      current.id
+                    }
+                  />
+                )}
+                {clients.length > 1 && (
+                  <section className="panel" aria-label="Clients">
+                    <h2>
+                      <Users />
+                      Clients
+                    </h2>
+                    {clients.map((c) => (
+                      <p key={c.id} className="my-3">
+                        <a
+                          className="underline"
+                          href={"/workspace/portal/" + c.id}
+                        >
+                          {c.name} portal
+                        </a>
+                        {" / "}
+                        <a
+                          className="underline"
+                          href={"/workspace/automation/" + c.id}
+                        >
+                          {c.name} automation
+                        </a>
+                      </p>
+                    ))}
+                  </section>
+                )}
                 <section className="panel">
                   <h2>
                     <Building2 />

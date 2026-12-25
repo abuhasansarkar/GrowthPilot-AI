@@ -6,14 +6,14 @@ const run = (tool, args, input) =>
   execFileSync(
     "docker",
     ["compose", "exec", "-T", "postgres", tool, "-U", "gp_admin", ...args],
-    { input },
+    { input, maxBuffer: 1024 * 1024 * 512 },
   );
 const rows = (db) =>
   run("psql", [
     "-d",
     db,
     "-Atc",
-    "SELECT * FROM workspaces ORDER BY workspace_id; SELECT * FROM sites ORDER BY id; SELECT * FROM campaigns ORDER BY id; SELECT * FROM reviews ORDER BY id; SELECT * FROM social_connections ORDER BY id; SELECT * FROM publications ORDER BY id; SELECT * FROM outbox ORDER BY publication_id; SELECT * FROM delivery_controls ORDER BY workspace_id; SELECT * FROM studio_versions ORDER BY campaign_id,revision; SELECT id,md5(image) FROM studio_assets ORDER BY id; SELECT * FROM crawl_runs ORDER BY id; SELECT * FROM pages ORDER BY id; SELECT * FROM brand_facts ORDER BY id; SELECT * FROM brand_versions ORDER BY id",
+    "SELECT * FROM workspaces ORDER BY workspace_id; SELECT * FROM sites ORDER BY id; SELECT * FROM campaigns ORDER BY id; SELECT * FROM reviews ORDER BY id; SELECT * FROM social_connections ORDER BY id; SELECT * FROM publications ORDER BY id; SELECT * FROM outbox ORDER BY publication_id; SELECT * FROM delivery_controls ORDER BY workspace_id; SELECT * FROM notices ORDER BY id; SELECT * FROM notification_preferences ORDER BY workspace_id,user_id; SELECT * FROM workspace_settings ORDER BY workspace_id; SELECT * FROM batches ORDER BY id; SELECT * FROM batch_items ORDER BY batch_id,review_id; SELECT * FROM rules ORDER BY id; SELECT * FROM rule_runs ORDER BY rule_id,occurrence; SELECT * FROM automation_queue ORDER BY id; SELECT * FROM studio_versions ORDER BY campaign_id,revision; SELECT id,md5(image) FROM studio_assets ORDER BY id; SELECT * FROM crawl_runs ORDER BY id; SELECT * FROM pages ORDER BY id; SELECT * FROM brand_facts ORDER BY id; SELECT * FROM brand_versions ORDER BY id",
   ]);
 run("createdb", [name]);
 try {

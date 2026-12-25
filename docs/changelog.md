@@ -46,3 +46,7 @@ Owner accepted P07 locally.
 P08 adds the calendar, scheduled Facebook delivery, simulated scheduled WordPress publishing, article-dependent posts, pause and resume, retries and handling of interrupted sends.
 
 Owner accepted P08 locally.
+
+P09 adds the client portal, in-app notices, digest email with quiet hours, exact batches with pause and resume, group approval, weekly draft rules with a monthly cap, and editor proposals to a client reviewer.
+
+Owner accepted P09 locally.

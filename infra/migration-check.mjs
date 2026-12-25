@@ -45,6 +45,7 @@ INSERT INTO memberships(workspace_id,user_id,role) SELECT workspace_id,'test','o
   migrate("0009_review_guards");
   migrate("0010_social");
   migrate("0011_calendar");
+  migrate("0012_agency");
   sql(`INSERT INTO sites(workspace_id,url,locale,challenge) SELECT workspace_id,'https://example.test/','en-US','demo' FROM workspaces;
     INSERT INTO workspaces(workspace_id,name,timezone,locale,updated_at,organization_id)
     SELECT gen_random_uuid(),'Other brand','UTC','en-US',now(),id FROM organizations;`);
@@ -100,6 +101,23 @@ INSERT INTO outbox(publication_id,workspace_id,state,next_attempt) SELECT id,wor
   assert.equal(count("publications", "test", second), "0");
   assert.equal(count("publications", "nonmember", first), "0");
   assert.equal(count("outbox", "nonmember", first), "0");
+  sql(`INSERT INTO batches(workspace_id,actor,name) VALUES('${first}','test','Demo');
+INSERT INTO rules(workspace_id,actor,campaign_id,reviewer,weekday,time,timezone,monthly_cap,next_run) SELECT '${first}','test',c.id,m.id,1,'09:00','UTC',5,now() FROM campaigns c JOIN memberships m USING(workspace_id) WHERE m.user_id='review';`);
+  // Submitting the reviews above notified the assigned reviewer only.
+  assert.equal(count("notices", "review", first), "1");
+  assert.equal(count("notices", "nonmember", first), "0");
+  assert.equal(count("notices", "review", second), "0");
+  for (const table of ["rules", "batches", "automation_queue"]) {
+    assert.notEqual(count(table, "test", first), "0");
+    assert.equal(count(table, "test", second), "0");
+    assert.equal(count(table, "nonmember", first), "0");
+  }
+  assert.equal(count("rules", "review", first), "0");
+  assert.notEqual(
+    count("automation_queue", "", first, "SET app.dispatcher='on';"),
+    "0",
+  );
+  assert.equal(count("notices", "", first, "SET app.dispatcher='on';"), "0");
   // The dispatcher sees identifiers only, never scheduled content.
   const dispatcher = "SET app.dispatcher='on';";
   assert.notEqual(count("outbox", "", first, dispatcher), "0");
@@ -113,6 +131,7 @@ INSERT INTO outbox(publication_id,workspace_id,state,next_attempt) SELECT id,wor
   );
   sql("DELETE FROM memberships WHERE user_id='review'");
   assert.equal(visible("review"), "0");
+  assert.equal(count("notices", "review", first), "0");
   assert.equal(campaignCount("test", first), "1");
   assert.equal(campaignCount("test", second), "0");
   assert.equal(campaignCount("nonmember", first), "0");

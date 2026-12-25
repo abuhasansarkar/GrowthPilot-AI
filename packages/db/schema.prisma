@@ -337,6 +337,7 @@ model reviews {
   studio_versions studio_versions @relation(fields: [workspace_id, campaign_id, revision], references: [workspace_id, campaign_id, revision], onDelete: NoAction, onUpdate: NoAction)
 
   publications    publications?
+  batch_items     batch_items[]
 
   @@unique([workspace_id, campaign_id, revision, slot])
   @@unique([workspace_id, id], map: "reviews_scope")
@@ -409,4 +410,112 @@ model delivery_controls {
   reason       String?
   actor        String
   updated_at   DateTime @default(now()) @db.Timestamptz(6)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model notices {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id String    @db.Uuid
+  user_id      String
+  kind         String
+  title        String
+  review_id    String?   @db.Uuid
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  read_at      DateTime? @db.Timestamptz(6)
+  emailed_at   DateTime? @db.Timestamptz(6)
+
+  @@index([workspace_id, user_id, created_at(sort: Desc)], map: "notices_recent")
+}
+
+model notification_preferences {
+  workspace_id String   @db.Uuid
+  user_id      String
+  mode         String
+  digest       String
+  quiet_start  String
+  quiet_end    String
+  timezone     String
+  updated_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([workspace_id, user_id])
+}
+
+model workspace_settings {
+  workspace_id     String   @id @db.Uuid
+  default_reviewer String?  @db.Uuid
+  updated_at       DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model batches {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id String        @db.Uuid
+  actor        String
+  name         String
+  state        String        @default("active")
+  revision     Int           @default(1)
+  created_at   DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime      @default(now()) @db.Timestamptz(6)
+  batch_items  batch_items[]
+
+  @@unique([workspace_id, id])
+}
+
+model batch_items {
+  batch_id     String  @db.Uuid
+  workspace_id String  @db.Uuid
+  review_id    String  @db.Uuid
+  hash         String
+  reason       String?
+  batches      batches @relation(fields: [workspace_id, batch_id], references: [workspace_id, id], onDelete: NoAction, onUpdate: NoAction)
+  reviews      reviews @relation(fields: [workspace_id, review_id], references: [workspace_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([batch_id, review_id])
+  @@index([workspace_id, review_id], map: "batch_review")
+}
+
+model rules {
+  id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id String      @db.Uuid
+  actor        String
+  campaign_id  String      @db.Uuid
+  reviewer     String      @db.Uuid
+  weekday      Int
+  time         String
+  timezone     String
+  monthly_cap  Int
+  state        String      @default("active")
+  reason       String?
+  next_run     DateTime    @db.Timestamptz(6)
+  revision     Int         @default(1)
+  created_at   DateTime    @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime    @default(now()) @db.Timestamptz(6)
+  rule_runs    rule_runs[]
+
+  @@unique([workspace_id, id])
+}
+
+model rule_runs {
+  rule_id      String   @db.Uuid
+  workspace_id String   @db.Uuid
+  occurrence   DateTime @db.Timestamptz(6)
+  month        String
+  created      Int
+  reason       String?
+  at           DateTime @default(now()) @db.Timestamptz(6)
+  rules        rules    @relation(fields: [workspace_id, rule_id], references: [workspace_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([rule_id, occurrence])
+}
+
+model automation_queue {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id String    @db.Uuid
+  kind         String
+  subject      String
+  next_at      DateTime  @default(now()) @db.Timestamptz(6)
+  lease_token  String?   @db.Uuid
+  lease_until  DateTime? @db.Timestamptz(6)
+
+  @@unique([workspace_id, kind, subject])
+  @@index([next_at], map: "automation_due")
 }

@@ -256,7 +256,16 @@ export async function processDelivery(input: unknown, transport = send) {
     const controls = await tx.delivery_controls.findUnique({
       where: { workspace_id: workspace },
     });
-    if (controls?.paused) {
+    if (
+      controls?.paused ||
+      (await tx.batch_items.count({
+        where: {
+          workspace_id: workspace,
+          review_id: p.review_id,
+          batches: { state: "paused" },
+        },
+      }))
+    ) {
       await defer(tx, id, 30);
       return;
     }

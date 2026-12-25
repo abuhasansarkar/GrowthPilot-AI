@@ -13,15 +13,18 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import type { Request } from "express";
-import { randomUUID, createHash } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import {
+  asOwner,
+  connected,
   connection,
   graphic,
   Held,
   preparePage,
 } from "../../packages/db/delivery";
+import { reviewData } from "../../packages/db/planner";
 import { pending } from "../../packages/contracts/calendar";
 import {
   post as sendPage,
@@ -183,6 +186,11 @@ export class Reviews {
   ) {
     const actor = await principal(req),
       input = parse(submit, raw);
+    await scoped(actor, workspace_id, (tx) => member(tx, actor, workspace_id));
+    // Editors propose to the connected Page. Only the owner can deliver to it.
+    const page = await asOwner(workspace_id, (tx, owner) =>
+      connected(tx, workspace_id, owner.id),
+    );
     return scoped(actor, workspace_id, async (tx) => {
       const m = await member(tx, actor, workspace_id);
       if (
@@ -190,14 +198,36 @@ export class Reviews {
         (m.role !== "owner" && (input.reviewer || input.target))
       )
         throw new ForbiddenException();
-      const reviewer = await tx.memberships.findFirst({
-        where: {
-          workspace_id,
-          ...(input.reviewer
-            ? { id: input.reviewer, role: { in: ["owner", "reviewer"] } }
-            : { role: "owner" }),
-        },
-      });
+      const last =
+        m.role === "editor"
+          ? ((await tx.reviews.findFirst({
+              where: {
+                workspace_id,
+                campaign_id: input.campaign,
+                slot: input.slot,
+              },
+              orderBy: { revision: "desc" },
+            })) as unknown as Review | null)
+          : null;
+      const preferred =
+        input.reviewer ??
+        last?.reviewer ??
+        (m.role === "editor"
+          ? (
+              await tx.workspace_settings.findUnique({
+                where: { workspace_id },
+              })
+            )?.default_reviewer
+          : undefined);
+      const seat = (where: object) =>
+        tx.memberships.findFirst({ where: { workspace_id, ...where } });
+      const reviewer =
+        (preferred &&
+          (await seat({
+            id: preferred,
+            role: { in: ["owner", "reviewer"] },
+          }))) ||
+        (input.reviewer ? null : await seat({ role: "owner" }));
       if (!reviewer)
         throw new BadRequestException("Select a current reviewer.");
       const where = { workspace_id, campaign_id: input.campaign };
@@ -215,7 +245,7 @@ export class Reviews {
       const campaign = version.campaigns.snapshot as Snapshot;
       const item = pack.parse(version.snapshot).items[input.slot];
       if (!item || campaign.cancelled) throw new BadRequestException();
-      const target = input.target;
+      const target = input.target ?? last?.snapshot.target ?? null;
       if (
         target &&
         (item.channel !== "WordPress" ||
@@ -244,25 +274,23 @@ export class Reviews {
           simulated: account.simulated,
         };
       }
-      let article;
+      if (m.role === "editor" && item.channel === "Facebook")
+        facebook =
+          page?.simulated || !new URL(item.cta).hostname.endsWith(".test")
+            ? (page ?? undefined)
+            : undefined;
+      let article = facebook ? last?.snapshot.article : undefined;
       if (input.article !== undefined) {
         const linked = pack.parse(version.snapshot).items[input.article];
         if (!facebook || linked?.channel !== "WordPress")
           throw new BadRequestException("Choose a WordPress article to link.");
         article = { slot: input.article, title: linked.title };
       }
-      const snapshot = {
-        ...(facebook ? { facebook } : {}),
-        ...(article ? { article } : {}),
-        item,
+      const { snapshot, hash } = reviewData(version, input.slot, campaign, {
         target,
-        time: campaign.brief.time,
-        timezone: campaign.brief.timezone,
-        author: version.author,
-      };
-      const hash = createHash("sha256")
-        .update(JSON.stringify([version.hash, input.slot, snapshot]))
-        .digest("hex");
+        facebook,
+        article,
+      });
       const key = { ...where, revision: version.revision, slot: input.slot };
       if (await tx.reviews.findFirst({ where: key }))
         throw new ConflictException(
@@ -372,6 +400,52 @@ export class Reviews {
       });
     });
     return delivery.receipt ?? { reason: delivery.reason };
+  }
+  @Post("batch")
+  async approveAll(
+    @Req() req: Request,
+    @Param("wid") id: string,
+    @Body() raw: unknown,
+  ) {
+    const actor = await principal(req);
+    const { items } = parse(
+      z.strictObject({
+        items: z
+          .array(z.strictObject({ id: z.uuid(), version: z.int() }))
+          .min(1)
+          .max(30),
+      }),
+      raw,
+    );
+    return scoped(actor, id, async (tx) => {
+      const m = await member(tx, actor, id);
+      if (!["owner", "reviewer"].includes(m.role))
+        throw new ForbiddenException();
+      // One changed item rejects the whole batch.
+      for (const input of items) {
+        const r = await getRow(tx, id, input.id);
+        if (r.reviewer !== m.id) throw new ForbiddenException();
+        if (
+          r.version !== input.version ||
+          r.state !== "in_review" ||
+          unresolved(r.history).length
+        )
+          throw new ConflictException(
+            "An item changed or has open comments. Refresh before approving.",
+          );
+        await tx.reviews.update({
+          where: { id: r.id },
+          data: {
+            state: "approved",
+            version: { increment: 1 },
+            updated_at: new Date(),
+            history: [...r.history, event(actor.id, "approve", "Batch")],
+          },
+        });
+        await audit(tx, actor, id, "review_approve", r.id);
+      }
+      return { ok: true };
+    });
   }
   @Post("reconcile")
   async reconcile(

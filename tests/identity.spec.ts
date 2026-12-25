@@ -1,96 +1,20 @@
 import { test, expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { randomUUID } from "node:crypto";
-import { createOTP } from "@better-auth/utils/otp";
-import { base32 } from "@better-auth/utils/base32";
 import AxeBuilder from "@axe-core/playwright";
 import { Pool } from "pg";
-const inbox = "http://127.0.0.1:58025/api/v1/";
-const root = "/v1/workspaces";
-const origin = process.env.APP_URL!;
-const headers = { origin };
-const email = () => randomUUID() + "@example.test";
-const button = (p: Page, name: string) =>
-  p.getByRole("button", { name, exact: true });
-async function submitAuth(p: Page, label: string, route: string) {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const result = p.waitForResponse(
-      (res) =>
-        res.url().endsWith("/api/auth/" + route) &&
-        res.request().method() === "POST",
-    );
-    await button(p, label).click();
-    const response = await result;
-    if (response.status() !== 429) {
-      expect(response.ok()).toBeTruthy();
-      return;
-    }
-    const seconds = Number(response.headers()["retry-after"] || 10);
-    await new Promise((resolve) =>
-      setTimeout(resolve, Math.min(12, seconds + 1) * 1000),
-    );
-  }
-  throw Error("Auth rate limit persisted");
-}
-async function mail(address: string, subject: string) {
-  let url = "";
-  await expect
-    .poll(
-      async () => {
-        const { messages } = await (
-          await fetch(inbox + "messages?limit=50")
-        ).json();
-        const msg = messages.find(
-          (m: { Subject: string; To: { Address: string }[] }) =>
-            m.To[0]?.Address === address && m.Subject.includes(subject),
-        );
-        if (!msg) return false;
-        const body = await (await fetch(inbox + "message/" + msg.ID)).json();
-        url = body.Text.match(/http:\/\/127\.0\.0\.1:3000\/\S+/)?.[0];
-        return !!url;
-      },
-      { timeout: 12000 },
-    )
-    .toBe(true);
-  return url;
-}
-async function signIn(p: Page, address: string, password: string) {
-  await p.getByLabel("Email address").fill(address);
-  await p.getByLabel("Password", { exact: true }).fill(password);
-  await submitAuth(p, "Sign in", "sign-in/email");
-}
-async function register(p: Page, address: string, password: string) {
-  await p.goto("/account");
-  await button(p, "Create an account").click();
-  await p.getByLabel("Full name").fill("Demo user");
-  await p.getByLabel("Email address").fill(address);
-  await p.getByLabel("Password", { exact: true }).fill(password);
-  await submitAuth(p, "Create account", "sign-up/email");
-  await expect(p.getByRole("status")).toContainText("Check your inbox");
-  expect((await p.request.get(root)).status()).toBe(401);
-  await p.goto(await mail(address, "Verify"));
-  await expect(p.getByRole("status")).toContainText("Email verified");
-  await signIn(p, address, password);
-  await expect(p.getByText("My workspaces")).toBeVisible();
-}
-async function enroll(p: Page, password: string) {
-  await p.getByLabel("Current password").fill(password);
-  await button(p, "Set up MFA").click();
-  const key = await p.getByTestId("setup-key").innerText({ timeout: 8000 });
-  const otp = createOTP(base32.decode(key));
-  await p.getByLabel("Authenticator code").fill(await otp.totp());
-  await button(p, "Confirm setup").click();
-  await expect(p.getByText("Two-step verification is on.")).toBeVisible();
-  return otp;
-}
-async function create(p: Page, name: string, city: string) {
-  await button(p, "New workspace").click();
-  await p.getByLabel("Business name").fill(name);
-  await p.getByLabel("City").fill(city);
-  await button(p, "Create workspace").click();
-  await expect(p.getByRole("heading", { name, exact: true })).toBeVisible();
-  return p.getByLabel("Active workspace").inputValue();
-}
+import {
+  root,
+  origin,
+  headers,
+  email,
+  button,
+  mail,
+  signIn,
+  register,
+  enroll,
+  create,
+} from "./helpers";
 test.beforeEach(() => {
   expect(process.env.APP_ENV).toBe("local");
   expect(origin).toBe("http://127.0.0.1:3000");
@@ -186,7 +110,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P08/brand-" + width + ".png",
+      path: "docs/evidence/P09/brand-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -236,7 +160,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P08/seo-" + width + ".png",
+      path: "docs/evidence/P09/seo-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -286,7 +210,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P08/planner-" + width + ".png",
+      path: "docs/evidence/P09/planner-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -381,7 +305,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P08/studio-" + width + ".png",
+      path: "docs/evidence/P09/studio-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -447,7 +371,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P08/review-" + width + ".png",
+      path: "docs/evidence/P09/review-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -570,7 +494,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P08/reconcile-" + width + ".png",
+      path: "docs/evidence/P09/reconcile-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -604,7 +528,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P08/facebook-" + width + ".png",
+      path: "docs/evidence/P09/facebook-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -823,7 +747,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
         await p.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
       await p.screenshot({
-        path: "docs/evidence/P08/calendar-" + width + ".png",
+        path: "docs/evidence/P09/calendar-" + width + ".png",
         fullPage: true,
       });
       expect(
@@ -919,7 +843,7 @@ test("private workspaces, invitations, tenant isolation and ownership", async ({
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P08/workspace-" + width + ".png",
+      path: "docs/evidence/P09/workspace-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -1138,7 +1062,7 @@ test("Google button starts the redirect and cancellation preserves email sign-in
   await page.goto("/account");
   await expect(button(page, "Continue with Google")).toBeVisible();
   await page.screenshot({
-    path: "docs/evidence/P08/google-button-simulated.png",
+    path: "docs/evidence/P09/google-button-simulated.png",
     fullPage: true,
   });
   await button(page, "Continue with Google").click();
@@ -1157,7 +1081,7 @@ for (const width of [360, 768, 1440])
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await page.screenshot({
-      path: "docs/evidence/P08/account-" + width + ".png",
+      path: "docs/evidence/P09/account-" + width + ".png",
       fullPage: true,
     });
     expect(

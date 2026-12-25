@@ -17,6 +17,14 @@ export function pageAllowed(w: string) {
     Buffer.from(process.env.META_TOKEN_KEY ?? "", "base64").length === 32
   );
 }
+export async function connected(tx: Tx, w: string, owner: string) {
+  const row = await tx.social_connections.findUnique({
+    where: { workspace_id: w },
+  });
+  return row?.secret && row.actor === owner
+    ? { id: row.page_id, name: row.page_name, simulated: row.simulated }
+    : null;
+}
 export async function connection(
   tx: Tx,
   w: string,
@@ -153,7 +161,10 @@ export async function preparePage(
 // Background work runs as the current owner so row policies still apply.
 export function asOwner<T>(
   workspace_id: string,
-  run: (tx: Tx, owner: { id: string; valid: boolean }) => Promise<T>,
+  run: (
+    tx: Tx,
+    owner: { id: string; member: string; valid: boolean },
+  ) => Promise<T>,
 ) {
   return transaction("", workspace_id, async (tx) => {
     const row = await tx.memberships.findFirst({
@@ -161,9 +172,10 @@ export function asOwner<T>(
       include: { user: true },
     });
     if (!row) throw Error("Workspace has no owner");
-    await tx.$queryRaw`SELECT set_config('app.actor',${row.user_id},true)`;
+    await tx.$queryRaw`SELECT set_config('app.actor',${row.user_id},true),set_config('app.system','on',true)`;
     return run(tx, {
       id: row.user_id,
+      member: row.id,
       valid: !!row.user.twoFactorEnabled && row.user.emailVerified,
     });
   });

@@ -68,3 +68,13 @@ Owner-only POST /v1/workspaces/:wid/reviews/reconcile takes id, version and outc
 ## Calendar
 
 GET /v1/workspaces/:wid/calendar?from=&to= returns schedules in the range, items needing attention, approved items ready to schedule, pause state and the overdue count. Viewers are denied. POST takes one action: schedule, move, cancel, confirm_time, pause or resume. Items carry id and revision, and a batch succeeds or fails as a whole. schedule uses the review id and version. local is workspace wall time as YYYY-MM-DDTHH:mm, with fold set to earlier or later when a clock change repeats it. A skipped or past time returns 400. A stale revision, a post on the same channel within 15 minutes, or a started delivery returns 409. Only the owner can change schedules. The assigned reviewer can confirm a time. Reviews submit accepts article, the slot of a WordPress item to link. The Idempotency-Key header is not implemented. One schedule per review and revision checks prevent duplicates.
+
+## Client portal, notices and automation
+
+GET /v1/workspaces/:wid/portal returns the items assigned to the caller, with preview, destination, comments, history, the previous version and any schedule. Owners and reviewers only. Decisions use the reviews endpoints. POST /v1/workspaces/:wid/reviews/batch takes items of id and version and approves all or none.
+
+GET /v1/workspaces/:wid/notices returns the caller's notices, unread count and email preferences. POST takes action read, or preferences with mode (off, instant, daily), digest, quiet_start, quiet_end and timezone. A digest time inside quiet hours returns 400.
+
+Owner-only GET /v1/workspaces/:wid/automation returns reviewers, eligible items, batches and rules. POST takes one action: reviewer (default for editors), batch (name plus items of id and hash), batch_state, rule (campaign, reviewer, weekday, time, cap), rule_state or rule_run. State is active, paused or revoked, and revoked is final. A stale revision, a changed hash or an item that is already planned returns 409.
+
+Editors may submit without a destination. The server uses the connected Page for Facebook items and keeps the reviewer and WordPress destination of the earlier version.

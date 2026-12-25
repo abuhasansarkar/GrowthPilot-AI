@@ -46,3 +46,9 @@ social_connections has one row per workspace, restricted to owners by forced RLS
 ## Migration 0011_calendar
 
 Adds publications (one per review), outbox and delivery_controls with forced RLS, a composite key on reviews and the review_delivery_sync trigger. No existing row changes. Reviewers see only schedules of reviews assigned to them. Roll back by pausing deliveries, stopping the worker and running the P07 application with its own generated client. Keep the added tables. P07 has no worker for scheduled items, so nothing is sent. Reconcile sending and uncertain items first.
+
+## Migration 0012_agency
+
+Adds notices, notification_preferences, workspace_settings, batches, batch_items, rules, rule_runs and automation_queue with forced RLS, plus the review_notices and publication_notices triggers. No existing row changes. People read only their own notices while they are members. Rules are visible to the owner only. The dispatcher sees queue identifiers, never notices or drafts.
+
+To roll back, pause deliveries first: P08 ignores batch pauses, so items held only by a paused batch would become sendable. Stop the worker, drop the two triggers so the older application does not add notices, and run P08 with its own generated client. Keep the added tables. No rule runs under P08. Drafts and reviews remain.

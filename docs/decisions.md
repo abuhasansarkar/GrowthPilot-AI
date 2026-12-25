@@ -21,3 +21,5 @@ P06 binds approval to a single version and destination. See [ADR 0007](adr/0007-
 P07 permits a single Facebook Page connection per workspace. See [ADR 0008](adr/0008-social.md).
 
 P08 uses a PostgreSQL outbox with leases and never resends an unknown result. See [ADR 0009](adr/0009-calendar.md).
+
+P09 rules create drafts only, and a batch never replaces the reviewer. See [ADR 0010](adr/0010-agency.md).

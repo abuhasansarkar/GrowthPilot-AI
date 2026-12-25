@@ -71,3 +71,7 @@ Reviewed 2026-12-25 against [Meta manual login](https://developers.facebook.com/
 ## P08 scheduled delivery
 
 No new provider, scope or cost. Scheduled Facebook posts use the P07 adapter and the same test flags. Rate limits are retried only after a refusal from Meta. Live scheduled sending is unverified. The P07 grant is short-lived, so a later schedule can expire and be blocked until the owner reconnects.
+
+## P09 notification email
+
+No provider was added. Mail uses the local Mailpit inbox and is refused outside APP_ENV=local. Before production, choose a transactional sender, verify its domain, bounce handling, price and limits, and keep its key in a secret store.

@@ -6,6 +6,7 @@ import { scanQueue } from "../../packages/contracts/hub";
 import { deliveryQueue } from "../../packages/contracts/calendar";
 import { processScan } from "./scan";
 import { claim, processDelivery, unclaim } from "./delivery";
+import { claimTasks, processTask } from "./automation";
 import { db } from "../../packages/db";
 const connection = new Redis(settings().REDIS_URL, {
   maxRetriesPerRequest: null,
@@ -68,6 +69,26 @@ async function dispatch() {
   }
 }
 const ticker = setInterval(() => void dispatch(), 2000);
+// Rules, batches and mail use database leases and need no queue.
+let automating = false;
+async function automate() {
+  if (automating) return;
+  automating = true;
+  try {
+    for (const task of await claimTasks())
+      await processTask(task).catch(() =>
+        console.warn("Automation task failed. Its lease will expire."),
+      );
+  } catch {
+    if (Date.now() - lastWarning > 10000) {
+      console.warn("Automation unavailable");
+      lastWarning = Date.now();
+    }
+  } finally {
+    automating = false;
+  }
+}
+const helper = setInterval(() => void automate(), 2000);
 scanner.on("failed", () => console.warn("Scan could not be processed"));
 worker.on("error", reportQueueError);
 function reportQueueError() {
@@ -88,6 +109,7 @@ const beat = setInterval(() => {
 async function stop() {
   clearInterval(beat);
   clearInterval(ticker);
+  clearInterval(helper);
   await Promise.all([worker.close(), scanner.close(), sender.close()]);
   await deliveries.close();
   await db.$disconnect();

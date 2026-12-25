@@ -20,34 +20,23 @@ import { audit, member, parse, scoped } from "./workspaces";
 import {
   attention,
   command,
-  movable,
   pending,
-  resolve,
   TimeError,
   type CalendarData,
   type Publication,
   type Status,
 } from "../../packages/contracts/calendar";
-import { currentApproval, Held, permalink } from "../../packages/db/delivery";
-import { demoSite } from "../../packages/providers/wordpress";
-import { settings } from "../../packages/providers";
+import { Held, permalink } from "../../packages/db/delivery";
+import {
+  deliverable,
+  entry,
+  place as schedule,
+  planned,
+  where,
+} from "../../packages/db/schedule";
 import type { Review } from "../../packages/contracts/review";
 type Tx = Prisma.TransactionClient;
-const planned = (r: Review) => r.snapshot.item.date + "T" + r.snapshot.time;
-const where = (r: Review) =>
-  r.snapshot.facebook?.name ?? r.snapshot.target?.site ?? "";
 const live = (status: string) => (pending as string[]).includes(status);
-// Credentials for staging WordPress are never stored, so only the simulation can run unattended.
-const deliverable = (r: Review) =>
-  !!r.snapshot.facebook ||
-  (r.snapshot.target?.site === demoSite &&
-    settings().DEMO_ENABLED &&
-    !!r.delivery?.remote);
-const entry = (action: string, text = "") => ({
-  at: new Date().toISOString(),
-  action,
-  text,
-});
 async function place(
   tx: Tx,
   actor: Actor,
@@ -58,94 +47,23 @@ async function place(
   fold: "earlier" | "later" | undefined,
   action: string,
 ) {
-  if (!deliverable(r))
-    throw new ConflictException(
-      "Only an approved Facebook post or a simulated WordPress draft can be scheduled.",
-    );
-  if (r.delivery && !["paused", "draft"].includes(r.delivery.status))
-    throw new ConflictException("Already attempted. Check the review.");
-  const { timezone, item } = r.snapshot;
-  let due: number, link: string | undefined;
   try {
-    due = resolve(value, timezone, fold);
-    await currentApproval(tx, workspace_id, r);
-    link = await permalink(tx, workspace_id, r);
+    const id = await schedule(
+      tx,
+      actor.id,
+      membership,
+      workspace_id,
+      r,
+      value,
+      fold,
+      action,
+    );
+    await audit(tx, actor, workspace_id, "calendar_" + action, id);
   } catch (e) {
     if (e instanceof TimeError) throw new BadRequestException(e.message);
     if (e instanceof Held) throw new ConflictException(e.message);
     throw e;
   }
-  if (due < Date.now() + 30000 || due > Date.now() + 5 * 366 * 86400000)
-    throw new BadRequestException("Choose a future time within five years.");
-  const close = await tx.publications.findFirst({
-    where: {
-      workspace_id,
-      review_id: { not: r.id },
-      status: { in: pending },
-      due_utc: { gt: new Date(due - 900000), lt: new Date(due + 900000) },
-      reviews: {
-        snapshot: { path: ["item", "channel"], equals: item.channel },
-      },
-    },
-  });
-  if (close)
-    throw new ConflictException(
-      "Another " +
-        item.channel +
-        " post is within 15 minutes, at " +
-        close.local.replace("T", " ") +
-        ".",
-    );
-  const status: Status =
-    value !== planned(r) && r.reviewer !== membership
-      ? "waiting_approval"
-      : link
-        ? "scheduled"
-        : "waiting_dependency";
-  const reason = {
-    waiting_approval: "The reviewer must confirm this new time.",
-    waiting_dependency: "Waiting for the linked WordPress article.",
-  }[status as string];
-  const prior = await tx.publications.findUnique({
-    where: { workspace_id_review_id: { workspace_id, review_id: r.id } },
-  });
-  if (prior && !(movable as string[]).includes(prior.status))
-    throw new ConflictException("This delivery can no longer be changed.");
-  const data = {
-    actor: actor.id,
-    status,
-    local: value,
-    timezone,
-    due_utc: new Date(due),
-    reason: reason ?? null,
-    attempt: null,
-    updated_at: new Date(),
-    history: [
-      ...((prior?.history ?? []) as Prisma.InputJsonArray),
-      entry(action, value.replace("T", " ") + " " + timezone),
-    ],
-  };
-  const row = prior
-    ? await tx.publications.update({
-        where: { id: prior.id },
-        data: { ...data, revision: { increment: 1 } },
-      })
-    : await tx.publications.create({
-        data: { workspace_id, review_id: r.id, ...data },
-      });
-  const out = {
-    state: status === "waiting_approval" ? "held" : "ready",
-    next_attempt: new Date(due),
-    attempts: 0,
-    lease_token: null,
-    lease_until: null,
-  };
-  await tx.outbox.upsert({
-    where: { publication_id: row.id },
-    create: { publication_id: row.id, workspace_id, ...out },
-    update: out,
-  });
-  await audit(tx, actor, workspace_id, "calendar_" + action, row.id);
 }
 @Controller("v1/workspaces/:wid/calendar")
 export class Calendar {

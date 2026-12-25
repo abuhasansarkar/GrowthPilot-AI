@@ -42,3 +42,7 @@ Manual sends commit sending under the workspace lock before calling Meta. Concur
 ## P08
 
 The worker looks for due outbox rows every two seconds. It commits sending under the workspace lock, calls the provider outside the transaction and stores the result in both the publication and its review. Database triggers block a schedule when its approval ends and release waiting posts when their article is published. A first attempt more than six hours late is blocked for a new time. The worker receives the Page token key for test sends. The Meta app secret stays in the API. Each delivery logs one JSON line with status, attempt and lag, without content.
+
+## P09
+
+Every two seconds the worker claims due automation_queue rows in PostgreSQL: notify groups a person's unread notices into one email, rule creates weekly drafts and batch schedules an approved item that the owner authorized. Work runs as the current workspace owner, so row policies apply. Each task logs one JSON line with its kind and identifier. The API and worker share scheduling, source checks and review hashing from packages/db. The worker receives APP_URL for links, never the session secret.

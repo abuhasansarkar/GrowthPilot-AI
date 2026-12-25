@@ -44,3 +44,7 @@ Local PASS on phase/p07 after P06 acceptance 0488072. 77 automated tests passed 
 ## P08 - Calendar and reliable automation
 
 Local PASS on phase/p08 after P07 acceptance 558284c. 89 automated tests passed (54 unit, 21 integration, 14 browser). [Evidence](evidence/P08/report.md) and [owner check](testing.md#p08-owner-check). Live delivery BLOCKED. Scheduled WordPress publishing is simulation only. Owner accepted P08 locally.
+
+## P09 - Agency, notifications and approval rules
+
+Local PASS on phase/p09 after P08 acceptance b45ea08. 100 automated tests passed (58 unit, 27 integration, 15 browser). [Evidence](evidence/P09/report.md) and [owner check](testing.md#p09-owner-check). Live delivery and live email BLOCKED. Owner accepted P09 locally.

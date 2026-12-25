@@ -74,3 +74,17 @@ Stop any preview before running the integration suite, because its worker would 
 3. Drag an item to another day in Month or Week, or open it and use One day later. In List, select one item and cancel it.
 4. Set the other two a few minutes ahead, the article first. Restart the preview and wait. Each should be confirmed once. The cancelled one stays cancelled.
 5. Try Pause all, let a time pass, then Resume deliveries. For clock changes use a workspace in America/New_York: 2030-03-10 02:30 does not exist and 2030-11-03 01:30 happens twice.
+
+## P09 owner check
+
+Use three browser profiles. Stop any preview before running the integration suite.
+
+1. As owner, invite an editor and a reviewer from Workspace. Open the messages in the [local inbox](http://127.0.0.1:58025) and accept each in its own profile. Opening the reviewer link in the editor profile must be refused.
+2. Owner: connect the simulated Page in Approval queue. In Automation set Editors send items to the reviewer.
+3. Editor: open a compiled campaign in Content Studio, generate drafts, choose Send for review and submit a Facebook item.
+4. Client: open Client portal. Only that client and item appear. Add a comment and choose Request changes.
+5. Editor: read the notice, change the text and submit the new version. Client: check Changes since version 1, but wait before approving.
+6. Owner: in Automation authorize the item as a batch. Client: Approve. The batch then shows Scheduled.
+7. Owner: Pause batch, move the item a few minutes ahead in Calendar and let the client Confirm new time. It must stay Scheduled after the time passes. Resume batch and it is confirmed once.
+8. Create a weekly rule with a small cap and choose Create drafts now. New items appear for review only. Revoke the rule and check that the drafts remain.
+9. Remove the reviewer. Their portal must stop working.

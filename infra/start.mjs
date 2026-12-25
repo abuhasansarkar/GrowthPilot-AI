@@ -61,7 +61,6 @@ function startService(app) {
             "SESSION_SECRET",
             "META_APP_ID",
             "META_APP_SECRET",
-            "APP_URL",
             ...googleKeys,
           ]
         : []),
@@ -69,6 +68,7 @@ function startService(app) {
       "META_TOKEN_KEY",
       "META_TEST_WORKSPACE",
       "META_TEST_PAGE_ID",
+      "APP_URL",
       "API_URL",
       "DEMO_ENABLED",
       "LIVE_PUBLISH_ENABLED",

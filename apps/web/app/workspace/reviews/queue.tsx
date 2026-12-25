@@ -162,6 +162,12 @@ export function ReviewQueue({
     <main className="planner reviews">
       <a href="/workspace">Workspace</a> /{" "}
       <a href={"/workspace/calendar/" + wid}>Calendar</a>
+      {queue && queue.role !== "editor" && (
+        <>
+          {" "}
+          / <a href={"/workspace/portal/" + wid}>Client portal</a>
+        </>
+      )}
       {campaign && (
         <>
           {" "}
@@ -355,7 +361,9 @@ export function ReviewQueue({
                     ? catalog.site
                     : item.channel === "Facebook" && social?.page
                       ? social.page.name + " / " + social.page.id
-                      : "HTML export only"}
+                      : owner
+                        ? "HTML export only"
+                        : "Goes to the workspace reviewer. A connected Page or earlier destination is kept."}
                 </p>
                 {owner && article >= 0 && (
                   <label>

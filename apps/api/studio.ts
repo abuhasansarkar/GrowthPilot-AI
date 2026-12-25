@@ -18,7 +18,8 @@ import type { Request } from "express";
 import type { Prisma } from "@prisma/client";
 import { fixtureReader } from "../../packages/providers/website";
 import { z } from "zod";
-import { createHash } from "node:crypto";
+import { checkSource, packHash } from "../../packages/db/planner";
+import { Held } from "../../packages/db/delivery";
 import { principal } from "./identity";
 import { parse, member, audit, scoped } from "./workspaces";
 import {
@@ -136,44 +137,12 @@ export class StudioApi {
       )
         throw new ConflictException("Stale edit. Reload before saving.");
       const p = s.plan!;
-      const fact = await tx.brand_facts.findFirst({
-        where: {
-          workspace_id: where.workspace_id,
-          id: p.sourceId,
-          revision: p.revision,
-          state: "approved",
-        },
-        include: {
-          pages: { include: { crawl_runs: { include: { sites: true } } } },
-        },
-      });
-      if (
-        !fact?.pages.crawl_runs.sites?.verified_at ||
-        !p.url.startsWith("https://")
-      )
-        throw new ConflictException(
-          "Confirm a verified website offer and rebuild the plan.",
-        );
-      const site_id = fact.pages.crawl_runs.site_id!;
-      const run = await tx.crawl_runs.findFirst({
-        where: {
-          workspace_id: where.workspace_id,
-          site_id,
-          status: { in: ["completed", "partial", "failed"] },
-        },
-        orderBy: { created_at: "desc" },
-        include: { pages: true },
-      });
-      const target = new URL(s.brief.cta, p.url);
-      if (
-        target.origin !== new URL(p.url).origin ||
-        ![target.href, p.url].every((url) =>
-          run?.pages.some((page) => page.url === url && !page.reason),
-        )
-      )
-        throw new ConflictException(
-          "Rescan and confirm both source and CTA are readable.",
-        );
+      try {
+        await checkSource(tx, where.workspace_id, s);
+      } catch (e) {
+        if (e instanceof Held) throw new ConflictException(e.message);
+        throw e;
+      }
       if (
         latest &&
         latest.campaign_revision !== campaign_revision &&
@@ -207,15 +176,7 @@ export class StudioApi {
         }))
       )
         throw new ForbiddenException();
-      const hash = createHash("sha256")
-        .update(
-          JSON.stringify({
-            snapshot,
-            timezone: s.brief.timezone,
-            time: s.brief.time,
-          }),
-        )
-        .digest("hex");
+      const hash = packHash(snapshot, s);
       return tx.studio_versions.create({
         data: {
           ...where,

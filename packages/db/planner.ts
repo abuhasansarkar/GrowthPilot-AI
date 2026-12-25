@@ -1,0 +1,125 @@
+import type { Prisma } from "@prisma/client";
+import type { Report } from "../contracts/seo";
+import type { Snapshot, Source } from "../contracts/planner";
+import { pack, type Pack } from "../contracts/studio";
+import { createHash } from "node:crypto";
+import { Held } from "./delivery";
+type Tx = Prisma.TransactionClient;
+export async function context(tx: Tx, workspace_id: string) {
+  const facts = await tx.brand_facts.findMany({
+    where: { workspace_id, state: "approved" },
+    include: {
+      pages: { include: { crawl_runs: { include: { sites: true } } } },
+    },
+    orderBy: [{ locked: "desc" }, { updated_at: "desc" }],
+  });
+  const workspace = await tx.workspace.findUniqueOrThrow({
+    where: { id: workspace_id },
+  });
+  const sources: Source[] = facts
+    .filter((f) => f.field === "offer")
+    .map((f) => {
+      const site = f.pages.crawl_runs.sites;
+      const report = site?.seo as Report | null;
+      return {
+        id: f.id,
+        value: f.value,
+        revision: f.revision,
+        url: f.pages.url,
+        audit: [
+          ...new Set(
+            report?.issues
+              .filter((i) => !i.ignored && !i.unknown)
+              .map((i) => i.rule),
+          ),
+        ],
+      };
+    });
+  const ctas = [
+    ...new Set(
+      [
+        workspace.cta,
+        ...facts.filter((f) => f.field === "cta").map((f) => f.value),
+      ].filter((s): s is string => !!s && /^\/(?!\/)[\w/-]+$/.test(s)),
+    ),
+  ];
+  return {
+    sources,
+    ctas,
+    audience: facts.find((f) => f.field === "audience")?.value ?? "",
+  };
+}
+export async function checkSource(tx: Tx, workspace_id: string, s: Snapshot) {
+  const p = s.plan!;
+  const fact = await tx.brand_facts.findFirst({
+    where: {
+      workspace_id,
+      id: p.sourceId,
+      revision: p.revision,
+      state: "approved",
+    },
+    include: {
+      pages: { include: { crawl_runs: { include: { sites: true } } } },
+    },
+  });
+  if (
+    !fact?.pages.crawl_runs.sites?.verified_at ||
+    !p.url.startsWith("https://")
+  )
+    throw new Held("Confirm a verified website offer and rebuild the plan.");
+  const run = await tx.crawl_runs.findFirst({
+    where: {
+      workspace_id,
+      site_id: fact.pages.crawl_runs.site_id!,
+      status: { in: ["completed", "partial", "failed"] },
+    },
+    orderBy: { created_at: "desc" },
+    include: { pages: true },
+  });
+  const target = new URL(s.brief.cta, p.url);
+  if (
+    target.origin !== new URL(p.url).origin ||
+    ![target.href, p.url].every((url) =>
+      run?.pages.some((page) => page.url === url && !page.reason),
+    )
+  )
+    throw new Held("Rescan and confirm both source and CTA are readable.");
+}
+export const packHash = (snapshot: Pack, s: Snapshot) =>
+  createHash("sha256")
+    .update(
+      JSON.stringify({
+        snapshot,
+        timezone: s.brief.timezone,
+        time: s.brief.time,
+      }),
+    )
+    .digest("hex");
+export function reviewData(
+  version: { hash: string; snapshot: unknown; author: string },
+  slot: number,
+  campaign: Snapshot,
+  destination: {
+    target: import("../contracts/review").Target | null;
+    facebook?: import("../contracts/social").PageIdentity;
+    article?: { slot: number; title: string };
+  },
+) {
+  const item = pack.parse(version.snapshot).items[slot]!;
+  const { target, facebook, article } = destination;
+  const snapshot = {
+    ...(facebook ? { facebook } : {}),
+    ...(article ? { article } : {}),
+    item,
+    target,
+    time: campaign.brief.time,
+    timezone: campaign.brief.timezone,
+    author: version.author,
+  };
+  return {
+    snapshot,
+    hash: createHash("sha256")
+      .update(JSON.stringify([version.hash, slot, snapshot]))
+      .digest("hex"),
+  };
+}
