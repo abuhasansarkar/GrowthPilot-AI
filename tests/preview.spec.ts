@@ -38,7 +38,7 @@ for (const width of [360, 768, 1440])
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await page.screenshot({
-      path: "docs/evidence/P06/demo-" + width + ".png",
+      path: "docs/evidence/P07/demo-" + width + ".png",
       fullPage: true,
     });
     const issues = (await new AxeBuilder({ page }).analyze()).violations;
@@ -59,6 +59,11 @@ for (const width of [360, 768, 1440])
     await expect(page.getByText("Tampa")).toHaveCount(0);
     for (const path of ["privacy", "disconnect", "deletion", "health"])
       expect((await page.request.get("/" + path)).ok()).toBeTruthy();
+    for (const path of ["privacy", "disconnect", "deletion"]) {
+      const text = await (await page.request.get("/" + path)).text();
+      expect(text).toContain("Facebook");
+      expect(text).not.toMatch(/stores no|No provider data/);
+    }
   });
 test("smoke through web and API", () => {
   execFileSync(process.execPath, ["infra/smoke.mjs"], { stdio: "inherit" });
@@ -77,7 +82,7 @@ test("Redis failure and recovery", async ({ page }) => {
     await expect(page.getByText("Tampa")).toBeVisible();
     await expect(page.getByText("Degraded", { exact: true })).toHaveCount(2);
     await page.screenshot({
-      path: "docs/evidence/P06/demo-degraded.png",
+      path: "docs/evidence/P07/demo-degraded.png",
       fullPage: true,
     });
   } finally {

@@ -1,5 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
+import { Facebook } from "./facebook";
+import type { SocialState } from "../../../../../packages/contracts/social";
 import { request } from "../../request";
 import { Button } from "../../../../../packages/ui/components/button";
 import {
@@ -8,6 +10,7 @@ import {
   type Catalog,
   type Review,
   unresolved,
+  stale,
   html,
   exportHtml,
 } from "../../../../../packages/contracts/review";
@@ -25,6 +28,7 @@ export function ReviewQueue({
 }) {
   const base = "/v1/workspaces/" + wid,
     root = base + "/reviews";
+  const [social, setSocial] = useState<SocialState>();
   const [queue, setQueue] = useState<QueueData>(),
     [studio, setStudio] = useState<Studio>(),
     [slot, pick] = useState(start),
@@ -55,6 +59,12 @@ export function ReviewQueue({
       active = false;
     };
   }, [root, base, campaign]);
+  useEffect(() => {
+    if (queue?.role === "owner")
+      request<SocialState>("/v1/facebook/" + wid)
+        .then(setSocial)
+        .catch((e) => notify(e.message));
+  }, [queue, wid]);
   const version = studio?.versions[0],
     item = version?.snapshot.items[slot];
   const owner = queue?.role === "owner";
@@ -102,6 +112,10 @@ export function ReviewQueue({
         slot,
         revision: version?.revision,
         reviewer: reviewer || undefined,
+        facebook:
+          item?.channel === "Facebook"
+            ? (social?.page ?? undefined)
+            : undefined,
         target,
       });
       await refresh();
@@ -117,6 +131,17 @@ export function ReviewQueue({
         parent,
         text: action === "comment" ? note : undefined,
         auth: ["draft", "publish"].includes(action) ? auth : undefined,
+      });
+      await refresh();
+      choose(r.id);
+    });
+  }
+  function settle(r: Review, outcome: "release" | "not_sent" | "sent") {
+    void execute(async () => {
+      await request(root + "/reconcile", {
+        id: r.id,
+        version: r.version,
+        outcome,
       });
       await refresh();
       choose(r.id);
@@ -156,6 +181,16 @@ export function ReviewQueue({
         </div>
         <div className="layout">
           <div>
+            {owner && social && (
+              <Facebook
+                wid={wid}
+                campaign={campaign}
+                slot={slot}
+                value={social}
+                run={execute}
+                refresh={refresh}
+              />
+            )}
             {owner && queue && (
               <section className="box">
                 <h2>WordPress staging</h2>
@@ -310,7 +345,9 @@ export function ReviewQueue({
                 <p>
                   {item.channel === "WordPress" && catalog
                     ? catalog.site
-                    : "HTML export only"}
+                    : item.channel === "Facebook" && social?.page
+                      ? social.page.name + " / " + social.page.id
+                      : "HTML export only"}
                 </p>
                 <Button onClick={submit}>Submit selected</Button>
               </section>
@@ -352,7 +389,12 @@ export function ReviewQueue({
                     (target.category?.name ?? "Default category") +
                     " / " +
                     (target.tag?.name ?? "No tag")
-                  : "Export only"}
+                  : row.snapshot.facebook
+                    ? "Facebook / " +
+                      row.snapshot.facebook.name +
+                      " / " +
+                      row.snapshot.facebook.id
+                    : "Export only"}
               </p>
               <small>Snapshot {row.hash}</small>
               {row.snapshot.item.graphic && (
@@ -367,11 +409,17 @@ export function ReviewQueue({
               {row.snapshot.item.graphic && (
                 <p>Image alt text: {row.snapshot.item.graphic.alt}</p>
               )}
-              <p>{row.snapshot.item.excerpt}</p>
-              <div
-                className="prose"
-                dangerouslySetInnerHTML={{ __html: html(row.snapshot.item) }}
-              />
+              {!row.snapshot.facebook && (
+                <>
+                  <p>{row.snapshot.item.excerpt}</p>
+                  <div
+                    className="prose"
+                    dangerouslySetInnerHTML={{
+                      __html: html(row.snapshot.item),
+                    }}
+                  />
+                </>
+              )}
               <a
                 download={row.snapshot.item.slug + ".html"}
                 href={
@@ -451,12 +499,156 @@ export function ReviewQueue({
                   )}
                 </>
               )}
-              {row.delivery && (
+              {row.snapshot.item.channel !== "WordPress" && (
+                <a
+                  className="block mt-3"
+                  download={row.snapshot.item.slug + ".txt"}
+                  href={
+                    "data:text/plain;charset=utf-8," +
+                    encodeURIComponent(
+                      row.snapshot.item.blocks.content
+                        .map((p) => p.content[0]?.text)
+                        .join("\n\n") +
+                        "\n\n" +
+                        row.snapshot.item.cta,
+                    )
+                  }
+                >
+                  Export caption
+                </a>
+              )}
+              {row.snapshot.facebook && (
+                <>
+                  <div className="week">
+                    <strong>
+                      {row.snapshot.facebook.simulated
+                        ? "Simulated Facebook"
+                        : "Facebook test Page"}{" "}
+                      /{" "}
+                      {row.snapshot.item.graphic
+                        ? "Single photo"
+                        : "Text and link"}
+                    </strong>
+                    <p style={{ whiteSpace: "pre-wrap" }}>
+                      {row.snapshot.item.blocks.content
+                        .map((p) => p.content[0]?.text)
+                        .join("\n\n")}
+                    </p>
+                    <p>{row.snapshot.item.cta}</p>
+                  </div>
+                  {owner &&
+                    row.state === "approved" &&
+                    (!row.delivery || row.delivery.status === "paused") &&
+                    (social?.page?.id === row.snapshot.facebook.id &&
+                    social.page.simulated ===
+                      row.snapshot.facebook.simulated ? (
+                      <Button
+                        disabled={!social.page.simulated && !social.enabled}
+                        onClick={() =>
+                          execute(async () => {
+                            await request(root + "/facebook", {
+                              id: row.id,
+                              version: row.version,
+                              page: social.page?.id,
+                            });
+                            await refresh();
+                          })
+                        }
+                      >
+                        {social.page.simulated
+                          ? "Simulate Facebook send"
+                          : "Send once to test Page"}
+                      </Button>
+                    ) : (
+                      <p>Wrong account. Reconnect the approved Page.</p>
+                    ))}
+                  {row.delivery?.receipt && (
+                    <article className="week">
+                      <h3>
+                        {row.delivery.receipt.simulated
+                          ? "Simulated receipt"
+                          : "Facebook receipt"}
+                      </h3>
+                      <p>
+                        {row.delivery.receipt.remoteId} /{" "}
+                        {row.delivery.receipt.kind} / {row.delivery.receipt.at}
+                      </p>
+                      {row.delivery.receipt.permalink && (
+                        <a
+                          href={row.delivery.receipt.permalink}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Verify on Facebook
+                        </a>
+                      )}
+                      <a
+                        download="facebook-receipt.json"
+                        href={
+                          "data:application/json;charset=utf-8," +
+                          encodeURIComponent(
+                            JSON.stringify(row.delivery.receipt, null, 2),
+                          )
+                        }
+                      >
+                        Export receipt
+                      </a>
+                    </article>
+                  )}
+                </>
+              )}
+              {row.delivery && !row.snapshot.facebook && (
                 <p role="status">
                   {demo ? "Simulation" : "Staging"} / {row.delivery.status}{" "}
                   {row.delivery.reason}
                 </p>
               )}
+              {row.snapshot.facebook && row.delivery?.reason && (
+                <p role="alert">{row.delivery.reason}</p>
+              )}
+              {row.delivery?.status === "sending" && (
+                <div className="week">
+                  <p role="status">
+                    Delivery in progress. Refresh the queue in a few minutes.
+                  </p>
+                  {owner && stale(row.delivery, row.updated_at) && (
+                    <>
+                      <p>
+                        This delivery stopped responding. Releasing it never
+                        resends.
+                      </p>
+                      <Button onClick={() => settle(row, "release")}>
+                        Release stuck delivery
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
+              {owner &&
+                row.snapshot.facebook &&
+                row.delivery?.status === "uncertain" && (
+                  <div className="week">
+                    <p>
+                      Open {row.snapshot.facebook.name} on Facebook and look for
+                      this post, including recent activity. Then record what you
+                      found.
+                    </p>
+                    <div className="tools">
+                      <Button
+                        variant="outline"
+                        onClick={() => settle(row, "not_sent")}
+                      >
+                        Not on the Page
+                      </Button>
+                      <Button
+                        variant="outline"
+                        onClick={() => settle(row, "sent")}
+                      >
+                        Found on the Page
+                      </Button>
+                    </div>
+                  </div>
+                )}
               {remote && (
                 <p>
                   Post #{remote.id} / Revision{" "}

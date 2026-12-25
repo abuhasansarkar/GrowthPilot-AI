@@ -36,3 +36,7 @@ Local PASS on phase/p05 after P04 acceptance 1044669. 67 tests. [Evidence](evide
 ## P06 - Review and WordPress
 
 Local PASS on phase/p06 after accepted P05 at 9419604. 72 automated tests passed. [Evidence](evidence/P06/report.md). Live WordPress staging BLOCKED. Owner accepted P06 locally.
+
+## P07 - Facebook Page connection and delivery
+
+Local PASS on phase/p07 after P06 acceptance 0488072. 77 automated tests passed (48 unit, 15 integration, 14 browser). [Evidence](evidence/P07/report.md) and [owner check](testing.md#p07-owner-check). Live Facebook BLOCKED: no Meta app, test Page or authorized send. Instagram is export-only. Owner accepted P07 locally.

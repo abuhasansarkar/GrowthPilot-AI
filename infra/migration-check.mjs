@@ -43,6 +43,7 @@ INSERT INTO memberships(workspace_id,user_id,role) SELECT workspace_id,'test','o
   migrate("0007_studio");
   migrate("0008_reviews");
   migrate("0009_review_guards");
+  migrate("0010_social");
   sql(`INSERT INTO sites(workspace_id,url,locale,challenge) SELECT workspace_id,'https://example.test/','en-US','demo' FROM workspaces;
     INSERT INTO workspaces(workspace_id,name,timezone,locale,updated_at,organization_id)
     SELECT gen_random_uuid(),'Other brand','UTC','en-US',now(),id FROM organizations;`);
@@ -76,6 +77,16 @@ SELECT c.workspace_id,c.id,1,row_number() OVER()::int,m.id,'fixture','{}','[]' F
     );
   assert.equal(visible("test"), "2");
   assert.equal(visible("review"), "1");
+  sql(
+    `INSERT INTO social_connections(workspace_id,actor,simulated,page_id,page_name,scopes,health) VALUES ('${first}','test',true,'demo','Demo','{}','Disconnected')`,
+  );
+  const connectionCount = (actor, w) =>
+    sql(
+      `SET ROLE gp_runtime; SET app.actor='${actor}'; SET app.workspace_id='${w}'; SELECT count(*) FROM social_connections`,
+    );
+  assert.equal(connectionCount("review", first), "0");
+  assert.equal(connectionCount("test", second), "0");
+  assert.equal(connectionCount("test", first), "1");
   assert.equal(campaignCount("review", first), "0");
   sql("DELETE FROM memberships WHERE user_id='review'");
   assert.equal(visible("review"), "0");

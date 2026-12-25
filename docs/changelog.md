@@ -36,3 +36,9 @@ Owner accepted P05 locally.
 P06 adds assignment and approval history, threaded comments, HTML export, staging REST transport, local simulation, review invalidation and failure guards.
 
 Owner accepted P06 locally.
+
+P07 adds Facebook Page OAuth, scoped account picker, encrypted token storage, manual link and single-photo delivery, replay protection, caption and receipt export, health, disconnect and revoke.
+
+P07 also adds owner reconciliation of interrupted and uncertain Facebook deliveries, release of stuck WordPress deliveries, and accurate privacy, disconnect and deletion text.
+
+Owner accepted P07 locally.

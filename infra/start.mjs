@@ -19,6 +19,12 @@ function launch(args, keys) {
     "WP_STAGING_WORKSPACE",
     "WP_STAGING_WRITES",
     "SESSION_SECRET",
+    "META_APP_ID",
+    "META_APP_SECRET",
+    "META_TOKEN_KEY",
+    "META_TEST_WORKSPACE",
+    "META_TEST_PAGE_ID",
+    "META_TEST_SEND",
     "GOOGLE_CLIENT_ID",
     "GOOGLE_CLIENT_SECRET",
   ])
@@ -53,6 +59,12 @@ function startService(app) {
             "WP_STAGING_WORKSPACE",
             "WP_STAGING_WRITES",
             "SESSION_SECRET",
+            "META_APP_ID",
+            "META_APP_SECRET",
+            "META_TOKEN_KEY",
+            "META_TEST_WORKSPACE",
+            "META_TEST_PAGE_ID",
+
             "APP_URL",
             ...googleKeys,
           ]
@@ -60,6 +72,7 @@ function startService(app) {
       "API_URL",
       "DEMO_ENABLED",
       "LIVE_PUBLISH_ENABLED",
+      "META_TEST_SEND",
       "DATABASE_URL",
       "REDIS_URL",
     ],

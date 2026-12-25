@@ -1,0 +1,21 @@
+export type PageIdentity = { id: string; name: string; simulated: boolean };
+export type Receipt = {
+  page: PageIdentity;
+  remoteId: string;
+  permalink: string | null;
+  at: string;
+  kind: "photo" | "link";
+  simulated: boolean;
+};
+export type SocialState = {
+  revision: number;
+  configured: boolean;
+  demo: boolean;
+  enabled: boolean;
+  options: PageIdentity[];
+  page: PageIdentity | null;
+  health: string;
+  expires: string | null;
+  scopes: string[];
+  notice: string;
+};

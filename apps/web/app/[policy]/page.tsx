@@ -2,11 +2,11 @@ import { notFound } from "next/navigation";
 import { en } from "../en";
 const pages = {
   privacy:
-    "The public demo contains fictional profiles. The private workspace stores test account details, password hashes, sessions and team actions in local PostgreSQL. Anyone with local inbox access can read test links. Use a fictional email and a unique test password.",
+    "The public demo contains fictional profiles. The private workspace stores test account details, password hashes, sessions and team actions in local PostgreSQL. Anyone with local inbox access can read test links. Use a fictional email and a unique test password. Connecting a Facebook Page also stores the Page name and ID, granted scopes, expiry and encrypted access tokens in the same database.",
   disconnect:
-    "There are no live connections to revoke. This demo stores no WordPress or social access tokens.",
+    "In the Approval queue, Disconnect Page deletes the encrypted Facebook tokens held for that workspace. The Page name and ID remain in the connection and review records. Revoke Facebook access withdraws this app from the entire Facebook account, including other Pages. WordPress Application Passwords are never saved. Revoke them in your WordPress profile.",
   deletion:
-    "No provider data is collected in this preview. The demo records live in the local PostgreSQL volume. Contact the local project owner to request removal before sharing this environment.",
+    "Records live in the local PostgreSQL volume, including Facebook Page details, encrypted tokens and delivery receipts if you connected a Page. Disconnect the Page first to delete its tokens. Contact the local project owner to request removal before sharing this environment.",
 };
 export default async function Policy({
   params,

@@ -58,3 +58,9 @@ Follow P02 step 1. Open SEO audit. Expect four findings including Noindex on /qu
 2. Add a comment and reply. Confirm approval is disabled until Resolve. Approve selected. Simulate Create staging draft. Open simulated staging post and inspect headings and links. If a graphic is attached, inspect the image and alt. Simulate Publish on staging and verify the post ID stays unchanged. This is a local preview only.
 3. Try request changes, reject and revoke on separate items. Edit an approved unpublished version in Studio and wait for autosave. Refresh queue. Superseded reviews cannot send. Check activity history.
 4. Stop preview before pnpm verify. Run node infra/migration-check.mjs for reviewer isolation. Follow [staging instructions](providers.md#p06-wordpress-staging) only after live authorization.
+
+## P07 owner check
+
+Follow P05 through a saved Facebook variant and optionally attach a rights-confirmed graphic. Select Send for review. In the Facebook Page panel choose Connect simulated Page, then Harbor Wash. Check Page health, confirm the Page shown for the item, Submit selected and Approve selected. Reconnect to North Studio and confirm the wrong account warning. Reconnect Harbor Wash, then Simulate Facebook send. Confirm one labeled receipt, export its JSON and use Export caption. Try Disconnect Page, reconnect and test revocation only with the simulation. Stop preview before pnpm verify. See [Meta setup and live limitations](providers.md#p07-facebook-pages).
+
+The stuck delivery path needs an interrupted send, so it is covered by the browser suite. Compare the reconcile screenshots in docs/evidence/P07.

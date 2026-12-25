@@ -229,7 +229,7 @@ import {
   WpError,
   type Transport,
 } from "../packages/providers/wordpress";
-import { html } from "../packages/contracts/review";
+import { html, stale, accepts } from "../packages/contracts/review";
 const article = generate(campaign, 0);
 const target = {
   site: demoSite,
@@ -344,4 +344,124 @@ it("uploads the featured image, sets alt and publishes by remote ID only", async
     created,
   );
   expect(result.id).toBe(created.id);
+});
+
+import { vi } from "vitest";
+import { randomBytes } from "node:crypto";
+import {
+  checkPage,
+  fixtures,
+  post,
+  seal,
+  unseal,
+  scopes,
+  classify,
+  checkGrants,
+} from "../packages/providers/facebook";
+it("keeps encrypted Facebook grants bound to workspace and owner", () => {
+  const key = randomBytes(32);
+  const encrypted = seal({ page: "sensitive-value" }, "workspace|owner", key);
+  expect(encrypted).not.toContain("sensitive-value");
+  expect(unseal(encrypted, "workspace|owner", key)).toEqual({
+    page: "sensitive-value",
+  });
+  expect(() => unseal(encrypted, "another|owner", key)).toThrow();
+});
+it("distinguishes denied grants, expired credentials, account mismatch, invalid images and limits", async () => {
+  const [a, b] = fixtures();
+  expect(() => checkGrants([], [])).toThrow(/Denied scope/);
+  expect(() => checkGrants(scopes, [])).toThrow(/task/);
+  await expect(checkPage({ ...a!, expires: 1 }, a!)).rejects.toThrow(/Expired/);
+  await expect(checkPage(a!, b!)).rejects.toThrow(/Wrong account/);
+  expect(classify(400, 190)).toMatch(/Expired/);
+  expect(classify(429, 4)).toBe("Rate limited");
+  expect(classify(400, 324, true)).toBe("Rejected image");
+  const item = generate(campaign, 2);
+  await expect(
+    post(
+      a!,
+      a!,
+      {
+        ...item,
+        graphic: {
+          photo: "id",
+          logo: null,
+          layout: "wide",
+          zoom: 1,
+          x: 50,
+          y: 50,
+          alt: "Preview",
+          color: "#135246",
+        },
+      },
+      Buffer.from("invalid"),
+    ),
+  ).rejects.toThrow(/Rejected image/);
+  await expect(post(a!, a!, { ...item, channel: "Instagram" })).rejects.toThrow(
+    /Unsupported/,
+  );
+});
+it("normalizes the Graph link-post contract without contacting Meta", async () => {
+  const fetcher = vi.fn(async (url: string, init: RequestInit) => {
+    const path = new URL(url).pathname.split("/").slice(2).join("/");
+    const responses: Record<string, unknown> = {
+      "me/permissions": {
+        data: scopes.map((permission) => ({ permission, status: "granted" })),
+      },
+      "me/accounts": {
+        data: [
+          {
+            id: "123",
+            name: "Demo",
+            access_token: "fixture",
+            tasks: ["CREATE_CONTENT", "MANAGE", "MODERATE"],
+          },
+        ],
+      },
+      me: { id: "123" },
+      "123/feed": { id: "123_45" },
+      "123_45": { permalink_url: "https://www.facebook.com/123/posts/45" },
+    };
+    if (init.method === "POST")
+      expect((init.body as URLSearchParams).get("link")).toBe(
+        "https://harbor-wash.test/quote",
+      );
+    return Response.json(responses[path]);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  try {
+    const page = { id: "123", name: "Demo", simulated: false };
+    const receipt = await post(
+      { ...fixtures()[0]!, ...page },
+      page,
+      generate(campaign, 2),
+    );
+    expect(receipt.remoteId).toBe("123_45");
+    expect(receipt.permalink).toContain("/posts/45");
+    expect(
+      fetcher.mock.calls.filter(([, init]) => init.method === "POST"),
+    ).toHaveLength(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("releases only deliveries that have been sending for over five minutes", () => {
+  const now = Date.parse("2030-01-07T10:00:00Z");
+  const at = (minutes: number) => new Date(now - minutes * 60000).toISOString();
+  expect(stale({ status: "sending" }, at(1), now)).toBe(false);
+  expect(stale({ status: "sending" }, at(5), now)).toBe(false);
+  expect(stale({ status: "sending" }, at(6), now)).toBe(true);
+  expect(stale({ status: "uncertain" }, at(60), now)).toBe(false);
+  expect(stale(null, at(60), now)).toBe(false);
+});
+it("does not let a late provider result replace an owner decision", () => {
+  expect(accepts({ version: 4, delivery: { status: "sending" } }, 4)).toBe(
+    true,
+  );
+  expect(accepts({ version: 5, delivery: { status: "uncertain" } }, 4)).toBe(
+    true,
+  );
+  for (const status of ["paused", "published", "sending"] as const)
+    expect(accepts({ version: 6, delivery: { status } }, 4)).toBe(false);
 });

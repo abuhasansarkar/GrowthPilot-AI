@@ -186,7 +186,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P06/brand-" + width + ".png",
+      path: "docs/evidence/P07/brand-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -236,7 +236,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P06/seo-" + width + ".png",
+      path: "docs/evidence/P07/seo-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -286,7 +286,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P06/planner-" + width + ".png",
+      path: "docs/evidence/P07/planner-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -381,7 +381,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P06/studio-" + width + ".png",
+      path: "docs/evidence/P07/studio-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -447,7 +447,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P06/review-" + width + ".png",
+      path: "docs/evidence/P07/review-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -486,6 +486,154 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
     (await reviews()).find((r: { slot: number }) => r.slot === 0).delivery
       .status,
   ).toBe("published");
+  await facebook.click();
+  await p.getByRole("link", { name: "Send for review" }).click();
+  const fbRoot = "/v1/facebook/" + first;
+  const stateRequest = await p.request.post(fbRoot + "/start", {
+    headers,
+    data: { simulated: true },
+  });
+  const redirect = (await stateRequest.json()).url;
+  expect((await p.request.get(redirect, { maxRedirects: 0 })).status()).toBe(
+    303,
+  );
+  expect((await p.request.get(redirect, { maxRedirects: 0 })).status()).toBe(
+    400,
+  );
+  await button(p, "Connect simulated Page").click();
+  const harborPage = "Harbor Wash (simulated) / demo-0";
+  await button(p, harborPage).click();
+  await button(p, "Check Page health").click();
+  await expect(p.getByText("Healthy", { exact: true })).toBeVisible();
+  await button(p, "Submit selected").click();
+  await button(p, "Approve selected").click();
+  await expect(button(p, "Simulate Facebook send")).toBeVisible();
+  const fbReview = (await reviews())[0];
+  const send = () =>
+    p.request.post(base + "/reviews/facebook", {
+      headers,
+      data: { id: fbReview.id, version: fbReview.version, page: "demo-0" },
+    });
+  await button(p, "Reconnect simulated Page").click();
+  await button(p, "North Studio (simulated) / demo-1").click();
+  await expect(p.getByText(/Wrong account/)).toBeVisible();
+  expect((await send()).status()).toBe(409);
+  await button(p, "Reconnect simulated Page").click();
+  await button(p, harborPage).click();
+  await expect(button(p, "Simulate Facebook send")).toBeVisible();
+  // Simulate a process that stopped after committing the sending state.
+  const interrupt = async (id: string, minutes: number, delivery = {}) => {
+    const admin = new Pool({
+      connectionString: process.env.MIGRATION_DATABASE_URL,
+    });
+    try {
+      const result = await admin.query(
+        "UPDATE reviews SET delivery=$3::jsonb,version=version+1,updated_at=now()-make_interval(mins=>$4::int) WHERE id=$1 AND workspace_id=$2",
+        [
+          id,
+          first,
+          JSON.stringify({ ...delivery, status: "sending" }),
+          minutes,
+        ],
+      );
+      expect(result.rowCount).toBe(1);
+    } finally {
+      await admin.end();
+    }
+  };
+  const find = async (id: string) =>
+    (await reviews()).find((r: { id: string }) => r.id === id);
+  const reconcile = async (id: string, outcome: string, wid = first) =>
+    (
+      await p.request.post(root + "/" + wid + "/reviews/reconcile", {
+        headers,
+        data: { id, version: (await find(id)).version, outcome },
+      })
+    ).status();
+  await p.getByRole("button", { name: /^Facebook \/ v5 / }).click();
+  await interrupt(fbReview.id, 1);
+  await button(p, "Refresh queue").click();
+  await expect(p.getByText(/Delivery in progress/)).toBeVisible();
+  await expect(button(p, "Release stuck delivery")).toHaveCount(0);
+  expect(await reconcile(fbReview.id, "release")).toBe(409);
+  expect(await reconcile(fbReview.id, "not_sent")).toBe(409);
+  await interrupt(fbReview.id, 6);
+  expect(await reconcile(fbReview.id, "release", second)).toBe(404);
+  await button(p, "Refresh queue").click();
+  await button(p, "Release stuck delivery").click();
+  await expect(button(p, "Not on the Page")).toBeVisible();
+  await expect(button(p, "Simulate Facebook send")).toHaveCount(0);
+  expect((await send()).status()).toBe(409);
+  for (const width of [360, 768, 1440]) {
+    await p.setViewportSize({ width, height: 960 });
+    expect(
+      await p.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await p.screenshot({
+      path: "docs/evidence/P07/reconcile-" + width + ".png",
+      fullPage: true,
+    });
+    expect(
+      (await new AxeBuilder({ page: p }).analyze()).violations.map((v) => v.id),
+    ).toEqual([]);
+  }
+  await button(p, "Not on the Page").click();
+  await button(p, "Simulate Facebook send").click();
+  await expect(
+    p.getByRole("heading", { name: "Simulated receipt" }),
+  ).toBeVisible();
+  const receipt = (await reviews())[0].delivery.receipt;
+  expect(receipt.simulated).toBe(true);
+  const receiptFile = p.waitForEvent("download");
+  await p.getByRole("link", { name: "Export receipt" }).click();
+  expect((await receiptFile).suggestedFilename()).toBe("facebook-receipt.json");
+  expect(JSON.stringify(receipt)).not.toContain("Token");
+  expect(receipt.kind).toBe("photo");
+  expect(await (await send()).json()).toEqual(receipt);
+  expect(
+    (await reviews())[0].history.filter(
+      (e: { action: string }) => e.action === "facebook_send",
+    ),
+  ).toHaveLength(1);
+  expect(
+    (await (await p.request.get("/v1/facebook/" + second)).json()).page,
+  ).toBeNull();
+  for (const width of [360, 768, 1440]) {
+    await p.setViewportSize({ width, height: 960 });
+    expect(
+      await p.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await p.screenshot({
+      path: "docs/evidence/P07/facebook-" + width + ".png",
+      fullPage: true,
+    });
+    expect(
+      (await new AxeBuilder({ page: p }).analyze()).violations.map((v) => v.id),
+    ).toEqual([]);
+  }
+  await interrupt(fbReview.id, 6);
+  expect(await reconcile(fbReview.id, "release")).toBe(201);
+  expect(await reconcile(fbReview.id, "sent")).toBe(201);
+  const confirmed = await find(fbReview.id);
+  expect(confirmed.delivery.status).toBe("published");
+  expect(confirmed.delivery.receipt).toBeUndefined();
+  expect((await send()).status()).toBe(409);
+  expect(await reconcile(fbReview.id, "not_sent")).toBe(409);
+  const { remote } = (await find(created.id)).delivery;
+  await interrupt(created.id, 6, { remote });
+  expect(await reconcile(created.id, "release")).toBe(201);
+  expect((await find(created.id)).delivery).toMatchObject({
+    status: "uncertain",
+    remote: { id: remote.id },
+  });
+  expect(await reconcile(created.id, "not_sent")).toBe(409);
+  await button(p, "Disconnect Page").click();
+  await expect(p.getByText("Disconnected", { exact: true })).toBeVisible();
+  await button(p, "Connect simulated Page").click();
+  await button(p, harborPage).click();
+  await p.getByText("Revoke Facebook access").click();
+  await button(p, "Confirm revocation").click();
+  await expect(p.getByText("Revoked", { exact: true })).toBeVisible();
   await p.goto(plannerUrl);
   await button(p, "Duplicate campaign").click();
   await expect(p.getByLabel("Saved campaigns").locator("option")).toHaveCount(
@@ -544,7 +692,7 @@ test("private workspaces, invitations, tenant isolation and ownership", async ({
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P06/workspace-" + width + ".png",
+      path: "docs/evidence/P07/workspace-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -585,6 +733,14 @@ test("private workspaces, invitations, tenant isolation and ownership", async ({
     ).status(),
   ).toBe(403);
   expect((await post(editor, { action: "accept", token })).status()).toBe(403);
+  expect(
+    (
+      await editor.request.post(root + "/" + harbor + "/reviews/reconcile", {
+        headers,
+        data: { id: randomUUID(), version: 1, outcome: "release" },
+      })
+    ).status(),
+  ).toBe(403);
   expect(
     (
       await post(editor, { action: "invite", email: email(), role: "editor" })
@@ -755,7 +911,7 @@ test("Google button starts the redirect and cancellation preserves email sign-in
   await page.goto("/account");
   await expect(button(page, "Continue with Google")).toBeVisible();
   await page.screenshot({
-    path: "docs/evidence/P06/google-button-simulated.png",
+    path: "docs/evidence/P07/google-button-simulated.png",
     fullPage: true,
   });
   await button(page, "Continue with Google").click();
@@ -774,7 +930,7 @@ for (const width of [360, 768, 1440])
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await page.screenshot({
-      path: "docs/evidence/P06/account-" + width + ".png",
+      path: "docs/evidence/P07/account-" + width + ".png",
       fullPage: true,
     });
     expect(

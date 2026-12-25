@@ -16,6 +16,11 @@ import type { Request } from "express";
 import { randomUUID, createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { selected } from "./social";
+import {
+  post as sendPage,
+  FacebookError,
+} from "../../packages/providers/facebook";
 import { principal } from "./identity";
 import { member, scoped, audit, parse } from "./workspaces";
 import { settings } from "../../packages/providers";
@@ -25,6 +30,9 @@ import {
   submit,
   decision,
   unresolved,
+  reconcile,
+  stale,
+  accepts,
   type Auth,
   type Entry,
   type Review,
@@ -215,7 +223,28 @@ export class Reviews {
           ))
       )
         throw new ForbiddenException();
+      let facebook;
+      if (input.facebook) {
+        if (m.role !== "owner" || item.channel !== "Facebook" || target)
+          throw new ForbiddenException();
+        const account = await selected(
+          tx,
+          workspace_id,
+          actor.id,
+          input.facebook,
+        );
+        if (!account.simulated && new URL(item.cta).hostname.endsWith(".test"))
+          throw new ConflictException(
+            "Use a verified public CTA for live delivery.",
+          );
+        facebook = {
+          id: account.id,
+          name: account.name,
+          simulated: account.simulated,
+        };
+      }
       const snapshot = {
+        ...(facebook ? { facebook } : {}),
         item,
         target,
         time: campaign.brief.time,
@@ -240,6 +269,182 @@ export class Reviews {
         },
         select: { id: true },
       });
+    });
+  }
+  @Post("facebook")
+  async facebook(
+    @Req() req: Request,
+    @Param("wid") id: string,
+    @Body() raw: unknown,
+  ) {
+    const actor = await principal(req);
+    const input = parse(
+      z.strictObject({ id: z.uuid(), version: z.int(), page: z.string() }),
+      raw,
+    );
+    const job = await scoped(actor, id, async (tx) => {
+      if ((await member(tx, actor, id)).role !== "owner")
+        throw new ForbiddenException();
+      const r = await getRow(tx, id, input.id);
+      const { item, facebook } = r.snapshot;
+      if (
+        !facebook ||
+        input.page !== facebook.id ||
+        item.channel !== "Facebook" ||
+        r.state !== "approved"
+      )
+        throw new ConflictException(
+          "Wrong account or missing Facebook approval.",
+        );
+      if (r.delivery?.receipt) return { receipt: r.delivery.receipt };
+      if (
+        r.version !== input.version ||
+        (r.delivery && r.delivery.status !== "paused")
+      )
+        throw new ConflictException(
+          "Already attempted. Refresh and reconcile before resending.",
+        );
+      const account = await selected(tx, id, actor.id, facebook, true);
+      if (
+        !(await tx.memberships.count({
+          where: {
+            workspace_id: id,
+            id: r.reviewer,
+            role: { in: ["owner", "reviewer"] },
+          },
+        })) ||
+        !(await tx.brand_facts.count({
+          where: {
+            workspace_id: id,
+            id: item.claimSourceMap.service,
+            revision: item.sourceVersion,
+            state: "approved",
+          },
+        }))
+      )
+        throw new ConflictException("Review or source changed.");
+      if (
+        await tx.reviews.count({
+          where: {
+            workspace_id: id,
+            campaign_id: r.campaign_id,
+            slot: r.slot,
+            id: { not: r.id },
+            delivery: { path: ["status"], not: "paused" },
+          },
+        })
+      )
+        throw new ConflictException("Earlier delivery exists. Check history.");
+      const png = await graphic(tx, id, r);
+      await tx.reviews.update({
+        where: { id: r.id },
+        data: {
+          version: { increment: 1 },
+          updated_at: new Date(),
+          delivery: { status: "sending" },
+          history: [...r.history, event(actor.id, "facebook_send")],
+        },
+      });
+      return { account, facebook, item, png };
+    });
+    if (job.receipt) return job.receipt;
+    let delivery: Delivery;
+    try {
+      const receipt = await sendPage(
+        job.account!,
+        job.facebook!,
+        job.item!,
+        job.png,
+      );
+      delivery = { status: "published", receipt };
+    } catch (e) {
+      const reason =
+        e instanceof FacebookError
+          ? e.message
+          : "Unknown outcome. Check the Page before any further action.";
+      delivery = {
+        status: reason.startsWith("Unknown") ? "uncertain" : "paused",
+        reason,
+      };
+    }
+    await scoped(actor, id, async (tx) => {
+      const r = await getRow(tx, id, input.id);
+      await tx.reviews.update({
+        where: { id: r.id },
+        data: {
+          ...(accepts(r, input.version + 1) ? { delivery } : {}),
+          updated_at: new Date(),
+          version: { increment: 1 },
+          history: [
+            ...r.history,
+            event(
+              actor.id,
+              delivery.receipt?.simulated
+                ? "simulated_receipt"
+                : "facebook_" + delivery.status,
+              delivery.reason ?? delivery.receipt?.remoteId,
+            ),
+          ],
+        },
+      });
+    });
+    return delivery.receipt ?? { reason: delivery.reason };
+  }
+  @Post("reconcile")
+  async reconcile(
+    @Req() req: Request,
+    @Param("wid") id: string,
+    @Body() raw: unknown,
+  ) {
+    const actor = await principal(req),
+      input = parse(reconcile, raw);
+    return scoped(actor, id, async (tx) => {
+      if ((await member(tx, actor, id)).role !== "owner")
+        throw new ForbiddenException();
+      const r = await getRow(tx, id, input.id);
+      const release = input.outcome === "release";
+      if (
+        r.version !== input.version ||
+        (release
+          ? !stale(r.delivery, r.updated_at)
+          : !r.snapshot.facebook || r.delivery?.status !== "uncertain")
+      )
+        throw new ConflictException(
+          "Delivery is still running or already reconciled. Refresh the queue.",
+        );
+      const delivery: Delivery = {
+        ...(r.delivery?.remote ? { remote: r.delivery.remote } : {}),
+        ...(release
+          ? {
+              status: "uncertain",
+              reason:
+                "Delivery was interrupted. Inspect the destination before any further action.",
+            }
+          : input.outcome === "sent"
+            ? {
+                status: "published",
+                reason:
+                  "Owner confirmed by manual inspection. No provider receipt.",
+              }
+            : {
+                status: "paused",
+                reason: "Owner confirmed the post is not on the Page.",
+              }),
+      };
+      await tx.reviews.update({
+        where: { id: r.id },
+        data: {
+          delivery,
+          version: { increment: 1 },
+          updated_at: new Date(),
+          history: [
+            ...r.history,
+            event(actor.id, "reconcile_" + input.outcome, delivery.reason),
+          ],
+        },
+      });
+      await audit(tx, actor, id, "reconcile_" + input.outcome, r.id);
+      return { ok: true };
     });
   }
   @Post()
@@ -428,7 +633,7 @@ export class Reviews {
       await tx.reviews.update({
         where: { id: r.id },
         data: {
-          delivery,
+          ...(accepts(current, input.version + 1) ? { delivery } : {}),
           version: { increment: 1 },
           updated_at: new Date(),
           history: [

@@ -15,8 +15,14 @@ export function settings(
   source: Record<string, string | undefined> = process.env,
 ) {
   const env = config.parse(source);
-  if (env.LIVE_PUBLISH_ENABLED || (env.APP_ENV !== "local" && env.DEMO_ENABLED))
-    throw Error("P00 rejects live publishing and nonlocal demos");
+  if (
+    (env.LIVE_PUBLISH_ENABLED &&
+      (env.DEMO_ENABLED ||
+        env.APP_ENV !== "local" ||
+        source.META_TEST_SEND !== "true")) ||
+    (env.APP_ENV !== "local" && env.DEMO_ENABLED)
+  )
+    throw Error("Live access requires isolated local test mode without demos");
   return env;
 }
 export function demoDestinations(env: ReturnType<typeof settings>) {

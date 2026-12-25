@@ -47,3 +47,7 @@ Install locked dependencies, run pnpm migrate and pnpm generate, then start the 
 ## P06 Approval queue and WordPress
 
 Run pnpm migrate and pnpm generate before building. Open [Workspace](http://127.0.0.1:3000/workspace), select a saved Studio item and Send for review. Check the local simulation before submitting a WordPress article. See [manual tests](docs/testing.md#p06-owner-check), [staging configuration](docs/providers.md#p06-wordpress-staging) and [evidence](docs/evidence/P06/report.md).
+
+## P07 Facebook Page
+
+Run pnpm migrate and pnpm generate. In [Workspace](http://127.0.0.1:3000/workspace), open Approval queue for connection management. To submit an item, open a saved Facebook variant in Studio and choose Send for review. Follow [local steps](docs/testing.md#p07-owner-check) and [provider setup](docs/providers.md#p07-facebook-pages). [Evidence](docs/evidence/P07/report.md). Instagram remains export-only.

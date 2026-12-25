@@ -31,6 +31,9 @@ export const submit = z.strictObject({
   slot: z.int().nonnegative(),
   reviewer: z.uuid().optional(),
   target: destination.nullable(),
+  facebook: z
+    .strictObject({ id: z.string(), name: z.string(), simulated: z.boolean() })
+    .optional(),
 });
 export const decision = z.strictObject({
   id: z.uuid(),
@@ -48,6 +51,11 @@ export const decision = z.strictObject({
   text: z.string().trim().max(1200).optional(),
   parent: z.uuid().optional(),
   auth: auth.optional(),
+});
+export const reconcile = z.strictObject({
+  id: z.uuid(),
+  version: z.int(),
+  outcome: z.enum(["release", "not_sent", "sent"]),
 });
 export type Entry = {
   id: string;
@@ -69,10 +77,30 @@ export type Delivery = {
   status:
     "sending" | "paused" | "conflict" | "uncertain" | "draft" | "published";
   remote?: Remote;
+  receipt?: import("./social").Receipt;
   reason?: string;
 };
+// Provider calls are bounded well below this window.
+export function stale(
+  delivery: Pick<Delivery, "status"> | null,
+  updated: string | Date,
+  now = Date.now(),
+) {
+  return (
+    delivery?.status === "sending" &&
+    now - new Date(updated).getTime() > 5 * 60000
+  );
+}
+// A late provider result must not replace a decision made after its attempt.
+export function accepts(
+  row: { version: number; delivery: Pick<Delivery, "status"> | null },
+  attempt: number,
+) {
+  return row.version === attempt || row.delivery?.status === "uncertain";
+}
 export type Review = {
   id: string;
+  updated_at: string | Date;
   campaign_id: string;
   slot: number;
   revision: number;
@@ -85,6 +113,7 @@ export type Review = {
   snapshot: {
     item: Item;
     target: Target | null;
+    facebook?: import("./social").PageIdentity;
     time: string;
     timezone: string;
     author: string;

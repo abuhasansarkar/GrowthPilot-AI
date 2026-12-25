@@ -125,7 +125,12 @@ async function sessionInfo(headers: Headers) {
         [s.session.id],
       )
     ).rowCount;
-  return { user: s.user, google: social, challenge: !!challenge };
+  return {
+    user: s.user,
+    sessionId: s.session.id,
+    google: social,
+    challenge: !!challenge,
+  };
 }
 const handle = toNodeHandler(auth);
 const allowed =
@@ -189,6 +194,11 @@ export async function principal(req: Request) {
   const headers = fromNodeHeaders(req.headers);
   const session = await sessionInfo(headers);
   if (!session || session.challenge) throw new UnauthorizedException();
-  return { ...session.user, google: session.google, headers };
+  return {
+    ...session.user,
+    sessionId: session.sessionId,
+    google: session.google,
+    headers,
+  };
 }
 export type Actor = Awaited<ReturnType<typeof principal>>;

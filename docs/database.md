@@ -38,3 +38,7 @@ Composite campaign foreign keys, forced RLS, owner/editor membership, SELECT and
 ## 0008_reviews and 0009_review_guards
 
 Reviews reference a specific composite workspace, campaign and studio revision. A unique slot key prevents resubmission. Forced RLS limits assigned reviewers to their own records and attached images. Owners and editors have workspace access. Removing the membership immediately removes access. Runtime can update state, history, delivery, version and timestamp only. Database triggers supersede active reviews on campaign or content change, preserve published history and refuse edits during sending. PostgreSQL backup checks include reviews. No WordPress credentials are stored.
+
+## Migration 0010_social
+
+social_connections has one row per workspace, restricted to owners by forced RLS. Stores Page identity, actor, encrypted grant, scopes, expiry, health, timestamps and optimistic revision. Disconnect clears the encrypted grant and retains status. Revocation also requests provider-side removal. Reviews retain the pinned destination and delivery receipt even after disconnect. Restore comparisons include connections. Preserve the external encryption key for restoration. Rotate by disconnecting, rotating and reconnecting under operator supervision.

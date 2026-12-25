@@ -56,3 +56,11 @@ Under /v1/workspaces/:wid/campaigns/:cid/studio, authenticated owner/editor GET 
 ## Reviews
 
 GET /v1/workspaces/:wid/reviews lists permitted rows, role and connection options. GET /:rid/image beneath this route renders the authorized attachment privately. POST /connect checks a session-only Application Password or local simulation. POST /submit binds campaign, revision, slot, optional reviewer membership and destination. POST to the collection requires id, version and action. Supported actions are comment, resolve, changes_requested, approve, reject, revoke, draft and publish. A parent identifies the thread. Only assigned owner/reviewer can decide. Owner controls delivery. Refresh after every action and inspect delivery.status even after HTTP success. Conflicts return 409 or a stored conflict outcome.
+
+## Facebook Page connections
+
+Owner-only POST /v1/facebook/:wid/start takes simulated plus optional campaign and slot. Follow the returned authorization URL. GET /v1/facebook/callback consumes the returned state once and redirects to the workspace queue. GET /v1/facebook/:wid returns redacted health, scopes, expiration, options and revision. POST there takes action (select, health, disconnect, revoke), page and revision. Revoke affects the entire Meta app grant.
+
+POST /v1/workspaces/:wid/reviews/submit optionally includes facebook identity (id, name, simulated). The server obtains authoritative details from the connection. POST /v1/workspaces/:wid/reviews/facebook takes id, version and page. A successful replay returns the stored receipt. Inspect receipt or reason after each request. A sending or uncertain result must be reconciled before retry. There is no implicit send on approval.
+
+Owner-only POST /v1/workspaces/:wid/reviews/reconcile takes id, version and outcome. release requires a delivery that has been sending for over five minutes and marks it uncertain. not_sent and sent apply only to an uncertain Facebook delivery and set paused or published. Other states or a stale version return 409.
