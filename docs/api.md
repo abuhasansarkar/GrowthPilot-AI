@@ -52,3 +52,7 @@ Owner/editor GET /v1/workspaces/:wid/campaigns returns workspace briefs, typed d
 ## Content Studio
 
 Under /v1/workspaces/:wid/campaigns/:cid/studio, authenticated owner/editor GET returns the campaign and revision history. POST {revision,campaignRevision} generates a pack. Include snapshot for edits or restore. Invalid input returns 400, inaccessible campaign 404, stale write or missing source evidence 409. POST /assets accepts multipart image and rights=true. POST /render accepts photo and optional logo IDs, color, layout, alt, x, y and zoom. Returns private PNG bytes. GET /demo/source and /demo/cta return local fixture text with demo mode enabled.
+
+## Reviews
+
+GET /v1/workspaces/:wid/reviews lists permitted rows, role and connection options. GET /:rid/image beneath this route renders the authorized attachment privately. POST /connect checks a session-only Application Password or local simulation. POST /submit binds campaign, revision, slot, optional reviewer membership and destination. POST to the collection requires id, version and action. Supported actions are comment, resolve, changes_requested, approve, reject, revoke, draft and publish. A parent identifies the thread. Only assigned owner/reviewer can decide. Owner controls delivery. Refresh after every action and inspect delivery.status even after HTTP success. Conflicts return 409 or a stored conflict outcome.

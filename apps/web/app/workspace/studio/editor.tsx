@@ -177,6 +177,20 @@ export function Editor({ wid, cid }: { wid: string; cid: string }) {
             >
               Undo
             </Button>
+            {!pending && (
+              <a
+                href={
+                  "/workspace/reviews/" +
+                  wid +
+                  "?campaign=" +
+                  cid +
+                  "&slot=" +
+                  index
+                }
+              >
+                Send for review
+              </a>
+            )}
             <Button disabled={pending || !!problem} onClick={download}>
               Export Markdown
             </Button>

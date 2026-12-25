@@ -265,6 +265,14 @@ export function Dashboard({ user }: { user: User }) {
                   >
                     Open Brand Hub <span aria-hidden>→</span>
                   </a>
+                  {current.role !== "viewer" && (
+                    <a
+                      className="mt-4 block font-semibold underline"
+                      href={"/workspace/reviews/" + current.id}
+                    >
+                      Approval queue
+                    </a>
+                  )}
                   {["owner", "editor"].includes(current.role) && (
                     <a
                       className="mt-4 block font-semibold underline"

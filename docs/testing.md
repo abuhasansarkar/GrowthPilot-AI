@@ -51,3 +51,10 @@ Follow P02 step 1. Open SEO audit. Expect four findings including Noindex on /qu
 3. Compare the prior version. Restore entire version creates a new pack revision. Regenerate selected shows a proposal, which you can discard. Test Shorten, Tone, Spanish template, tags, folder and ideas. Use Export Markdown for the selected saved item.
 4. Under Graphics & image rights, confirm rights for images you control. Upload a static PNG, JPEG or WebP under 5 MB and 16 MP. Enter alt text. Adjust crop, focal position, logo and color. Switch Wide and Square. Download PNG or Attach graphic. Reopen the panel after saving.
 5. Run pnpm verify with preview stopped. The browser test uses a synthetic color swatch. No live publishing, storage service or paid model is required.
+
+## P06 owner check
+
+1. Follow P05 through a saved WordPress article. Open Send for review. Use Local simulation, Check connection, choose Guides and Services, then select the article and assign yourself. Select Submit selected. For an unsupported CMS skip the connection and use Export HTML.
+2. Add a comment and reply. Confirm approval is disabled until Resolve. Approve selected. Simulate Create staging draft. Open simulated staging post and inspect headings and links. If a graphic is attached, inspect the image and alt. Simulate Publish on staging and verify the post ID stays unchanged. This is a local preview only.
+3. Try request changes, reject and revoke on separate items. Edit an approved unpublished version in Studio and wait for autosave. Refresh queue. Superseded reviews cannot send. Check activity history.
+4. Stop preview before pnpm verify. Run node infra/migration-check.mjs for reviewer isolation. Follow [staging instructions](providers.md#p06-wordpress-staging) only after live authorization.

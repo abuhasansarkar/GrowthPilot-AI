@@ -32,3 +32,7 @@ Owner accepted P04 locally.
 P05 adds source-backed content packs, revision checks, template transformations, Markdown export, graphics uploads and private PNG rendering.
 
 Owner accepted P05 locally.
+
+P06 adds assignment and approval history, threaded comments, HTML export, staging REST transport, local simulation, review invalidation and failure guards.
+
+Owner accepted P06 locally.

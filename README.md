@@ -43,3 +43,7 @@ Apply pnpm migrate and pnpm generate. In [Workspace](http://127.0.0.1:3000/works
 ## P05 Content Studio
 
 Install locked dependencies, run pnpm migrate and pnpm generate, then start the app. In [Workspace](http://127.0.0.1:3000/workspace) open Campaign planner and choose an active plan with a verified website offer. Select Open Content Studio. See [manual checks](docs/testing.md#p05-owner-check) and [report](docs/evidence/P05/report.md).
+
+## P06 Approval queue and WordPress
+
+Run pnpm migrate and pnpm generate before building. Open [Workspace](http://127.0.0.1:3000/workspace), select a saved Studio item and Send for review. Check the local simulation before submitting a WordPress article. See [manual tests](docs/testing.md#p06-owner-check), [staging configuration](docs/providers.md#p06-wordpress-staging) and [evidence](docs/evidence/P06/report.md).

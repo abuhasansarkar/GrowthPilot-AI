@@ -1,0 +1,443 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Param,
+  Body,
+  Req,
+  Header,
+  StreamableFile,
+  ConflictException,
+  ForbiddenException,
+  BadRequestException,
+  NotFoundException,
+} from "@nestjs/common";
+import type { Request } from "express";
+import { randomUUID, createHash } from "node:crypto";
+import type { Prisma } from "@prisma/client";
+import { z } from "zod";
+import { principal } from "./identity";
+import { member, scoped, audit, parse } from "./workspaces";
+import { settings } from "../../packages/providers";
+import { renderGraphic } from "../../packages/providers/graphics";
+import {
+  auth,
+  submit,
+  decision,
+  unresolved,
+  type Auth,
+  type Entry,
+  type Review,
+  type Delivery,
+} from "../../packages/contracts/review";
+import {
+  catalog,
+  deliver,
+  simulated,
+  transport,
+  demoSite,
+  WpError,
+} from "../../packages/providers/wordpress";
+import { pack } from "../../packages/contracts/studio";
+import type { Snapshot } from "../../packages/contracts/planner";
+type Tx = Prisma.TransactionClient;
+const staging = (id: string) =>
+  process.env.WP_STAGING_WORKSPACE === id
+    ? (process.env.WP_STAGING_ORIGIN ?? "")
+    : "";
+function destination(id: string, a: Auth) {
+  const site =
+    a.mode === "demo" && settings().DEMO_ENABLED
+      ? demoSite
+      : a.mode === "staging"
+        ? staging(id)
+        : "";
+  if (!site) throw new ForbiddenException("Staging is not configured.");
+  return site;
+}
+function event(
+  actor: string,
+  action: string,
+  text = "",
+  parent: string | null = null,
+): Entry {
+  return {
+    id: randomUUID(),
+    actor,
+    action,
+    text,
+    parent,
+    at: new Date().toISOString(),
+  };
+}
+async function getRow(tx: Tx, workspace_id: string, id: string) {
+  const row = await tx.reviews.findFirst({ where: { id, workspace_id } });
+  if (!row) throw new NotFoundException();
+  return row as unknown as Review;
+}
+async function graphic(tx: Tx, wid: string, r: Review) {
+  const g = r.snapshot.item.graphic;
+  if (!g) return;
+  const assets = await tx.studio_assets.findMany({
+    where: {
+      workspace_id: wid,
+      campaign_id: r.campaign_id,
+      id: { in: r.snapshot.item.assetIds },
+      rights: true,
+    },
+  });
+  const photo = assets.find((a) => a.id === g.photo),
+    logo = assets.find((a) => a.id === g.logo);
+  if (!photo || (g.logo && !logo))
+    throw new ConflictException("Missing image rights.");
+  return renderGraphic(g, photo.image, logo?.image);
+}
+@Controller("v1/workspaces/:wid/reviews")
+export class Reviews {
+  @Get()
+  @Header("Cache-Control", "private, no-store")
+  async read(@Req() req: Request, @Param("wid") id: string) {
+    const actor = await principal(req);
+    return scoped(actor, id, async (tx) => {
+      const m = await member(tx, actor, id);
+      if (m.role === "viewer") throw new ForbiddenException();
+      const reviewers =
+        m.role === "owner"
+          ? await tx.memberships.findMany({
+              where: { workspace_id: id, role: { in: ["owner", "reviewer"] } },
+              select: { id: true, user: { select: { email: true } } },
+            })
+          : [];
+      return {
+        role: m.role,
+        membership: m.id,
+        reviewers: reviewers.map((x) => ({ id: x.id, email: x.user.email })),
+        demo: settings().DEMO_ENABLED,
+        staging: m.role === "owner" ? staging(id) : "",
+        rows: await tx.reviews.findMany({
+          where: { workspace_id: id },
+          orderBy: { updated_at: "desc" },
+        }),
+      };
+    });
+  }
+  @Get(":rid/image")
+  @Header("Cache-Control", "private, no-store")
+  async image(
+    @Req() req: Request,
+    @Param("wid") id: string,
+    @Param("rid") rid: string,
+  ) {
+    const actor = await principal(req);
+    return scoped(actor, id, async (tx) => {
+      await member(tx, actor, id);
+      const png = await graphic(
+        tx,
+        id,
+        await getRow(tx, id, parse(z.uuid(), rid)),
+      );
+      if (!png) throw new NotFoundException();
+      return new StreamableFile(png, { type: "image/png" });
+    });
+  }
+  @Post("connect")
+  async connect(
+    @Req() req: Request,
+    @Param("wid") id: string,
+    @Body() raw: unknown,
+  ) {
+    const actor = await principal(req),
+      a = parse(auth, raw);
+    await scoped(actor, id, async (tx) => {
+      if ((await member(tx, actor, id)).role !== "owner")
+        throw new ForbiddenException();
+    });
+    const site = destination(id, a);
+    try {
+      return await catalog(
+        site,
+        a.mode === "demo" ? simulated() : transport(site, a),
+      );
+    } catch {
+      throw new BadRequestException(
+        "Check HTTPS staging URL, dedicated author, REST permissions and Application Password.",
+      );
+    }
+  }
+  @Post("submit")
+  async start(
+    @Req() req: Request,
+    @Param("wid") workspace_id: string,
+    @Body() raw: unknown,
+  ) {
+    const actor = await principal(req),
+      input = parse(submit, raw);
+    return scoped(actor, workspace_id, async (tx) => {
+      const m = await member(tx, actor, workspace_id);
+      if (
+        !["owner", "editor"].includes(m.role) ||
+        (m.role !== "owner" && (input.reviewer || input.target))
+      )
+        throw new ForbiddenException();
+      const reviewer = await tx.memberships.findFirst({
+        where: {
+          workspace_id,
+          ...(input.reviewer
+            ? { id: input.reviewer, role: { in: ["owner", "reviewer"] } }
+            : { role: "owner" }),
+        },
+      });
+      if (!reviewer)
+        throw new BadRequestException("Select a current reviewer.");
+      const where = { workspace_id, campaign_id: input.campaign };
+      const version = await tx.studio_versions.findFirst({
+        where,
+        orderBy: { revision: "desc" },
+        include: { campaigns: true },
+      });
+      if (
+        !version ||
+        version.revision !== input.revision ||
+        version.campaign_revision !== version.campaigns.revision
+      )
+        throw new ConflictException("Refresh Studio before submitting.");
+      const campaign = version.campaigns.snapshot as Snapshot;
+      const item = pack.parse(version.snapshot).items[input.slot];
+      if (!item || campaign.cancelled) throw new BadRequestException();
+      const target = input.target;
+      if (
+        target &&
+        (item.channel !== "WordPress" ||
+          !target.site ||
+          !(
+            target.site === staging(workspace_id) ||
+            (target.site === demoSite && settings().DEMO_ENABLED)
+          ))
+      )
+        throw new ForbiddenException();
+      const snapshot = {
+        item,
+        target,
+        time: campaign.brief.time,
+        timezone: campaign.brief.timezone,
+        author: version.author,
+      };
+      const hash = createHash("sha256")
+        .update(JSON.stringify([version.hash, input.slot, snapshot]))
+        .digest("hex");
+      const key = { ...where, revision: version.revision, slot: input.slot };
+      if (await tx.reviews.findFirst({ where: key }))
+        throw new ConflictException(
+          "Already submitted. Save a new Studio revision to resubmit.",
+        );
+      return tx.reviews.create({
+        data: {
+          ...key,
+          reviewer: reviewer.id,
+          snapshot,
+          hash,
+          history: [event(actor.id, "submitted")],
+        },
+        select: { id: true },
+      });
+    });
+  }
+  @Post()
+  async act(
+    @Req() req: Request,
+    @Param("wid") id: string,
+    @Body() raw: unknown,
+  ) {
+    const actor = await principal(req),
+      input = parse(decision, raw),
+      op = input.action;
+    const task = await scoped(actor, id, async (tx) => {
+      const m = await member(tx, actor, id),
+        r = await getRow(tx, id, input.id);
+      const owner = m.role === "owner",
+        assigned = r.reviewer === m.id && (owner || m.role === "reviewer");
+      if (
+        r.version !== input.version ||
+        r.delivery?.status === "sending" ||
+        r.delivery?.status === "published" ||
+        !["in_review", "approved"].includes(r.state)
+      )
+        throw new ConflictException(
+          "Review changed or closed. Refresh the queue.",
+        );
+      const note = event(actor.id, op, input.text, input.parent);
+      const history = [...r.history, note];
+      const update = {
+        history,
+        version: { increment: 1 },
+        updated_at: new Date(),
+      };
+      if (op === "draft" || op === "publish") {
+        if (
+          !owner ||
+          !input.auth ||
+          r.state !== "approved" ||
+          !r.snapshot.target ||
+          unresolved(r.history).length
+        )
+          throw new ForbiddenException();
+        const site = destination(id, input.auth);
+        if (
+          site !== r.snapshot.target.site ||
+          (input.auth.mode === "staging" &&
+            process.env.WP_STAGING_WRITES !== "true")
+        )
+          throw new ForbiddenException(
+            "Staging writes disabled or destination mismatch.",
+          );
+        if (
+          !(await tx.memberships.count({
+            where: {
+              workspace_id: id,
+              id: r.reviewer,
+              role: { in: ["owner", "reviewer"] },
+            },
+          }))
+        )
+          throw new ConflictException(
+            "Reviewer access changed. Obtain a new approval.",
+          );
+        if (
+          input.auth.mode === "staging" &&
+          new URL(r.snapshot.item.source).hostname.endsWith(".test")
+        )
+          throw new ConflictException(
+            "Use verified live source URLs for staging.",
+          );
+        const remote = r.delivery?.remote;
+        if (
+          (op === "publish") !== !!remote ||
+          (r.delivery && !["draft", "paused"].includes(r.delivery.status))
+        )
+          throw new ConflictException(
+            "Inspect the existing delivery before retrying.",
+          );
+        if (
+          await tx.reviews.count({
+            where: {
+              workspace_id: id,
+              campaign_id: r.campaign_id,
+              slot: r.slot,
+              id: { not: r.id },
+              OR: [
+                { delivery: { path: ["status"], not: "paused" } },
+                { delivery: { path: ["remote", "id"], gt: 0 } },
+              ],
+            },
+          })
+        )
+          throw new ConflictException(
+            "An earlier version has a delivery. Reconcile before resending.",
+          );
+        const source = r.snapshot.item;
+        if (
+          !(await tx.brand_facts.count({
+            where: {
+              workspace_id: id,
+              id: source.claimSourceMap.service,
+              state: "approved",
+              revision: source.sourceVersion,
+            },
+          }))
+        )
+          throw new ConflictException(
+            "Service approval changed. Rebuild the campaign.",
+          );
+        const png = op === "draft" ? await graphic(tx, id, r) : undefined;
+        await tx.reviews.update({
+          where: { id: r.id },
+          data: { ...update, delivery: { ...r.delivery, status: "sending" } },
+        });
+        return {
+          r,
+          site,
+          remote,
+          png,
+          a: input.auth,
+          target: r.snapshot.target,
+        };
+      }
+      let state = r.state;
+      if (op === "comment" || op === "resolve") {
+        if (!owner && m.role !== "editor" && !assigned)
+          throw new ForbiddenException();
+        if (
+          r.state !== "in_review" ||
+          (op === "comment" && !input.text) ||
+          (op === "resolve" && !input.parent) ||
+          (input.parent &&
+            !unresolved(r.history).some((e) => e.id === input.parent))
+        )
+          throw new ConflictException("Choose an open comment thread.");
+      } else if (op === "revoke") {
+        if (r.state !== "approved" || (!owner && !assigned))
+          throw new ForbiddenException();
+        state = "revoked";
+      } else {
+        if (!assigned || r.state !== "in_review")
+          throw new ForbiddenException(
+            "Only the assigned reviewer can decide.",
+          );
+        if (op === "approve" && unresolved(r.history).length)
+          throw new ConflictException("Resolve all comments first.");
+        state =
+          op === "approve"
+            ? "approved"
+            : op === "reject"
+              ? "rejected"
+              : "changes_requested";
+      }
+      await tx.reviews.update({
+        where: { id: r.id },
+        data: { ...update, state },
+      });
+      await audit(tx, actor, id, "review_" + op, r.id);
+    });
+    if (!task) return { ok: true };
+    const { r, site, remote, png, a, target } = task;
+    let delivery: Delivery;
+    try {
+      const call =
+        a.mode === "demo"
+          ? simulated(
+              r.snapshot.item,
+              target,
+              remote,
+              parseInt(r.id.slice(0, 7), 16) + 1,
+            )
+          : transport(site, a);
+      const result = await deliver(call, target, r.snapshot.item, remote, png);
+      delivery = { status: remote ? "published" : "draft", remote: result };
+    } catch (e) {
+      delivery = {
+        ...(remote ? { remote } : {}),
+        status: e instanceof WpError ? e.status : "uncertain",
+        reason:
+          e instanceof WpError
+            ? e.message
+            : "Unknown outcome. Inspect staging. Automatic retry blocked.",
+      };
+    }
+    return scoped(actor, id, async (tx) => {
+      const current = await getRow(tx, id, r.id);
+      await tx.reviews.update({
+        where: { id: r.id },
+        data: {
+          delivery,
+          version: { increment: 1 },
+          updated_at: new Date(),
+          history: [
+            ...current.history,
+            event(actor.id, delivery.status, delivery.reason),
+          ],
+        },
+      });
+      return { ok: true };
+    });
+  }
+}

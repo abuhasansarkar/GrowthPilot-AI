@@ -32,3 +32,7 @@ Local PASS on phase/p04 after P03 acceptance 6894607. 65 tests passed. Paid extr
 ## P05 - Content Studio and graphics
 
 Local PASS on phase/p05 after P04 acceptance 1044669. 67 tests. [Evidence](evidence/P05/report.md). English/Spanish template rewrites only, no free-form translation or live claim verification. Owner accepted P05 locally.
+
+## P06 - Review and WordPress
+
+Local PASS on phase/p06 after accepted P05 at 9419604. 72 automated tests passed. [Evidence](evidence/P06/report.md). Live WordPress staging BLOCKED. Owner accepted P06 locally.

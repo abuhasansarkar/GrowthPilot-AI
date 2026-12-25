@@ -309,8 +309,31 @@ model studio_versions {
   snapshot          Json
   hash              String
   created_at        DateTime  @default(now()) @db.Timestamptz(6)
+  reviews           reviews[]
   user              user      @relation(fields: [author], references: [id], onDelete: NoAction, onUpdate: NoAction)
   campaigns         campaigns @relation(fields: [workspace_id, campaign_id], references: [workspace_id, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([workspace_id, campaign_id, revision])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model reviews {
+  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id    String          @db.Uuid
+  campaign_id     String          @db.Uuid
+  revision        Int
+  slot            Int
+  reviewer        String          @db.Uuid
+  hash            String
+  snapshot        Json
+  history         Json
+  state           String          @default("in_review")
+  version         Int             @default(1)
+  delivery        Json?
+  updated_at      DateTime        @default(now()) @db.Timestamptz(6)
+  studio_versions studio_versions @relation(fields: [workspace_id, campaign_id, revision], references: [workspace_id, campaign_id, revision], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([workspace_id, campaign_id, revision, slot])
+  @@index([workspace_id, state, updated_at], map: "review_queue")
 }

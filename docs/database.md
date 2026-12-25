@@ -34,3 +34,7 @@ Forced RLS restricts campaign rows to owners and editors in the current workspac
 ## Migration 0007_studio
 
 Composite campaign foreign keys, forced RLS, owner/editor membership, SELECT and INSERT only for runtime. studio_versions stores an immutable pack, SHA-256 digest including local time and timezone, campaign revision, author and timestamp. Restoring appends a version. studio_assets stores normalized PNG bytes, author, mandatory rights flag and creation time. Backups compare versions and image checksums. UI reads the newest 30 versions. Uploaded but unattached assets remain stored. Plan limits and retention before production.
+
+## 0008_reviews and 0009_review_guards
+
+Reviews reference a specific composite workspace, campaign and studio revision. A unique slot key prevents resubmission. Forced RLS limits assigned reviewers to their own records and attached images. Owners and editors have workspace access. Removing the membership immediately removes access. Runtime can update state, history, delivery, version and timestamp only. Database triggers supersede active reviews on campaign or content change, preserve published history and refuse edits during sending. PostgreSQL backup checks include reviews. No WordPress credentials are stored.

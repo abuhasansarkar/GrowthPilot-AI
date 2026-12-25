@@ -41,6 +41,8 @@ INSERT INTO memberships(workspace_id,user_id,role) SELECT workspace_id,'test','o
   migrate("0005_seo");
   migrate("0006_campaigns");
   migrate("0007_studio");
+  migrate("0008_reviews");
+  migrate("0009_review_guards");
   sql(`INSERT INTO sites(workspace_id,url,locale,challenge) SELECT workspace_id,'https://example.test/','en-US','demo' FROM workspaces;
     INSERT INTO workspaces(workspace_id,name,timezone,locale,updated_at,organization_id)
     SELECT gen_random_uuid(),'Other brand','UTC','en-US',now(),id FROM organizations;`);
@@ -63,6 +65,20 @@ INSERT INTO memberships(workspace_id,user_id,role) SELECT workspace_id,'test','o
       `SET ROLE gp_runtime; SET app.actor='${actor}'; SET app.workspace_id='${workspace}'; SELECT count(*) FROM campaigns;`,
     );
   }
+  sql(`INSERT INTO "user"(id,name,email,"emailVerified") VALUES('review','Reviewer','review@example.test',true);
+INSERT INTO memberships(workspace_id,user_id,role) VALUES('${first}','review','reviewer');
+INSERT INTO studio_versions(workspace_id,campaign_id,revision,campaign_revision,author,snapshot,hash) SELECT workspace_id,id,1,1,'test','{}','fixture' FROM campaigns;
+INSERT INTO reviews(workspace_id,campaign_id,revision,slot,reviewer,hash,snapshot,history)
+SELECT c.workspace_id,c.id,1,row_number() OVER()::int,m.id,'fixture','{}','[]' FROM campaigns c JOIN memberships m USING(workspace_id);`);
+  const visible = (actor) =>
+    sql(
+      `SET ROLE gp_runtime; SET app.actor='${actor}'; SET app.workspace_id='${first}'; SELECT count(*) FROM reviews`,
+    );
+  assert.equal(visible("test"), "2");
+  assert.equal(visible("review"), "1");
+  assert.equal(campaignCount("review", first), "0");
+  sql("DELETE FROM memberships WHERE user_id='review'");
+  assert.equal(visible("review"), "0");
   assert.equal(campaignCount("test", first), "1");
   assert.equal(campaignCount("test", second), "0");
   assert.equal(campaignCount("nonmember", first), "0");

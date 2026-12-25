@@ -186,7 +186,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P05/brand-" + width + ".png",
+      path: "docs/evidence/P06/brand-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -236,7 +236,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P05/seo-" + width + ".png",
+      path: "docs/evidence/P06/seo-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -286,7 +286,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P05/planner-" + width + ".png",
+      path: "docs/evidence/P06/planner-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -381,13 +381,111 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P05/studio-" + width + ".png",
+      path: "docs/evidence/P06/studio-" + width + ".png",
       fullPage: true,
     });
     expect(
       (await new AxeBuilder({ page: p }).analyze()).violations.map((v) => v.id),
     ).toEqual([]);
   }
+  p.setDefaultTimeout(6500);
+  await p.getByRole("link", { name: "Send for review" }).click();
+  await button(p, "Check connection").click();
+  await p
+    .getByRole("combobox", { name: "Category", exact: true })
+    .selectOption("1");
+  await p.getByRole("combobox", { name: "Tag", exact: true }).selectOption("2");
+  await p.getByLabel("Selected item").selectOption("0");
+  await button(p, "Submit selected").click();
+  await p.getByLabel("Review comment").fill("Check the link");
+  await button(p, "Add comment").click();
+  await expect(button(p, "Approve selected")).toBeDisabled();
+  await button(p, "Reply").click();
+  await p.getByLabel("Thread reply").fill("Checked");
+  await button(p, "Add comment").click();
+  await button(p, "Resolve").click();
+  await button(p, "Approve selected").click();
+  await button(p, "Simulate Create staging draft").click();
+  await expect(p.getByText("Simulation / draft")).toBeVisible();
+  const reviews = async () =>
+    (await (await p.request.get(base + "/reviews")).json()).rows;
+  const created = (await reviews())[0];
+  await p.getByText("Open simulated staging post").click();
+  await expect(
+    p
+      .locator("article")
+      .getByRole("heading", { name: "Prepare your enquiry", exact: true }),
+  ).toBeVisible();
+  await p.getByText("Open simulated staging post").click();
+  const download = p.waitForEvent("download");
+  await p.getByRole("link", { name: "Export HTML" }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.html$/);
+  expect(
+    (
+      await p.request.post(base + "/reviews", {
+        headers,
+        data: {
+          id: created.id,
+          version: created.version,
+          action: "draft",
+          auth: { mode: "demo", user: "", password: "" },
+        },
+      })
+    ).status(),
+  ).toBe(409);
+  await button(p, "Simulate Publish on staging").click();
+  await expect(p.getByText("Simulation / published")).toBeVisible();
+  expect((await reviews())[0].delivery.remote.id).toBe(
+    created.delivery.remote.id,
+  );
+  expect(
+    (await (await p.request.get(root + "/" + second + "/reviews")).json()).rows,
+  ).toHaveLength(0);
+  for (const width of [360, 768, 1440]) {
+    await p.setViewportSize({ width, height: 960 });
+    expect(
+      await p.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await p.screenshot({
+      path: "docs/evidence/P06/review-" + width + ".png",
+      fullPage: true,
+    });
+    expect(
+      (await new AxeBuilder({ page: p }).analyze()).violations.map((v) => v.id),
+    ).toEqual([]);
+  }
+  for (const [i, action, status] of [
+    [1, "Request changes", "changes_requested"],
+    [2, "Reject", "rejected"],
+    [3, "Approve selected", "approved"],
+    [4, "Approve selected", "approved"],
+  ] as const) {
+    await p.getByLabel("Selected item").selectOption(String(i));
+    await button(p, "Submit selected").click();
+    await button(p, action).click();
+    await expect
+      .poll(
+        async () =>
+          (await reviews()).find((r: { slot: number }) => r.slot === i)?.state,
+      )
+      .toBe(status);
+    if (i === 3) {
+      await button(p, "Revoke approval").click();
+      await expect.poll(async () => (await reviews())[0].state).toBe("revoked");
+    }
+  }
+  await p.getByRole("link", { name: "Back to Studio" }).click();
+  await p
+    .getByLabel("Draft text")
+    .fill("Please ask about access before booking.");
+  await expect(p.getByText("Saved version 5")).toBeVisible();
+  expect(
+    (await reviews()).find((r: { slot: number }) => r.slot === 4).state,
+  ).toBe("superseded");
+  expect(
+    (await reviews()).find((r: { slot: number }) => r.slot === 0).delivery
+      .status,
+  ).toBe("published");
   await p.goto(plannerUrl);
   await button(p, "Duplicate campaign").click();
   await expect(p.getByLabel("Saved campaigns").locator("option")).toHaveCount(
@@ -446,7 +544,7 @@ test("private workspaces, invitations, tenant isolation and ownership", async ({
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P05/workspace-" + width + ".png",
+      path: "docs/evidence/P06/workspace-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -657,7 +755,7 @@ test("Google button starts the redirect and cancellation preserves email sign-in
   await page.goto("/account");
   await expect(button(page, "Continue with Google")).toBeVisible();
   await page.screenshot({
-    path: "docs/evidence/P05/google-button-simulated.png",
+    path: "docs/evidence/P06/google-button-simulated.png",
     fullPage: true,
   });
   await button(page, "Continue with Google").click();
@@ -676,7 +774,7 @@ for (const width of [360, 768, 1440])
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await page.screenshot({
-      path: "docs/evidence/P05/account-" + width + ".png",
+      path: "docs/evidence/P06/account-" + width + ".png",
       fullPage: true,
     });
     expect(
