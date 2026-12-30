@@ -1,5 +1,16 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Columns3,
+  Rows3,
+  Pause,
+  Play,
+  X,
+} from "lucide-react";
 import { request } from "../../request";
 import { Button } from "../../../../../packages/ui/components/button";
 import {
@@ -16,23 +27,25 @@ import {
   type Ready,
 } from "../../../../../packages/contracts/calendar";
 import { day } from "../../../../../packages/contracts/planner";
-import "../plan/styles.css";
-import "./styles.css";
+import {
+  ChannelIcon,
+  Empty,
+  Loading,
+  PageHead,
+  Pill,
+  place,
+  zone,
+  stateName,
+  when,
+} from "../ui";
 type View = "month" | "week" | "list";
 type Fold = "earlier" | "later" | "";
 const channels = ["WordPress", "Facebook"];
-const labels: Record<string, string> = {
-  waiting_approval: "Waiting for approval",
-  waiting_dependency: "Waiting for article",
-  scheduled: "Scheduled",
-  sending: "Sending",
-  confirmed: "Confirmed",
-  resolved: "Closed by owner",
-  failed: "Failed",
-  uncertain: "Uncertain",
-  blocked: "Blocked",
-  cancelled: "Cancelled",
-};
+const views = [
+  ["month", "Month", CalendarDays],
+  ["week", "Week", Columns3],
+  ["list", "List", Rows3],
+] as const;
 const weekday = (date: string) => (new Date(date).getUTCDay() + 6) % 7;
 const utc = (iso: string) => iso.slice(0, 16).replace("T", " ") + " UTC";
 function range(view: View, date: string) {
@@ -76,7 +89,7 @@ function When({
         />
       </label>
       {value && !found.length && (
-        <p role="alert">
+        <p role="alert" className="banner bad">
           This time does not exist in {timezone}. Clocks move forward here.
         </p>
       )}
@@ -95,7 +108,7 @@ function When({
         </label>
       )}
       {found.length === 1 && (
-        <p>
+        <p className="hint">
           Local {value.replace("T", " ")} is{" "}
           {utc(new Date(found[0]!).toISOString())}
         </p>
@@ -103,41 +116,295 @@ function When({
     </>
   );
 }
-export function CalendarScreen({ wid }: { wid: string }) {
+function BatchSchedule({
+  ready,
+  schedule,
+}: {
+  ready: Ready[];
+  schedule: (items: Ready[]) => void;
+}) {
+  const [selected, update] = useState<string[] | null>(null);
+  const picked = ready.filter((r) => selected?.includes(r.id));
+  const live = picked.filter((r) => !r.simulated).length;
+  const preview = useRef<HTMLElement>(null);
+  const open = selected !== null;
+  useEffect(() => {
+    if (open) preview.current?.focus();
+  }, [open]);
+  return (
+    <>
+      <Button
+        variant="outline"
+        aria-expanded={open}
+        onClick={() =>
+          update(open ? null : ready.slice(0, 30).map((r) => r.id))
+        }
+      >
+        {open ? "Close selection" : "Review schedule (" + ready.length + ")"}
+      </Button>
+      {open && (
+        <section
+          tabIndex={-1}
+          ref={preview}
+          aria-label="Review posts before scheduling"
+          className="stack basis-full min-w-0 rounded-xl border p-4 bg-white"
+        >
+          <div className="row between">
+            <h3>Review planned posts</h3>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                update(picked.length ? [] : ready.slice(0, 30).map((r) => r.id))
+              }
+            >
+              {picked.length
+                ? "Clear selection"
+                : "Select first " + Math.min(30, ready.length)}
+            </Button>
+          </div>
+          <p className="hint">
+            Choose up to 30 posts. Times use each campaign’s time zone. If a
+            post needs a published link, it waits for that article.
+          </p>
+          <div
+            className={
+              ready.length > 3
+                ? "max-h-[32rem] overflow-auto overscroll-contain divided"
+                : "divided"
+            }
+          >
+            {ready.map((r) => (
+              <label
+                key={r.id}
+                className="flex! items-start! gap-3 py-3 cursor-pointer"
+              >
+                <input
+                  type="checkbox"
+                  checked={selected.includes(r.id)}
+                  disabled={picked.length >= 30 && !selected.includes(r.id)}
+                  onChange={(e) =>
+                    update(
+                      e.target.checked
+                        ? [...selected, r.id]
+                        : selected.filter((id) => id !== r.id),
+                    )
+                  }
+                />
+                <span className="grid min-w-0 gap-1 [overflow-wrap:anywhere]">
+                  <span className="row">
+                    <ChannelIcon name={r.channel} />
+                    {r.channel}
+                    <Pill tone={r.simulated ? "plain" : "warn"}>
+                      {r.simulated ? "Simulation" : "External"}
+                    </Pill>
+                  </span>
+                  <strong>{r.title}</strong>
+                  <span className="text-sm font-normal">{r.destination}</span>
+                  <span className="text-sm font-normal">
+                    {when(r.planned)} · {zone(r.timezone)}
+                  </span>
+                  {r.article && (
+                    <span className="hint">Wait for · {r.article}</span>
+                  )}
+                </span>
+              </label>
+            ))}
+          </div>
+          <div className="row between">
+            <p aria-live="polite" className="text-sm">
+              {picked.length} selected · {live} external ·{" "}
+              {picked.length - live} simulated
+            </p>
+            <Button
+              disabled={!picked.length}
+              onClick={() => {
+                schedule(picked);
+                update(null);
+              }}
+            >
+              Confirm schedule ({picked.length})
+            </Button>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+function ReadyPanel({
+  wid,
+  ready,
+  taken,
+  schedule,
+}: {
+  wid: string;
+  ready: Ready[];
+  taken: string[];
+  schedule: (items: Ready[], local?: string, fold?: Fold) => void;
+}) {
+  const [draft, choose] = useState(""),
+    [custom, setCustom] = useState(false),
+    [value, setValue] = useState(""),
+    [fold, pick] = useState<Fold>("");
+  const chosen = ready.find((r) => r.id === draft) ?? ready[0];
+  if (!chosen)
+    return (
+      <p className="hint mb-4">
+        Nothing is ready to schedule. Approve a Facebook or WordPress post in{" "}
+        <Link className="link" href={"/workspace/reviews/" + wid}>
+          Approvals
+        </Link>{" "}
+        first. Instagram, LinkedIn, Google Business, Threads and Pinterest
+        cannot be scheduled yet.
+      </p>
+    );
+  return (
+    <section className="card stack mb-4">
+      <div className="row between">
+        <h2>
+          Ready to schedule
+          <Pill tone="good">{ready.length} approved</Pill>
+        </h2>
+        {ready.length > 1 && (
+          <BatchSchedule
+            key={ready.map((r) => r.id + ":" + r.version).join(",")}
+            ready={ready}
+            schedule={schedule}
+          />
+        )}
+      </div>
+      <div className="grid items-end gap-3 lg:grid-cols-[1fr_auto]">
+        <label>
+          Approved item
+          <select
+            className="min-w-0 w-full pr-10! text-ellipsis"
+            value={chosen.id}
+            onChange={(e) => {
+              choose(e.target.value);
+              setCustom(false);
+            }}
+          >
+            {ready.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.channel}, {when(r.planned)}: {r.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="row">
+          <Button
+            variant={ready.length > 1 ? "outline" : "default"}
+            onClick={() => schedule([chosen])}
+          >
+            Use planned time
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setValue(
+                nextSlot(
+                  taken.map((t) => wall(Date.parse(t), chosen.timezone)),
+                  chosen.planned.slice(11),
+                  chosen.timezone,
+                  Date.now(),
+                  chosen.days,
+                ),
+              );
+              pick("");
+              setCustom(true);
+            }}
+          >
+            Find next free slot
+          </Button>
+          <Button
+            variant="ghost"
+            aria-expanded={custom}
+            onClick={() => {
+              setValue(chosen.planned);
+              pick("");
+              setCustom(!custom);
+            }}
+          >
+            Choose another time
+          </Button>
+        </div>
+      </div>
+      <div className="row">
+        <Pill tone={chosen.simulated ? "plain" : "warn"}>
+          {chosen.simulated ? "Simulation" : "External"}
+        </Pill>
+        <span className="hint [overflow-wrap:anywhere]">
+          <strong className="block">{chosen.title}</strong>Goes to{" "}
+          {chosen.destination} · {when(chosen.planned)} ·{" "}
+          {zone(chosen.timezone)}
+        </span>
+      </div>
+      {custom && (
+        <div className="inset stack max-w-md">
+          <When
+            value={value}
+            timezone={chosen.timezone}
+            fold={fold}
+            change={setValue}
+            pick={pick}
+          />
+          <Button
+            className="justify-self-start"
+            disabled={!value}
+            onClick={() => schedule([chosen], value, fold)}
+          >
+            Schedule at this time
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+export function CalendarScreen({
+  wid,
+  start = {},
+}: {
+  wid: string;
+  start?: { view?: string; status?: string; date?: string; item?: string };
+}) {
   const root = "/v1/workspaces/" + wid + "/calendar",
     store = "calendar:" + wid;
   const [data, setData] = useState<CalendarData>(),
-    [brands, setBrands] = useState<{ id: string; name: string }[]>([]),
     [view, show] = useState<View>("month"),
-    [date, go] = useState(() => new Date().toISOString().slice(0, 10)),
+    [selectedDate, go] = useState(start.date),
     [channel, filterChannel] = useState(""),
     [status, filterStatus] = useState(""),
     [loaded, load] = useState(false),
-    [selected, select] = useState(""),
+    [selected, select] = useState(start.item ?? ""),
     [checked, check] = useState<string[]>([]),
     [confirming, confirm] = useState(false),
     [value, setValue] = useState(""),
     [fold, pick] = useState<Fold>(""),
-    [draft, choose] = useState(""),
     [over, hover] = useState(""),
     [message, notify] = useState(""),
     [info, inform] = useState(""),
     [busy, wait] = useState(false);
+  const timezone = data?.timezone ?? "UTC";
+  const today = wall(Date.now(), timezone).slice(0, 10);
+  const date = selectedDate ?? today;
   const { from, to } = range(view, date);
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(store) ?? "{}");
       if (["month", "week", "list"].includes(saved.view)) show(saved.view);
       else if (window.innerWidth < 820) show("list");
-      if (channels.includes(saved.channel)) filterChannel(saved.channel);
-      if (statuses.includes(saved.status)) filterStatus(saved.status);
+      // A link that names a post or a status wins over the saved filters.
+      if (start.view === "list") show("list");
+      if (start.status) filterStatus(start.status);
+      else if (!start.item) {
+        if (channels.includes(saved.channel)) filterChannel(saved.channel);
+        if (statuses.includes(saved.status)) filterStatus(saved.status);
+      }
     } catch {
       /* Ignore an unreadable preference. */
     }
     load(true);
-    request<{ id: string; name: string }[]>("/v1/workspaces")
-      .then(setBrands)
-      .catch(() => {});
+    // The route remounts this screen when its address changes.
   }, [store]);
   useEffect(() => {
     if (loaded)
@@ -201,13 +468,14 @@ export function CalendarScreen({ wid }: { wid: string }) {
       pick("");
     }
   }, [selected, saved]);
-  const ready = data?.ready ?? [];
-  const chosen = ready.find((r) => r.id === draft) ?? ready[0];
-  const timezone = data?.timezone ?? "UTC";
-  const today = wall(Date.now(), timezone).slice(0, 10);
+  const ready = [...(data?.ready ?? [])].sort(
+    (a, b) => a.planned.localeCompare(b.planned) || a.id.localeCompare(b.id),
+  );
   const taken = (data?.items ?? [])
     .filter((p) => pending.includes(p.status))
-    .map((p) => p.local);
+    .map((p) => p.due);
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => panel.current?.focus(), [selected]);
   function open(p: Publication) {
     select(p.id);
     setValue(p.local);
@@ -221,7 +489,7 @@ export function CalendarScreen({ wid }: { wid: string }) {
         local,
         ...(choice ? { fold: choice } : {}),
       },
-      "Moved to " + local.replace("T", " ") + ".",
+      "Moved to " + when(local) + ".",
     );
   }
   function schedule(items: Ready[], local?: string, choice: Fold = "") {
@@ -244,6 +512,7 @@ export function CalendarScreen({ wid }: { wid: string }) {
   const chip = (p: Publication) => (
     <button
       key={p.id}
+      data-chip={p.id}
       className={
         "chip" +
         (attention.includes(p.status)
@@ -257,15 +526,19 @@ export function CalendarScreen({ wid }: { wid: string }) {
       onDragStart={(e) => e.dataTransfer.setData("text/plain", p.id)}
       onClick={() => open(p)}
     >
-      <strong>
+      <span>
+        <ChannelIcon name={p.channel} small />
         {p.local.slice(11)} {p.channel}
-      </strong>
-      <br />
-      {labels[p.status]}
-      <br />
-      {p.title}
+      </span>
+      <em>{p.title}</em>
+      <small>{stateName(p.status)}</small>
     </button>
   );
+  function close() {
+    const id = selected;
+    select("");
+    document.querySelector<HTMLElement>('[data-chip="' + id + '"]')?.focus();
+  }
   const days: string[] = [];
   for (let d = from; d <= to; d = day(d, 1)) days.push(d);
   const cancellable = inRange.filter(
@@ -274,392 +547,452 @@ export function CalendarScreen({ wid }: { wid: string }) {
   );
   const picked = cancellable.filter((p) => checked.includes(p.id));
   return (
-    <main className="planner calendar">
-      <a href="/workspace">Workspace</a> /{" "}
-      <a href={"/workspace/reviews/" + wid}>Approval queue</a>
-      <p className="tag">
-        {data?.name ?? (message ? "Unavailable" : "Loading")}
-      </p>
-      <h1>Calendar</h1>
+    <main className="page">
+      <PageHead
+        title="Calendar"
+        actions={
+          owner && (
+            <Button
+              variant={data.paused ? "default" : "outline"}
+              disabled={busy}
+              onClick={() =>
+                act(
+                  { action: data.paused ? "resume" : "pause" },
+                  data.paused ? "Deliveries resumed." : "Deliveries paused.",
+                )
+              }
+            >
+              {data.paused ? <Play aria-hidden /> : <Pause aria-hidden />}
+              {data.paused ? "Resume deliveries" : "Pause all"}
+            </Button>
+          )
+        }
+      >
+        {data
+          ? "Posts use campaign time. Today follows " +
+            place(timezone) +
+            ". " +
+            (owner
+              ? "Drag a post to move it, or open it to change the time."
+              : data.role === "reviewer"
+                ? "Only posts assigned to you appear here."
+                : "Open a post to see its delivery status.")
+          : ""}
+      </PageHead>
       {message && (
-        <p role="alert" className="notice">
+        <p role="alert" className="banner bad pinned">
           {message}
         </p>
       )}
-      {info && <p role="status">{info}</p>}
+      {info && (
+        <p role="status" className="banner">
+          {info}
+        </p>
+      )}
       {data?.paused && (
-        <p className="week">
+        <p className="banner warn">
           <strong>All deliveries are paused.</strong> {data.pauseReason}
         </p>
       )}
       {!!data?.overdue && (
-        <p role="alert" className="week">
+        <p role="alert" className="banner warn">
           {data.overdue} overdue. Check that the worker is running.
         </p>
       )}
-      <fieldset disabled={busy}>
-        <section className="box">
-          <div className="tools">
-            {(["month", "week", "list"] as const).map((v) => (
-              <Button
-                key={v}
-                variant={view === v ? "default" : "outline"}
-                aria-pressed={view === v}
-                onClick={() => show(v)}
-              >
-                {v[0]!.toUpperCase() + v.slice(1)}
-              </Button>
-            ))}
-            <Button variant="outline" onClick={() => step(-1)}>
-              Previous
-            </Button>
-            <Button variant="outline" onClick={() => go(today)}>
-              Today
-            </Button>
-            <Button variant="outline" onClick={() => step(1)}>
-              Next
-            </Button>
-            {owner && (
-              <Button
-                variant="outline"
-                onClick={() =>
-                  act(
-                    { action: data?.paused ? "resume" : "pause" },
-                    data?.paused ? "Deliveries resumed." : "Deliveries paused.",
-                  )
-                }
-              >
-                {data?.paused ? "Resume deliveries" : "Pause all"}
-              </Button>
-            )}
-          </div>
-          <div className="tools">
-            <label>
-              Go to date
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => e.target.value && go(e.target.value)}
-              />
-            </label>
-            <label>
-              Brand
-              <select
-                value={wid}
-                onChange={(e) =>
-                  location.assign("/workspace/calendar/" + e.target.value)
-                }
-              >
-                {!brands.some((b) => b.id === wid) && (
-                  <option value={wid}>{data?.name ?? "Current brand"}</option>
-                )}
-                {brands.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
+      {!data ? (
+        !message && <Loading rows={2} />
+      ) : (
+        <fieldset disabled={busy}>
+          {owner && (
+            <ReadyPanel
+              wid={wid}
+              ready={ready}
+              taken={taken}
+              schedule={schedule}
+            />
+          )}
+          {urgent.length > 0 && (
+            <section className="card stack tight mb-4">
+              <h2>
+                Needs attention
+                <Pill tone="warn">{urgent.length}</Pill>
+              </h2>
+              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                {urgent.map((p) => (
+                  <div key={p.id}>
+                    {chip(p)}
+                    <small className="meta mt-1">
+                      {when(p.local.slice(0, 10))}
+                    </small>
+                  </div>
                 ))}
-              </select>
-            </label>
-            <label>
-              Channel
-              <select
-                value={channel}
-                onChange={(e) => filterChannel(e.target.value)}
-              >
-                <option value="">All channels</option>
-                {channels.map((c) => (
-                  <option key={c}>{c}</option>
+              </div>
+            </section>
+          )}
+          <section className="card stack">
+            <div className="row between">
+              <div className="row">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Previous"
+                  onClick={() => step(-1)}
+                >
+                  <ChevronLeft />
+                </Button>
+                <Button variant="outline" onClick={() => go(undefined)}>
+                  Today
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Next"
+                  onClick={() => step(1)}
+                >
+                  <ChevronRight />
+                </Button>
+                <h2 className="ml-2 text-lg!">
+                  {view === "week"
+                    ? when(from) + " to " + when(to)
+                    : new Date(date).toLocaleDateString("en-US", {
+                        month: "long",
+                        year: "numeric",
+                        timeZone: "UTC",
+                      })}
+                </h2>
+              </div>
+              <div className="segments">
+                {views.map(([key, name, Icon]) => (
+                  <button
+                    key={key}
+                    aria-pressed={view === key}
+                    onClick={() => show(key)}
+                  >
+                    <Icon aria-hidden />
+                    {name}
+                  </button>
                 ))}
-              </select>
-            </label>
-            <label>
-              Status
-              <select
-                value={status}
-                onChange={(e) => filterStatus(e.target.value)}
-              >
-                <option value="">All statuses</option>
-                {statuses.map((s) => (
-                  <option key={s} value={s}>
-                    {labels[s]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Button
-              variant="outline"
-              onClick={() => {
-                filterChannel("");
-                filterStatus("");
-              }}
-            >
-              Reset filters
-            </Button>
-          </div>
-          <h2>
-            {view === "week"
-              ? from + " to " + to
-              : new Date(date).toLocaleDateString("en-US", {
-                  month: "long",
-                  year: "numeric",
-                  timeZone: "UTC",
-                })}
-          </h2>
-          {view !== "list" ? (
-            <div className="grid-days">
-              {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
-                <strong key={d} className="weekday">
-                  {d}
-                </strong>
-              ))}
-              {days.map((d) => (
-                <div
-                  key={d}
-                  data-date={d}
-                  className={
-                    "day" +
-                    (view === "month" && d.slice(0, 7) !== date.slice(0, 7)
-                      ? " outside"
-                      : "") +
-                    (d === today ? " today" : "") +
-                    (d === over ? " over" : "")
-                  }
-                  onDragOver={(e) => {
-                    if (!owner) return;
-                    e.preventDefault();
-                    hover(d);
-                  }}
-                  onDragLeave={() => hover("")}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    hover("");
-                    const p = data?.items.find(
-                      (x) => x.id === e.dataTransfer.getData("text/plain"),
-                    );
-                    if (owner && p && p.local.slice(0, 10) !== d)
-                      move(p, d + p.local.slice(10));
+              </div>
+            </div>
+            <div className="fields">
+              <label>
+                Go to date
+                <input
+                  type="date"
+                  value={date}
+                  onChange={(e) => e.target.value && go(e.target.value)}
+                />
+              </label>
+              <label>
+                Channel
+                <select
+                  value={channel}
+                  onChange={(e) => filterChannel(e.target.value)}
+                >
+                  <option value="">All channels</option>
+                  {channels.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Status
+                <select
+                  value={status}
+                  onChange={(e) => filterStatus(e.target.value)}
+                >
+                  <option value="">All statuses</option>
+                  {statuses.map((s) => (
+                    <option key={s} value={s}>
+                      {stateName(s)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {(channel || status) && (
+                <Button
+                  variant="ghost"
+                  className="justify-self-start"
+                  onClick={() => {
+                    filterChannel("");
+                    filterStatus("");
                   }}
                 >
-                  <time dateTime={d} aria-label={d}>
-                    {Number(d.slice(8))}
-                    {d === today ? " today" : ""}
-                  </time>
-                  {inRange.filter((p) => p.local.slice(0, 10) === d).map(chip)}
-                </div>
-              ))}
+                  Reset filters
+                </Button>
+              )}
             </div>
-          ) : (
-            <>
-              {owner && cancellable.length > 0 && (
-                <div className="tools">
-                  <Button
-                    variant="outline"
-                    onClick={() =>
-                      check(
-                        picked.length === cancellable.length
-                          ? []
-                          : cancellable.map((p) => p.id),
-                      )
+            {view !== "list" ? (
+              <div
+                className={"grid-days" + (view === "week" ? " week-view" : "")}
+              >
+                {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
+                  <div key={d} className="weekday">
+                    {d}
+                  </div>
+                ))}
+                {days.map((d) => (
+                  <div
+                    key={d}
+                    data-date={d}
+                    className={
+                      "day" +
+                      (view === "month" && d.slice(0, 7) !== date.slice(0, 7)
+                        ? " outside"
+                        : "") +
+                      (d === today ? " today" : "") +
+                      (inRange.some((p) => p.local.startsWith(d))
+                        ? ""
+                        : " free") +
+                      (d === over ? " over" : "")
                     }
+                    onDragOver={(e) => {
+                      if (!owner) return;
+                      e.preventDefault();
+                      hover(d);
+                    }}
+                    onDragLeave={() => hover("")}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      hover("");
+                      const p = data.items.find(
+                        (x) => x.id === e.dataTransfer.getData("text/plain"),
+                      );
+                      if (owner && p && p.local.slice(0, 10) !== d)
+                        move(p, d + p.local.slice(10));
+                    }}
                   >
-                    {picked.length === cancellable.length
-                      ? "Clear selection"
-                      : "Select all"}
-                  </Button>
-                  <span role="status">{picked.length} selected</span>
-                  {confirming && picked.length ? (
-                    <>
-                      <Button
-                        onClick={() =>
-                          act(
-                            {
-                              action: "cancel",
-                              items: picked.map((p) => ({
-                                id: p.id,
-                                revision: p.revision,
-                              })),
-                            },
-                            picked.length +
-                              " cancelled. Schedule them again below.",
-                          )
-                        }
-                      >
-                        Confirm cancelling {picked.length}
-                      </Button>
-                      <Button variant="outline" onClick={() => confirm(false)}>
-                        Keep scheduled
-                      </Button>
-                    </>
-                  ) : (
+                    <time dateTime={d}>
+                      {Number(d.slice(8))}
+                      {d === today ? " today" : ""}
+                    </time>
+                    {inRange
+                      .filter((p) => p.local.slice(0, 10) === d)
+                      .map(chip)}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <>
+                {owner && cancellable.length > 0 && (
+                  <div className="row">
                     <Button
                       variant="outline"
-                      disabled={!picked.length}
-                      onClick={() => confirm(true)}
-                    >
-                      Cancel selected
-                    </Button>
-                  )}
-                </div>
-              )}
-              {inRange.map((p) => (
-                <div className="row" key={p.id}>
-                  {owner && cancellable.includes(p) && (
-                    <input
-                      type="checkbox"
-                      aria-label={"Select " + p.channel + " " + p.local}
-                      checked={checked.includes(p.id)}
-                      onChange={(e) =>
+                      size="sm"
+                      onClick={() =>
                         check(
-                          e.target.checked
-                            ? [...checked, p.id]
-                            : checked.filter((id) => id !== p.id),
+                          picked.length === cancellable.length
+                            ? []
+                            : cancellable.map((p) => p.id),
                         )
                       }
-                    />
-                  )}
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <small>
-                      {p.local.slice(0, 10)} {p.timezone} / {utc(p.due)}
-                    </small>
-                    {chip(p)}
-                  </div>
-                </div>
-              ))}
-            </>
-          )}
-          {data && !inRange.length && <p>Nothing scheduled in this range.</p>}
-        </section>
-        <div className="layout">
-          <div>
-            {urgent.length > 0 && (
-              <section className="box">
-                <h2>Needs attention</h2>
-                {urgent.map((p) => (
-                  <div key={p.id}>{chip(p)}</div>
-                ))}
-              </section>
-            )}
-            {owner && (
-              <section className="box">
-                <h2>Ready to schedule</h2>
-                {!chosen && (
-                  <p>
-                    Approve a Facebook post, or create a simulated WordPress
-                    draft, in the Approval queue. Instagram, LinkedIn, Google
-                    Business, Threads and Pinterest scheduling is unavailable.
-                  </p>
-                )}
-                {chosen && (
-                  <>
-                    <label>
-                      Approved item
-                      <select
-                        value={chosen.id}
-                        onChange={(e) => {
-                          choose(e.target.value);
-                          setValue("");
-                        }}
-                      >
-                        {ready.map((r) => (
-                          <option key={r.id} value={r.id}>
-                            {r.channel} / {r.planned.replace("T", " ")} /{" "}
-                            {r.title}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <p>{chosen.destination}</p>
-                    <div className="tools">
-                      <Button onClick={() => schedule([chosen])}>
-                        Use planned time
-                      </Button>
-                      <Button
-                        variant="outline"
-                        onClick={() => {
-                          select("");
-                          setValue(
-                            nextSlot(
-                              taken,
-                              chosen.planned.slice(11),
-                              chosen.timezone,
-                            ),
-                          );
-                          pick("");
-                        }}
-                      >
-                        Find next free slot
-                      </Button>
-                      {ready.length > 1 && (
+                    >
+                      {picked.length === cancellable.length
+                        ? "Clear selection"
+                        : "Select all"}
+                    </Button>
+                    {confirming && picked.length ? (
+                      <>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          onClick={() =>
+                            act(
+                              {
+                                action: "cancel",
+                                items: picked.map((p) => ({
+                                  id: p.id,
+                                  revision: p.revision,
+                                })),
+                              },
+                              picked.length +
+                                " cancelled. You can schedule them again.",
+                            )
+                          }
+                        >
+                          Confirm cancelling {picked.length}
+                        </Button>
                         <Button
                           variant="outline"
-                          onClick={() => schedule(ready.slice(0, 30))}
+                          size="sm"
+                          onClick={() => confirm(false)}
                         >
-                          Schedule all {Math.min(ready.length, 30)} as planned
-                        </Button>
-                      )}
-                    </div>
-                    {!current && (
-                      <>
-                        <When
-                          value={value}
-                          timezone={chosen.timezone}
-                          fold={fold}
-                          change={setValue}
-                          pick={pick}
-                        />
-                        <Button
-                          disabled={!value}
-                          onClick={() => schedule([chosen], value, fold)}
-                        >
-                          Schedule at this time
+                          Keep scheduled
                         </Button>
                       </>
-                    )}
-                    {current && (
+                    ) : (
                       <Button
                         variant="outline"
-                        onClick={() => {
-                          select("");
-                          setValue("");
-                        }}
+                        size="sm"
+                        disabled={!picked.length}
+                        onClick={() => confirm(true)}
                       >
-                        Choose another time
+                        Cancel selected
                       </Button>
                     )}
-                  </>
+                    <span role="status" className="meta">
+                      {picked.length} selected
+                    </span>
+                  </div>
                 )}
-              </section>
+                <div className="stack">
+                  {inRange.map((p, i) => {
+                    const d = p.local.slice(0, 10);
+                    return (
+                      <div key={p.id}>
+                        {inRange[i - 1]?.local.slice(0, 10) !== d && (
+                          <h3 className="mb-1">
+                            {when(d)}
+                            {d === today ? ", today" : ""}
+                          </h3>
+                        )}
+                        <div className="flex items-center gap-3">
+                          {owner && cancellable.includes(p) && (
+                            <input
+                              type="checkbox"
+                              aria-label={"Select " + p.channel + " " + p.local}
+                              checked={checked.includes(p.id)}
+                              onChange={(e) =>
+                                check(
+                                  e.target.checked
+                                    ? [...checked, p.id]
+                                    : checked.filter((id) => id !== p.id),
+                                )
+                              }
+                            />
+                          )}
+                          <div className="min-w-0 flex-1">{chip(p)}</div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
             )}
-          </div>
+            {!inRange.length &&
+              (view === "list" ? (
+                <Empty icon={CalendarDays} title="Nothing in this month">
+                  <p>
+                    {matches.length || channel || status
+                      ? "Try another month or reset the filters."
+                      : "Approved posts show up here once they are scheduled."}
+                  </p>
+                </Empty>
+              ) : (
+                <p className="hint">
+                  Nothing is scheduled in this {view}. Approved posts show up
+                  here once they are scheduled.
+                </p>
+              ))}
+          </section>
           {current && (
-            <section className="box" aria-label="Delivery details">
-              <p className="tag">
-                {current.channel} / {labels[current.status]}
-              </p>
+            <section
+              ref={panel}
+              tabIndex={-1}
+              className="drawer stack"
+              aria-label="Delivery details"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") close();
+              }}
+            >
+              <div className="row between">
+                <span className="flex items-center gap-2.5 text-sm font-semibold">
+                  <ChannelIcon name={current.channel} />
+                  {current.channel}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Close details"
+                  onClick={close}
+                >
+                  <X />
+                </Button>
+              </div>
               <h2>{current.title}</h2>
-              <p>
-                {current.destination}
-                {current.simulated ? " / Simulation" : ""}
-              </p>
-              <p>
-                Local time {current.local.replace("T", " ")} {current.timezone}
-                <br />
-                {utc(current.due)}
-              </p>
-              {current.article && <p>Links to: {current.article}</p>}
-              {current.reason && <p role="status">{current.reason}</p>}
-              {current.receipt && (
-                <p>
-                  {current.receipt.simulated
-                    ? "Simulated receipt "
-                    : "Receipt "}
-                  {current.receipt.remoteId}
+              <div className="row">
+                <Pill state={current.status} />
+                {current.simulated && <Pill>Simulation</Pill>}
+              </div>
+              {current.reason && (
+                <p role="status" className="banner warn mb-0!">
+                  {current.reason}
                 </p>
               )}
-              {current.status === "uncertain" && (
-                <a href={"/workspace/reviews/" + wid}>
-                  Settle this in the Approval queue
-                </a>
+              <dl className="facts">
+                <div>
+                  <dt>Goes to</dt>
+                  <dd>{current.destination}</dd>
+                </div>
+                <div>
+                  <dt>{zone(current.timezone)}</dt>
+                  <dd>{when(current.local)}</dd>
+                </div>
+                <div>
+                  <dt>Exact time</dt>
+                  <dd>{utc(current.due)}</dd>
+                </div>
+                {current.article && (
+                  <div>
+                    <dt>Links to</dt>
+                    <dd>{current.article}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>Delivery attempts</dt>
+                  <dd>{current.attempts ?? 0}</dd>
+                </div>
+                {current.nextAttempt && (
+                  <div>
+                    <dt>Next retry</dt>
+                    <dd>{utc(current.nextAttempt)}</dd>
+                  </div>
+                )}
+                {current.articlePost && (
+                  <div>
+                    <dt>WordPress post</dt>
+                    <dd>
+                      {current.simulated ? (
+                        "Simulated #" + current.articlePost.id
+                      ) : (
+                        <a
+                          className="link"
+                          href={current.articlePost.link}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Open post #{current.articlePost.id}
+                        </a>
+                      )}
+                    </dd>
+                  </div>
+                )}
+                {current.receipt && (
+                  <div>
+                    <dt>
+                      {current.receipt.simulated
+                        ? "Simulated receipt"
+                        : "Receipt"}
+                    </dt>
+                    <dd>{current.receipt.remoteId}</dd>
+                  </div>
+                )}
+              </dl>
+              {[
+                "uncertain",
+                "blocked",
+                "failed",
+                "confirmed",
+                "waiting_dependency",
+              ].includes(current.status) && (
+                <Link
+                  className="btn-link"
+                  href={"/workspace/reviews/" + wid + "?item=" + current.review}
+                >
+                  {current.status === "uncertain"
+                    ? "Settle this in the Approval queue"
+                    : "Open this approval"}
+                </Link>
               )}
               {current.status === "waiting_approval" && current.mine && (
                 <Button
@@ -677,11 +1010,11 @@ export function CalendarScreen({ wid }: { wid: string }) {
                 </Button>
               )}
               {owner && movable.includes(current.status) && (
-                <>
-                  <h3>Reschedule</h3>
-                  <div className="tools">
+                <div className="inset stack">
+                  <div className="row">
                     <Button
                       variant="outline"
+                      size="sm"
                       onClick={() =>
                         move(
                           current,
@@ -694,6 +1027,7 @@ export function CalendarScreen({ wid }: { wid: string }) {
                     </Button>
                     <Button
                       variant="outline"
+                      size="sm"
                       onClick={() =>
                         move(
                           current,
@@ -712,7 +1046,7 @@ export function CalendarScreen({ wid }: { wid: string }) {
                     change={setValue}
                     pick={pick}
                   />
-                  <div className="tools">
+                  <div className="row">
                     <Button
                       disabled={!value}
                       onClick={() => move(current, value, fold)}
@@ -721,7 +1055,7 @@ export function CalendarScreen({ wid }: { wid: string }) {
                     </Button>
                     {current.status !== "cancelled" && (
                       <Button
-                        variant="outline"
+                        variant="danger"
                         onClick={() =>
                           act(
                             {
@@ -738,20 +1072,23 @@ export function CalendarScreen({ wid }: { wid: string }) {
                       </Button>
                     )}
                   </div>
-                </>
+                </div>
               )}
-              <details>
+              <details className="more">
                 <summary>History</summary>
-                {current.history.map((h, i) => (
-                  <p key={i}>
-                    {utc(h.at)} / {h.action.replaceAll("_", " ")} {h.text}
-                  </p>
-                ))}
+                <div className="divided">
+                  {current.history.map((h, i) => (
+                    <p key={i}>
+                      <strong>{stateName(h.action)}</strong> {utc(h.at)}{" "}
+                      {h.text}
+                    </p>
+                  ))}
+                </div>
               </details>
             </section>
           )}
-        </div>
-      </fieldset>
+        </fieldset>
+      )}
     </main>
   );
 }

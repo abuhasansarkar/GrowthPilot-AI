@@ -1,3 +1,4 @@
+import { ownerAccess } from "../../packages/contracts/owner-security";
 import { betterAuth } from "better-auth";
 import { createAuthMiddleware, APIError } from "better-auth/api";
 import { googleConfig, googleIssue } from "./google";
@@ -8,13 +9,33 @@ import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { sendMail } from "../../packages/providers/mail";
+import { assertReady } from "../../packages/providers/environment";
+import { report } from "../../packages/providers/errors";
 
 export const origin = z.url().parse(process.env.APP_URL);
+assertReady("api");
 const local = process.env.APP_ENV === "local";
-if (!local)
-  throw Error(
-    "Configure a verified transactional mail provider before enabling identity outside local development",
+// Behind our own proxy every connection comes from one address. The proxy adds
+// the visitor's address last, and anything before it can be forged.
+export function visitor(req: Pick<Request, "headers" | "socket">) {
+  const forwarded = req.headers["x-forwarded-for"];
+  return (
+    (process.env.TRUST_PROXY === "true" &&
+      String(forwarded ?? "")
+        .split(",")
+        .at(-1)
+        ?.trim()) ||
+    req.socket.remoteAddress
   );
+}
+const normal = (email: string) => email.trim().toLowerCase();
+export async function maySignUp(email: string) {
+  if (local || process.env.SIGNUP_MODE === "open") return true;
+  const listed = (process.env.SIGNUP_EMAILS ?? "").split(",").map(normal);
+  if (listed.includes(normal(email))) return true;
+  const { rows } = await pool.query("SELECT invited($1) AS ok", [email]);
+  return rows[0].ok === true;
+}
 export const sendLink = (to: string, subject: string, url: string) =>
   sendMail(
     to,
@@ -28,6 +49,8 @@ export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   max: 8,
 });
+// Without a listener, a database restart would stop the whole API.
+pool.on("error", (e) => report(e, "database pool"));
 const google = googleConfig(process.env);
 export const auth = betterAuth({
   socialProviders: google ? { google } : {},
@@ -64,6 +87,19 @@ export const auth = betterAuth({
   baseURL: origin,
   secret: z.string().min(32).parse(process.env.SESSION_SECRET),
   database: pool,
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (user) => {
+          if (!(await maySignUp(user.email)))
+            throw new APIError("FORBIDDEN", {
+              message:
+                "Sign-up needs an invitation. Ask the workspace owner or our support.",
+            });
+        },
+      },
+    },
+  },
   trustedOrigins: [origin],
   rateLimit: { enabled: true, window: 60, max: 100 },
   advanced: { ipAddress: { ipAddressHeaders: ["x-local-peer"] } },
@@ -127,7 +163,7 @@ const handle = toNodeHandler(auth);
 const allowed =
   /^\/api\/auth\/(sign-up\/email|sign-in\/email|sign-out|verify-email|get-session|request-password-reset|reset-password(?:\/[\w-]+)?|revoke-other-sessions|two-factor\/(enable|verify-totp|verify-backup-code))$/;
 export async function identityHandler(req: Request, res: Response) {
-  req.headers["x-local-peer"] = req.socket.remoteAddress;
+  req.headers["x-local-peer"] = visitor(req);
   res.setHeader("Cache-Control", "private, no-store");
   if (req.method !== "GET" && req.headers.origin !== origin)
     return res.sendStatus(403);
@@ -135,7 +171,7 @@ export async function identityHandler(req: Request, res: Response) {
     const session = await sessionInfo(fromNodeHeaders(req.headers));
     return res.json({
       googleEnabled: !!google,
-      googleIssue: googleIssue(process.env),
+      googleIssue: local ? googleIssue(process.env) : null,
       googleCallback: origin + "/api/auth/callback/google",
       challenge: session?.challenge ?? false,
       user:
@@ -144,6 +180,7 @@ export async function identityHandler(req: Request, res: Response) {
               id: session.user.id,
               email: session.user.email,
               mfa: !!session.user.twoFactorEnabled,
+              mfaReminder: !ownerAccess(session.user),
               google: session.google,
             }
           : null,
@@ -176,6 +213,11 @@ export async function identityHandler(req: Request, res: Response) {
       return res.redirect(origin + "/account?google=error");
     return handle(req, res);
   }
+  if (req.path === "/api/auth/two-factor/enable") {
+    const session = await sessionInfo(fromNodeHeaders(req.headers));
+    if (!session || session.challenge || session.user.twoFactorEnabled)
+      return res.sendStatus(403);
+  }
   if (!allowed.test(req.path)) return res.sendStatus(404);
   return handle(req, res);
 }
@@ -189,7 +231,7 @@ export async function principal(req: Request) {
     ...session.user,
     checkWrite:
       req.method !== "GET" &&
-      !/\/(billing|access|render|disconnect|revoke|pause|cancel)$/.test(
+      !/\/(billing|access|render|disconnect|revoke|pause|cancel|close)$/.test(
         req.path,
       ),
     sessionId: session.sessionId,

@@ -1,4 +1,4 @@
-# GrowthPilot status · 2026-12-25
+# GrowthPilot status · 2026-12-26
 
 **P00 local PASS, owner accepted 2026-12-25.** Local commit `931150d` on phase/p00. See [P00 evidence](evidence/P00/report.md).
 
@@ -80,3 +80,89 @@ Local PASS on phase/p13-threads after Google Business Profile acceptance 0b5308e
 ## P13 - Pinterest local simulator
 
 Local PASS on phase/p13-pinterest after Threads acceptance da5bd26. 165 tests passed (94 unit, 46 integration, 25 browser). [Evidence](evidence/P13-Pinterest/report.md) and [owner check](testing.md#p13-pinterest-owner-check). Live Pinterest BLOCKED. Owner accepted Pinterest locally on 2026-12-26 and requested a live draft on a WordPress staging site.
+
+## WordPress draft flow - local verification
+
+Local PASS on phase/wordpress-staging after Pinterest acceptance 93b15b8. 172 distinct tests passed across runs (99 unit, 46 integration, 27 browser), and 7 checks passed against a real WordPress 7.2 in temporary containers. [Evidence](evidence/WordPress-Staging/report.md) and [owner guide](wordpress-staging.md). The owner limited this check to local-only. No external draft or live publication was attempted.
+
+## Authenticator onboarding - local PASS
+
+Browser QR enrollment and a seven-day owner grace period are implemented. 173 distinct tests passed across runs (100 unit, 46 integration, 27 browser), including mobile QR decoding, owner access before and after the cutoff, Google challenge enforcement with a simulated provider, and local WordPress draft recovery. Formatting, lint, type checks, production build, Redis recovery and database restore passed. No live user enrollment or external publication.
+
+## QA audit · 2026-12-27
+
+Local QA on 93b15b8 plus the current working edits passed 184 distinct automated cases, 12 additional browser executions and seven disposable WordPress checks. External release is blocked. See [QA report](qa/FINAL-QA-REPORT.md).
+
+## Interface refresh
+
+Local PASS on phase/ui-refresh, 2026-12-27. Owner acceptance is pending and nothing is committed. The first rounds passed 110 unit, 47 integration and 34 browser tests. The app has one address, http://127.0.0.1:3000. `pnpm demo:data` adds three demo businesses to the local database. [Evidence](evidence/UI-Refresh/report.md) and [ADR 0020](adr/0020-interface.md).
+
+## Handbook gaps
+
+Local PASS on phase/ui-refresh, 2026-12-27. Owner acceptance is pending and nothing is committed. 114 unit, 51 integration and 36 browser tests passed on the final code, along with the build, migration and restore checks. Every page was checked at 1440 and 390 px with demo data. Migration 0021 is applied to the local database. Live providers, hosting and P14 onwards remain open. [Gap plan](qa/GAP-PLAN.md) and [ADR 0021](adr/0021-workspace-tools.md).
+
+## Production server
+
+Local PASS on phase/ui-refresh, 2026-12-27. Owner acceptance is pending and nothing is committed. 122 unit, 59 integration and 39 browser tests passed on the final code, along with the build, migration and restore checks and seven checks against a real WordPress. The production files were deployed, updated, restored and rolled back on the development computer, then removed. [Evidence](evidence/Production/report.md), [ADR 0022](adr/0022-production.md) and [deployment guide](deployment.md).
+
+Live gates remain BLOCKED: domain and server, mail provider, a customer's public WordPress, Meta and Google approval, off-site backup storage, legal review and a card payment provider. Nothing was deployed outside this computer.
+
+## 2026-12-29 · Campaign assistant
+
+First marketing assistant slice implemented locally. Saved campaign strategy and per-channel copy now have reviewable proposals. Provider calls remain disabled by default. See [evidence and guide](qa/ENGINE.md) and [roadmap](ENGINE-PLAN.md).
+
+## Campaign assistant follow-up and delivery checks
+
+Local campaign edits, approved memory, manual heading comparisons, Search Console opportunities, comparative guidance, writing checks and three-size artwork are implemented. The owner queue now explains delivery state and duplicate risks. See the [usage guide and evidence](qa/ENGINE.md). Live model quality, licensed research, authorized external publishing and later launch gates remain open.
+
+## Publishing recovery and calendar review
+
+Read-only WordPress recovery, Facebook receipt checking, final dispatch checks and a selectable schedule preview are available locally. Migration 0023 is applied only to the isolated QA database. The next design work has started with the calendar, workspace overview and WordPress editor. See [publishing QA](qa/PUBLISHING.md). No live approval or production deployment.
+
+## Workspace and workflow preview
+
+Dashboard, onboarding, responsive sidebar, phone keyboard behavior and a first weekly eligibility preview are available in the isolated local build. See [workspace QA](qa/WORKSPACE.md). Owner acceptance and live gates remain open.
+
+## Conditional weekly drafts
+
+Owner-defined review, campaign correction and publishing pause conditions are implemented for weekly drafts. Migration 0024 is applied to local QA only. [Guide](qa/CONDITIONAL-RULES.md). Owner acceptance and live deployment remain open.
+
+## Local quote email follow-up
+
+Local-only quote follow-up and CRM handoff are implemented. [Usage guide](qa/EMAIL-FOLLOWUP.md). Migration 0025 was applied to the isolated QA database. External marketing delivery and CRM synchronization remain disabled.
+
+## Custom webhook and private reports
+
+The [custom CRM webhook and weekly reporting](qa/CRM-REPORTS.md) are available to owners in the isolated demo. Migrations 0026 and 0027 were applied to local QA. No external destination was contacted. Live approval and real CRM validation are pending.
+
+## Inbox automation and launch preparation
+
+[Local inbox](qa/INBOX.md) and [offline launch preparation](LAUNCH-CHECK.md) are implemented. Migration 0028 was applied to the isolated QA database. Owner acceptance, external provider tests and release approvals remain pending.
+
+## Production rehearsal
+
+The [local pilot rehearsal](evidence/Production/launch-rehearsal.md) passed. Live configuration and owner-approved external verification remain pending.
+
+## Supervised client rehearsal
+
+Owner-only rehearsal and offline worksheet tested with fictional data. See [evidence](evidence/Client-Pilot/README.md). Owner acceptance, staging access and human validation remain open.
+
+## Local release review
+
+[Local regression and release review](qa/LOCAL-AUDIT.md) covers data portability, offline recovery, migrations, delivery feedback and API contracts. Owner acceptance and external tests remain pending.
+
+## B2B and B2C performance
+
+[New release sequence](B2B-B2C-PLAN.md) starts with an offline private pilot gate and the owner-entered [performance view](qa/BUSINESS-PERFORMANCE.md). Migration 0030 is applied locally. No owner acceptance or live sign-off has been recorded.
+
+## Sales CRM
+
+Owner-only B2B opportunity and B2C order tracking, USD receipts, batch review, opt-out and monthly reconciliation are implemented locally. Migration 0031_sales is applied in QA. See [owner guide](qa/SALES.md) and [test record](evidence/Sales/README.md). Live providers, owner acceptance and production rollout remain pending.
+
+## Workflow builder, CMO desk and agency features
+
+Steps 4 to 6 of [the plan](B2B-B2C-PLAN.md) and most of step 7 are implemented and checked locally on 2026-12-30. Migrations 0033 to 0035 ran on disposable databases only and still have to be applied to the QA database `growthpilot`. Results are in [CMO desk evidence](evidence/CMO/README.md) and [agency evidence](evidence/Growth/README.md).
+
+- Guides: [workflows](qa/JOURNEYS.md), [CMO desk](qa/CMO-DESK.md), [ad costs](qa/AD-COSTS.md), [client reports](qa/CLIENT-REPORTS.md).
+- Local gate: passed. Owner acceptance: open.
+- Live gate: BLOCKED. It needs hosting, a domain, mail, secrets, legal copy, provider approvals, a billing provider, backups and invited users from the owner. No message, post, ad or payment left this computer.

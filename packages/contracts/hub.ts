@@ -21,6 +21,7 @@ export type Field = z.infer<typeof field>;
 export type Candidate = { field: Field; value: string };
 export const fixtureUrl = "https://harbor-wash.test/";
 export const proofPath = "/.well-known/growthpilot.txt";
+export const proofHost = (host: string) => "_growthpilot." + host;
 export const scanQueue = "website-scans";
 export const siteInput = z.strictObject({
   url: z.string().trim().max(1024),

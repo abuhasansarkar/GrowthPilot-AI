@@ -82,3 +82,38 @@ Threads is the fourth network in packages/contracts/demo.ts. The provider keeps 
 ## P13 Pinterest local
 
 Pinterest is the fifth network in packages/contracts/demo.ts. The provider keeps title, description and link apart. Graphic sizes for every channel come from one table, sizes in packages/contracts/studio.ts. See [ADR 0018](adr/0018-pinterest.md).
+
+## WordPress staging
+
+A read that fails before the first write pauses the item, because nothing was sent. A failure after a write starts stays uncertain. infra/wordpress-check.ts runs the same adapter against a disposable WordPress. See [ADR 0019](adr/0019-wordpress-staging.md).
+
+## Authenticator enrollment
+
+The API and workers share packages/contracts/owner-security.ts. Account age is measured from the persisted creation timestamp, independent of browser time and login provider. Workers recheck owner eligibility when processing work. The dashboard reads mfaReminder from the uncached status response. QR rendering uses the enrollment URI in component state without an external service. On an unfinished setup, requesting setup again replaces the pending key and recovery codes.
+
+## Workspace interface
+
+apps/web/app/workspace/layout.tsx checks the session and renders shell.tsx, which holds the workspace list, the menu and the unsaved-change guard. Shared pieces are in ui.tsx and app.css. See [ADR 0020](adr/0020-interface.md).
+
+## Production server
+
+compose.production.yaml runs Caddy, web, API, worker, monitor, backup, PostgreSQL and Redis on one server. Only Caddy has open ports. It sends /v1 and /api/auth to the API and everything else to the web app. One image holds the web app, API, worker, monitor and operator commands, runs as an ordinary user and has a read-only file system. The web container receives no secrets.
+
+- packages/providers/environment.ts checks settings before a service starts.
+- packages/providers/keys.ts encrypts stored logins and accepts older keys during a rotation.
+- packages/db/wordpress.ts holds the connection to a customer's own website. The worker publishes scheduled articles through it.
+- apps/web/proxy.ts sends the page policy with a new nonce for each request.
+- apps/web/app/install.ts and policies.ts choose the public texts for a local preview or a live server.
+- infra/operator.ts holds commands for the person who runs the server.
+
+See [ADR 0022](adr/0022-production.md) and [the deployment guide](deployment.md).
+
+## Sales, strategy and agency features
+
+- packages/contracts/advice.ts turns one evidence object into recommendations, scorecards and the weekly brief. It has no database or network access.
+- packages/db/strategy.ts, economics.ts and client-reports.ts collect the evidence inside a workspace-scoped transaction.
+- apps/worker/journeys.ts and briefing.ts run from automation_queue under the existing lease rules.
+- packages/providers/advisor.ts builds the model input and checks the answer. engine.ts makes the only model request.
+- apps/web/app/workspace/resource.tsx loads, saves and reports errors for the new screens. shared-report is the only public page that reads workspace data.
+
+See decisions [0034](adr/0034-journeys.md), [0035](adr/0035-cmo-desk.md), [0036](adr/0036-economics.md) and [0037](adr/0037-client-reports.md).

@@ -1,3 +1,5 @@
+import jsQR from "jsqr";
+import sharp from "sharp";
 import { expect, type Browser, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
@@ -6,6 +8,10 @@ import { day, type Brief } from "../packages/contracts/planner";
 import { compile } from "../packages/providers/planner";
 import { createOTP } from "@better-auth/utils/otp";
 import { base32 } from "@better-auth/utils/base32";
+export const evidencePath =
+  process.env.GP_ENGINE_SHOTS === "1"
+    ? ".local/engine-shots/"
+    : "docs/evidence/UI-Refresh/";
 export const inbox = "http://127.0.0.1:58025/api/v1/";
 export const root = "/v1/workspaces";
 export const origin = process.env.APP_URL!;
@@ -47,7 +53,10 @@ export async function mail(address: string, subject: string) {
         );
         if (!msg) return false;
         const body = await (await fetch(inbox + "message/" + msg.ID)).json();
-        url = body.Text.match(/http:\/\/127\.0\.0\.1:3000\/\S+/)?.[0];
+        url =
+          body.Text.match(/http:\/\/127\.0\.0\.1:\d+\/\S+/g)?.find(
+            (link: string) => new URL(link).origin === origin,
+          ) ?? "";
         return !!url;
       },
       { timeout: 12000 },
@@ -75,13 +84,31 @@ export async function register(p: Page, address: string, password: string) {
   await expect(p.getByText("My workspaces")).toBeVisible();
 }
 export async function enroll(p: Page, password: string) {
+  await p.goto("/workspace/settings");
   await p.getByLabel("Current password").fill(password);
-  await button(p, "Set up MFA").click();
+  await button(p, "Set up 2FA").click();
+  const qr = p.getByRole("img", { name: "Authenticator setup QR code" });
+  await expect(qr).toBeVisible();
+  const { data, info } = await sharp(await qr.screenshot())
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const decoded = jsQR(new Uint8ClampedArray(data), info.width, info.height);
+  if (!decoded?.data.startsWith("otpauth://totp/")) throw Error("Invalid QR");
+  await p.getByText("Enter setup key manually").click();
+  await p.getByText("Save your recovery codes now").click();
+  expect(
+    await p.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
   const key = await p.getByTestId("setup-key").innerText({ timeout: 8000 });
+  expect(new URL(decoded.data).searchParams.get("secret") === key).toBe(true);
   const otp = createOTP(base32.decode(key));
   await p.getByLabel("Authenticator code").fill(await otp.totp());
   await button(p, "Confirm setup").click();
   await expect(p.getByText("Two-step verification is on.")).toBeVisible();
+  await p.goto("/workspace");
   return otp;
 }
 export async function create(p: Page, name: string, city: string) {
@@ -95,11 +122,20 @@ export async function create(p: Page, name: string, city: string) {
 export async function capture(p: Page, name: string) {
   for (const width of [360, 768, 1440]) {
     await p.setViewportSize({ width, height: 940 });
+    // A page left scrolled paints its sticky header across the picture.
+    await p.evaluate(() => window.scrollTo(0, 0));
     expect(
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P13-Pinterest/" + name + "-" + width + ".png",
+      path:
+        (process.env.GP_ENGINE_SHOTS === "1"
+          ? ".local/engine-shots/"
+          : "docs/evidence/UI-Refresh/") +
+        name +
+        "-" +
+        width +
+        ".png",
       fullPage: true,
     });
     expect(
@@ -131,7 +167,8 @@ export async function website(
     | "LinkedIn"
     | "Google Business"
     | "Threads"
-    | "Pinterest" = "Facebook",
+    | "Pinterest"
+    | "WordPress" = "Facebook",
 ) {
   const one = async (sql: string, values: unknown[] = []) =>
     (await db.query(sql, values)).rows[0];
@@ -174,7 +211,7 @@ export async function website(
     budget: 8,
     frequency: 2,
     blackouts: "",
-    WordPress: 0,
+    WordPress: channel === "WordPress" ? 4 : 0,
     Facebook: channel === "Facebook" ? 8 : 0,
     LinkedIn: channel === "LinkedIn" ? 8 : 0,
     "Google Business": channel === "Google Business" ? 8 : 0,
@@ -207,3 +244,49 @@ export async function website(
   );
   return { campaign: campaign as string, brief };
 }
+// Two published posts with tracked links. Closed reviews, so nothing waits for a decision.
+export async function publishedPosts(db: Pool, wid: string, campaign: string) {
+  const { id: seat, user_id } = (
+    await db.query(
+      "SELECT id,user_id FROM memberships WHERE workspace_id=$1 AND role='owner'",
+      [wid],
+    )
+  ).rows[0];
+  await db.query(
+    "INSERT INTO studio_versions(workspace_id,campaign_id,revision,campaign_revision,author,snapshot,hash) VALUES($1,$2,1,1,$3,'{}','fixture')",
+    [wid, campaign, user_id],
+  );
+  const links: string[] = [];
+  for (const [slot, channel] of ["LinkedIn", "Facebook"].entries()) {
+    const title = "Post " + (slot + 1);
+    const review = (
+      await db.query(
+        "INSERT INTO reviews(workspace_id,campaign_id,revision,slot,reviewer,hash,snapshot,history,state) VALUES($1,$2,1,$3,$4,'fixture',$5,'[]','superseded') RETURNING id",
+        [wid, campaign, slot, seat, { item: { channel, title } }],
+      )
+    ).rows[0].id;
+    links.push(
+      (
+        await db.query(
+          `INSERT INTO tracking_links(workspace_id,review_id,campaign_id,campaign_label,channel,title,url,utm_source,utm_medium,utm_campaign,code,published_at)
+           VALUES($1,$2,$3,'Quote requests',$4,$5,'https://harbor-wash.test/quote','s','m','c',$6,now()-interval '3 days') RETURNING id`,
+          [wid, review, campaign, channel, title, "code" + slot],
+        )
+      ).rows[0].id,
+    );
+  }
+  return links;
+}
+export const siteEvent = (
+  db: Pool,
+  wid: string,
+  type: "click" | "form_success",
+  visitor: string,
+  link: string | null,
+  hours: number,
+) =>
+  db.query(
+    `INSERT INTO conversion_events(workspace_id,source_event_id,type,digest,occurred_at,consent,visitor,link_id,simulated)
+     VALUES($1,$2,$3,md5($2),now()-make_interval(hours=>$4),true,$5,$6,true)`,
+    [wid, randomUUID(), type, hours, visitor, link],
+  );

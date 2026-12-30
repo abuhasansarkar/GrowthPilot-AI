@@ -7,16 +7,22 @@ export const redis = new Redis(settings().REDIS_URL, {
   connectTimeout: 1000,
 });
 redis.on("error", () => {});
-export async function limits(actor: string) {
+export const limits = (actor: string) => throttle("reauth:" + actor, 5);
+// Counts attempts per minute. Without Redis the request is refused.
+export async function throttle(key: string, max: number) {
   const attempts = await redis
     .eval(
       "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],60) end; return n",
       1,
-      "reauth:" + actor,
+      key,
     )
     .catch(() => null);
   if (typeof attempts !== "number")
-    throw new ServiceUnavailableException("Reauthentication unavailable");
-  if (attempts > 5)
+    throw new ServiceUnavailableException(
+      key.startsWith("reauth:")
+        ? "Reauthentication unavailable"
+        : "Temporarily unavailable. Try again shortly.",
+    );
+  if (attempts > max)
     throw new HttpException("Wait a minute before trying again", 429);
 }

@@ -2,6 +2,7 @@ export type PageIdentity = { id: string; name: string; simulated: boolean };
 export type Receipt = {
   page: PageIdentity;
   remoteId: string;
+  checkedAt?: string;
   permalink: string | null;
   at: string;
   kind: "photo" | "link";

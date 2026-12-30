@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import assert from "node:assert/strict";
 const name = "migration_test_" + randomBytes(8).toString("hex");
 function run(tool, args, input) {
@@ -54,6 +54,8 @@ INSERT INTO memberships(workspace_id,user_id,role) SELECT workspace_id,'test','o
   migrate("0018_google_demo");
   migrate("0019_threads_demo");
   migrate("0020_pinterest_demo");
+  migrate("0021_workspace_tools");
+  migrate("0022_production");
   sql(`INSERT INTO sites(workspace_id,url,locale,challenge) SELECT workspace_id,'https://example.test/','en-US','demo' FROM workspaces;
     INSERT INTO workspaces(workspace_id,name,timezone,locale,updated_at,organization_id)
     SELECT gen_random_uuid(),'Other brand','UTC','en-US',now(),id FROM organizations;`);
@@ -135,6 +137,16 @@ INSERT INTO outbox(publication_id,workspace_id,state,next_attempt) SELECT id,wor
     assert.equal(count(table, "test", second), "0");
     assert.equal(count(table, "nonmember", first), "0");
   }
+  sql(
+    `INSERT INTO ideas(workspace_id,author,title) VALUES('${first}','test','Spring');`,
+  );
+  assert.equal(count("ideas", "test", first), "1");
+  for (const [actor, w] of [
+    ["review", first],
+    ["test", second],
+    ["nonmember", first],
+  ])
+    assert.equal(count("ideas", actor, w), "0");
   assert.equal(count("publications", "test", first), "2");
   assert.equal(count("publications", "review", first), "1");
   assert.equal(count("publications", "test", second), "0");
@@ -178,6 +190,115 @@ INSERT INTO conversion_events(workspace_id,source_event_id,type,digest,occurred_
         `INSERT INTO conversion_events(workspace_id,source_event_id,type,digest,occurred_at,consent) VALUES('${first}','event-0001','click','y',now(),false)`,
       ),
     (err) => String(err.stderr).includes("duplicate key"),
+  );
+  // Upgrade an existing tenant after exercising legacy data and scheduled rules.
+  const pending = readdirSync("packages/db/migrations", { withFileTypes: true })
+    .filter(
+      (d) =>
+        d.isDirectory() && /^\d{4}_/.test(d.name) && d.name > "0022_production",
+    )
+    .map((d) => d.name)
+    .sort();
+  for (const version of pending) migrate(version);
+  assert.equal(
+    sql(
+      "SELECT count(*) FROM rules WHERE review_limit IS NULL AND NOT wait_for_changes AND NOT respect_pause",
+    ),
+    "1",
+  );
+  sql(`INSERT INTO followup_flows(workspace_id,actor,steps) VALUES('${first}','test','[]');
+  INSERT INTO followup_contacts(workspace_id,source_event_id,email,actor,version,steps) VALUES('${first}','event-0001','demo@example.test','test',1,'[]');
+  INSERT INTO crm_links(workspace_id,actor,destination) VALUES('${first}','test','local');
+  INSERT INTO crm_events(workspace_id,kind,version) VALUES('${first}','test',1);
+  INSERT INTO report_plans(workspace_id,actor,weekday,clock,timezone) VALUES('${first}','test',1,'09:00','UTC');
+  INSERT INTO weekly_reports(workspace_id,starts_at,ends_at,timezone,summary) VALUES('${first}',now()-interval '7 days',now(),'UTC','{}');
+  INSERT INTO inbox_settings(workspace_id) VALUES('${first}');
+  INSERT INTO inbox_threads(workspace_id,channel,external_id,sender,tone,topic) VALUES('${first}','email',gen_random_uuid(),'Example','neutral','support');
+  INSERT INTO inbox_messages(workspace_id,thread_id,event_id,body) SELECT workspace_id,id,gen_random_uuid(),'Example' FROM inbox_threads;
+  INSERT INTO sales_customers(id,workspace_id,segment,name,decision) VALUES(gen_random_uuid(),'${first}','B2C','Example','');
+  INSERT INTO sales_deals(workspace_id,customer,ref,title,value,history) SELECT workspace_id,id,'ORDER','Sample',100,'[{}]' FROM sales_customers;
+  INSERT INTO sales_entries(workspace_id,ref,sale,day,currency,kind,amount) VALUES('${first}','EVENT','ORDER','2026-01-01','USD','payment',100);
+  INSERT INTO journeys(workspace_id,actor,design) VALUES('${first}','test','{}');
+  INSERT INTO journey_runs(workspace_id,flow,sale,customer,trigger,task,assignee,state,note,due) SELECT workspace_id,id,gen_random_uuid(),gen_random_uuid(),'lead','Test',gen_random_uuid(),'waiting','Test',now() FROM journeys;
+  INSERT INTO monthly_outcomes(workspace_id,month,segment,figures) VALUES('${first}','2026-01','B2B','{}');
+  INSERT INTO client_pilots(workspace_id,data) VALUES('${first}','{}');
+  INSERT INTO audiences(id,workspace_id,market,profile) VALUES(gen_random_uuid(),'${first}','B2B','{}');
+  INSERT INTO goals(id,workspace_id,market,metric,starts,horizon,target) VALUES(gen_random_uuid(),'${first}','B2B','net','2026-01-01',30,100);
+  INSERT INTO experiments(id,workspace_id,design) VALUES(gen_random_uuid(),'${first}','{}');
+  INSERT INTO decisions(workspace_id,key,actor,advice,state) VALUES('${first}','example','test','{}','accepted');
+  INSERT INTO briefing_plans(workspace_id,actor,weekday,clock) VALUES('${first}','test',1,'09:00');
+  INSERT INTO briefings(workspace_id,day,content) VALUES('${first}','2026-01-05','{}');
+  INSERT INTO office_tasks(id,workspace_id,title,assignee,due) VALUES(gen_random_uuid(),'${first}','Example',gen_random_uuid(),'2026-01-05');
+  INSERT INTO ad_costs(workspace_id,ref,day,platform,market,label,currency,amount) VALUES('${first}','COST','2026-01-05','google','B2B','Example','USD',100);
+  INSERT INTO ad_previews(id,workspace_id,draft) VALUES(gen_random_uuid(),'${first}','{}');
+  INSERT INTO report_brands(workspace_id,name,accent) VALUES('${first}','Example','#0b6b57');
+  INSERT INTO client_reports(workspace_id,content) VALUES('${first}','{}');
+  INSERT INTO report_shares(workspace_id,report,digest,expires_at) SELECT workspace_id,id,repeat('a',64),now()+interval '7 days' FROM client_reports;`);
+  const privateTables = [
+    "followup_flows",
+    "followup_contacts",
+    "crm_links",
+    "crm_events",
+    "report_plans",
+    "weekly_reports",
+    "inbox_settings",
+    "inbox_threads",
+    "inbox_messages",
+    "client_pilots",
+    "monthly_outcomes",
+    "sales_customers",
+    "sales_deals",
+    "sales_entries",
+    "journeys",
+    "journey_runs",
+    "audiences",
+    "goals",
+    "experiments",
+    "decisions",
+    "briefing_plans",
+    "briefings",
+    "office_tasks",
+    "ad_costs",
+    "ad_previews",
+    "report_brands",
+    "client_reports",
+    "report_shares",
+  ];
+  for (const [actor, workspace, expected] of [
+    ["test", first, 1],
+    ["test", second, 0],
+    ["review", first, 0],
+    ["nonmember", first, 0],
+  ]) {
+    const counts = sql(
+      `SET ROLE gp_runtime;SET app.actor='${actor}';SET app.workspace_id='${workspace}';` +
+        privateTables.map((t) => "SELECT count(*) FROM " + t + ";").join("\n"),
+    );
+    assert.deepEqual(
+      counts.split(/\r?\n/),
+      privateTables.map(() => String(expected)),
+      actor + " visibility",
+    );
+  }
+  // A published report is the only strategy record a reviewer may read, and an
+  // editor reads and completes only the tasks assigned to them.
+  sql("UPDATE client_reports SET state='published'");
+  assert.equal(count("client_reports", "review", first), "1");
+  assert.equal(count("client_reports", "nonmember", first), "0");
+  assert.equal(count("client_reports", "review", second), "0");
+  sql(`UPDATE memberships SET role='editor' WHERE user_id='review';
+  UPDATE office_tasks SET assignee=(SELECT id FROM memberships WHERE user_id='review' AND workspace_id='${first}');`);
+  assert.equal(count("office_tasks", "review", first), "1");
+  for (const table of ["goals", "decisions", "ad_costs", "report_shares"])
+    assert.equal(count(table, "review", first), "0", table);
+  sql("UPDATE memberships SET role='reviewer' WHERE user_id='review'");
+  assert.equal(count("office_tasks", "review", first), "0");
+  console.log(
+    "Upgraded through",
+    pending.at(-1),
+    "and checked",
+    privateTables.length,
+    "tenant tables.",
   );
   // The dispatcher sees identifiers only, never scheduled content.
   const dispatcher = "SET app.dispatcher='on';";

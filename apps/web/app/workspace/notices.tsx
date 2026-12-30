@@ -1,12 +1,23 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { Bell } from "lucide-react";
+import Link from "next/link";
 import { request } from "../request";
+import { useShell, useWhen } from "./shell";
+import { readable } from "./ui";
 import { Button } from "../../../../packages/ui/components/button";
 import {
   noticeText,
   type Inbox,
   type Preferences,
 } from "../../../../packages/contracts/agency";
+const noticePages: Record<string, string> = {
+  report: "insights",
+  search: "insights",
+  briefing: "cmo",
+  task: "tasks",
+  client_report: "client-reports",
+};
 export function Notices({ wid, link }: { wid: string; link: string }) {
   const root = "/v1/workspaces/" + wid + "/notices";
   const [inbox, setInbox] = useState<Inbox>(),
@@ -14,23 +25,29 @@ export function Notices({ wid, link }: { wid: string; link: string }) {
     [message, notify] = useState(""),
     [info, inform] = useState(""),
     [busy, wait] = useState(false);
-  const refresh = useCallback(async () => {
-    const next = await request<Inbox>(root);
-    setInbox(next);
-    edit((now) => now ?? next.preferences);
-  }, [root]);
+  const { setInbox: share } = useShell(),
+    when = useWhen();
+  const refresh = useCallback(
+    async (signal?: AbortSignal) => {
+      const next = await request<Inbox>(root, undefined, undefined, signal);
+      setInbox(next);
+      share(next);
+      edit((now) => now ?? next.preferences);
+    },
+    [root, share],
+  );
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     const run = () =>
-      refresh().catch((e) => {
-        if (active) notify(e.message);
+      refresh(controller.signal).catch((e) => {
+        if (!controller.signal.aborted) notify(e.message);
       });
     void run();
     const timer = setInterval(() => {
       if (!document.hidden) void run();
     }, 15000);
     return () => {
-      active = false;
+      controller.abort();
       clearInterval(timer);
     };
   }, [refresh]);
@@ -48,7 +65,12 @@ export function Notices({ wid, link }: { wid: string; link: string }) {
       wait(false);
     }
   }
-  if (!inbox || !form) return message ? <p role="alert">{message}</p> : null;
+  if (!inbox || !form)
+    return message ? (
+      <p role="alert" className="banner bad">
+        {message}
+      </p>
+    ) : null;
   const set = (part: Partial<Preferences>) => edit({ ...form, ...part });
   const time = (label: string, key: "digest" | "quiet_start" | "quiet_end") => (
     <label>
@@ -62,44 +84,63 @@ export function Notices({ wid, link }: { wid: string; link: string }) {
     </label>
   );
   return (
-    <section className="panel box" aria-label="Notices">
-      <h2>Notices ({inbox.unread} new)</h2>
-      {message && <p role="alert">{message}</p>}
-      {info && <p role="status">{info}</p>}
-      {!inbox.items.length && <p className="my-3">Nothing yet.</p>}
-      <ul className="my-3 grid gap-2">
-        {inbox.items.slice(0, 8).map((n) => (
-          <li key={n.id}>
-            <a
-              className="underline"
-              href={
-                ["report", "search"].includes(n.kind)
-                  ? "/workspace/insights/" + wid
-                  : link
-              }
-            >
-              {n.read ? "" : "New: "}
-              {noticeText[n.kind] ?? "Update"}
-            </a>
-            : {n.title}
-            <br />
-            <small>{new Date(n.at).toLocaleString()}</small>
-          </li>
-        ))}
-      </ul>
-      {!!inbox.unread && (
-        <Button
-          variant="outline"
-          disabled={busy}
-          onClick={() => send({ action: "read" }, "All notices read.")}
-        >
-          Mark all read
-        </Button>
+    <section className="card stack" aria-label="Notices" id="notices">
+      <div className="row between">
+        <h2>
+          <Bell aria-hidden />
+          Notices ({inbox.unread} new)
+        </h2>
+        {!!inbox.unread && (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => send({ action: "read" }, "All notices read.")}
+          >
+            Mark all read
+          </Button>
+        )}
+      </div>
+      {message && (
+        <p role="alert" className="banner bad">
+          {message}
+        </p>
       )}
-      <details className="my-3">
+      {info && (
+        <p role="status" className="banner">
+          {info}
+        </p>
+      )}
+      {!inbox.items.length && (
+        <p>Nothing yet. Reviews, deliveries and reports will show up here.</p>
+      )}
+      {!!inbox.items.length && (
+        <ul className="divided">
+          {inbox.items.slice(0, 8).map((n) => (
+            <li key={n.id} className="text-sm">
+              <Link
+                className={n.read ? "font-medium hover:underline" : "link"}
+                prefetch={false}
+                href={
+                  noticePages[n.kind]
+                    ? "/workspace/" + noticePages[n.kind] + "/" + wid
+                    : link
+                }
+              >
+                {n.read ? "" : "New: "}
+                {noticeText[n.kind] ?? "Update"}
+              </Link>
+              <span className="block">{readable(n.title)}</span>
+              <small className="meta">{when(n.at)}</small>
+            </li>
+          ))}
+        </ul>
+      )}
+      <details className="more">
         <summary>Email preferences</summary>
         <form
           method="post"
+          className="stack"
           onSubmit={(e) => {
             e.preventDefault();
             void send(
@@ -121,9 +162,11 @@ export function Notices({ wid, link }: { wid: string; link: string }) {
               <option value="off">Off</option>
             </select>
           </label>
-          {form.mode === "daily" && time("Digest time", "digest")}
-          {time("Quiet hours start", "quiet_start")}
-          {time("Quiet hours end", "quiet_end")}
+          <div className="fields">
+            {form.mode === "daily" && time("Digest time", "digest")}
+            {time("Quiet hours start", "quiet_start")}
+            {time("Quiet hours end", "quiet_end")}
+          </div>
           <label>
             Your time zone
             <input
@@ -133,11 +176,13 @@ export function Notices({ wid, link }: { wid: string; link: string }) {
               onChange={(e) => set({ timezone: e.target.value })}
             />
           </label>
-          <p>
+          <p className="hint">
             No email is sent during quiet hours. A digest time must be outside
             them.
           </p>
-          <Button disabled={busy}>Save preferences</Button>
+          <Button disabled={busy} className="justify-self-start">
+            Save preferences
+          </Button>
         </form>
       </details>
     </section>

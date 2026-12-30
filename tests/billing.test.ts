@@ -45,7 +45,7 @@ afterAll(async () => {
 });
 const read = () => transaction(owner, w, (tx) => view(tx, w));
 const run = (input: Action) =>
-  transaction(owner, w, (tx) => change(tx, w, input, key));
+  transaction(owner, w, (tx) => change(tx, w, input, key, owner));
 it("serializes the last credit and rolls back failed generation", async () => {
   await expect(
     transaction(owner, w, async (tx) => {

@@ -61,3 +61,129 @@ P13 LinkedIn: the Calendar hint named only Instagram as unavailable for scheduli
 P13 browser pass: pages a role cannot open showed a raw Forbidden, and some stayed marked as loading. The planner had no way back and billing had no heading. Home listed three of five channels, and Studio mislabelled the Google Business character count. The tab icon was missing. Fixed and covered in tests/access.spec.ts. The automation reason text was also corrected, without its own test. The access test first measured a button during its colour transition. It now waits for transitions to finish and still checks contrast. Open: all pages share one tab title, and the calendar does not move to a newly scheduled month.
 
 P13 Threads: with three browser groups and the integration tests running together, one measure test passed its five-second limit and the billing test met the sign-in rate limit. Both full groups passed when rerun with one browser group beside the integration tests. No test or limit was changed.
+
+WordPress staging: a real WordPress stores an ampersand in a title or excerpt as an entity, so the app rejected a correct draft and blocked the item. Reproduced with pnpm wordpress:check and fixed. A connection that failed before anything was sent was treated as an unknown outcome. It now pauses and can be retried. A WordPress item with an uncertain or conflict result could not be cleared. The owner can now do so after checking WordPress, if no post was recorded. Covered in tests/unit.test.ts and tests/wordpress.spec.ts.
+
+## WordPress review follow-up - 2026-12-26
+
+- Reproduced a mixed configuration where both staging flags remained active with DEMO_ENABLED=true. The API now hides the external origin in demo mode and denies draft and publish requests even if both flags are true. A regression test covers both operations.
+- An unconfigured workspace incorrectly displayed a simulated connection with a disabled action. Reproduced using a mocked owner queue with both options unavailable. Show review and HTML export guidance and omit credentials and connection controls in that state.
+- The disposable WordPress helper had an unbounded local HTTP request and could log command text on failure. Requests now time out after 15 seconds and diagnostics omit raw command, stack and stderr.
+
+## Post-login onboarding
+
+Verified accounts previously had no New workspace button without MFA. Account age now controls the initial seven-day window in the dashboard, API, background delivery and site scan. Existing MFA cannot be overwritten from a pending Google challenge.
+
+## QA audit · 2026-12-27
+
+See [BUG-001 through BUG-009](qa/BUG-REPORT.md) for reproduction, fixes and retests. The remaining API documentation review is tracked separately.
+
+## Interface refresh
+
+- Dates near New Year took the year from UTC instead of the workspace. Regression in tests/screens.test.ts.
+- Reduced motion set a very short transition on every element, so the menu appeared in stages. Motion is now off in that mode.
+- Planner and Billing showed errors in the success style. They now use an alert.
+- Empty pages skipped a heading level, and channel icons added their letter to form labels. The axe and label checks cover both.
+- The Redis outage test calls docker compose with the project name in compose.yaml. In a second copy of the repository it can reach the containers of the first one. Set COMPOSE_PROJECT_NAME there. During this work it replaced the stopped growthpilot-redis-1 container. The container never started, its data files were unchanged, and its definition was restored.
+
+## Second interface check - 2026-12-27
+
+Found with realistic demo data, not by the earlier tests.
+
+- Home offered items assigned to a client as "Ready for your review", although the owner cannot decide them. Covered in tests/shell.spec.ts.
+- A delivered post still read Approved in the queue. Covered in tests/insights.spec.ts and tests/screens.test.ts.
+- Notices, history and Insights used the browser time zone while the rest of the page used the workspace. A lead could appear on a different day in the text and in the chart.
+- The simulated Facebook grant expired after one hour, which blocked every demo post planned for a later day.
+- Planner goals, Studio titles and the role menu in Settings were cut off. Several labels showed raw dates or internal words.
+- Running two browser groups at once reached the sign-in rate limit in tests/layout.spec.ts. It passed alone and now runs apart from the groups. No limit was changed.
+
+## Two copies at different addresses - 2026-12-27
+
+- An older copy in another folder held port 3000 while the current design ran on port 3300 for testing. The older copy had lost its database, so the same login failed there. The start command now refuses a used port. Regression in tests/release.test.ts.
+- A scheduled post read Approved in the Approval queue, and a published post read Approved in the Client portal, because each page used only one of the two status records. Covered in tests/screens.test.ts and tests/agency.spec.ts.
+
+## Handbook gap round - 2026-12-27
+
+- "Post on Monday" was refused because the parser read the day as a channel name. Covered in tests/brief.test.ts.
+- A command that names no channel set every post count to zero. It now keeps the counts in the brief.
+- The overview and the planner said one credit covers one post. A plan uses one credit, and its drafts use one for each post. The texts now follow the ledger.
+- Closed panels of the new bar were visible on top of the page, because a layout class overrode the browser default. Seen in a screenshot before release and covered in tests/tools.spec.ts.
+- Three browser groups at once reached the sign-in limit. Two groups pass. No limit was changed.
+
+## Production round - 2026-12-27
+
+- APP_ENV=production could not start at all. Mail, sign-in and publishing were tied to local mode.
+- Behind a proxy every visitor had the same address, so one person's failed sign-ins could have locked out everyone. The API now reads the address that its own proxy adds. Covered in tests/server.test.ts and checked on the running server with a forged header.
+- A deletion request was only recorded and nothing was ever deleted. Covered in tests/server.test.ts.
+- A stored token could not be read after its key changed. Covered in tests/production.test.ts.
+- A database restart could end the API process, because the connection pool had no error listener. Checked by restarting the database under the running server.
+- An uninvited person who signed up was told to check the inbox, although no mail is sent. The form now says that sign-up needs an invitation, without telling which addresses are invited.
+- The new Data deletion page left out Facebook data, which Meta requires. Found by tests/preview.spec.ts.
+- After a deploy the operator commands looked for an image name that did not exist, and a rollback printed the wrong version. Both were found on the test server.
+
+- The year-boundary calendar test sometimes read a request that the page had already cancelled. The page loads once. The test now waits for the month of the workspace.
+
+## 2026-12-29 · Campaign assistant
+
+The new assistant initially skipped a heading level in Studio, let sticky save controls cover part of long previews, and omitted supporting paragraphs from short local previews. Fixed and retested with the focused Chrome journey. The mail helper now validates the configured loopback origin instead of assuming port 3000.
+
+## Follow-up regression checks
+
+A two-paragraph preview could stay at 224 characters after a request to shorten it. A failing test reproduced the issue. The shortened preview now keeps the hook and trims supporting copy to the first sentence where possible. The creative preview is tied to the selected crop so a previous render cannot be attached while the new one loads. Browser image assertions explicitly use image elements. Rejected brand facts in QA are unlocked to match the database constraint.
+
+## Publishing reliability
+
+Reproduced three failures. WordPress access loss after write acceptance was classified as paused, an older Studio version could release a dependent link, and an early queue entry could dispatch before its due time. Added regression tests and fixed the read-back classification, matching revision in database and worker, and due-time recheck. Added negative tests for mismatched receipt identity and stale replies. Mobile review found a misleading workspace time label and a partially visible third post. The calendar now identifies campaign time and shows all three rows before scrolling longer selections.
+
+## Workspace and weekly eligibility
+
+Addressed clipped phone search text, empty tiles above the first action, drawer scroll lock across resize and a reproduced keyboard conflict where Ctrl+K opened Search over the phone menu. Added coverage for invalid time zones, invalid paths, unsaved input and an exhausted monthly cap at campaign rollover.
+
+## Conditional weekly drafts
+
+Weekly drafts previously had no optional hold for overloaded reviewers, unresolved changes or paused publishing. Conditions are evaluated under the workspace lock, including manual requests. Tests cover repeated claims, resumed drafting, no credit consumption during holds, and ignoring corrections on another campaign.
+
+## Local quote email follow-up
+
+A duplicate worker claim could mark an in-flight confirmation as uncertain. Reproduced with concurrent requests and fixed by consuming the lease before the mailbox call. The automated contrast scan also caught an unreadable pause button. Applied explicit text color and enabled focus on the selected phone preview.
+
+An email preference link opened in the same tab could retain the previous action. The page now updates on fragment changes. The CRM stage control clipped longer labels on narrow screens. A 320px browser check now measures the available text width and checks horizontal overflow.
+
+A delayed mailbox receipt reproduced an early second due time. The worker had counted the first send's processing time as part of the wait. A slow adapter test now requires the entire interval after acknowledgement. The Mailpit browser test checks message timestamps, duplicates and the original subject after a sequence edit.
+
+## Custom webhook and private reports
+
+The test receiver exercises a refused delivery followed by acceptance with the original event ID. Integration coverage checks that a superseded stage and duplicate claims do not replay an older update, and that a withdrawal still reaches the receiver during a contact sync pause. The weekly report test covers double claims, paused jobs and cross-workspace reads.
+
+## Inbox automation and launch preparation
+
+The first inbox build exposed two brand icons unavailable in the installed icon library. Replaced them with supported camera and conversation icons. The webhook replay fixture initially changed the channel name instead of the message. The corrected test isolates content changes and checks distinct responses for a bad signature and a conflicting replay.
+
+## Production rehearsal
+
+Fixed one-shot backup hangs, skipped backup on stopped existing volumes, early image promotion, missing erasure ledger fallback, missed notification retries and synthetic delivery alarms left by integration tests. [Rehearsal](evidence/Production/launch-rehearsal.md).
+
+## Supervised client rehearsal
+
+The pilot page initially failed the web build because the shared request import was missing. Restored it and passed rebuild and browser verification. A five-write race showed one accepted revision and four conflicts under the existing workspace lock.
+
+## Local release review
+
+The existing export omitted newer automation records. A new private owner archive returned 404 before implementation. The offline browser case initially had no connection notice. A full browser pass also reproduced duplicate in-progress guidance in Approvals. The active status now appears once and an overdue delivery has separate guidance. The migration rehearsal previously stopped at 0022 and now discovers later upgrades. [Test evidence](qa/LOCAL-AUDIT.md).
+
+## B2B and B2C performance
+
+The general launch checklist accepted open signup, so a separate pilot check now flags open registration. The first performance test omitted part of the deductions in its expected amount. Exact arithmetic confirms $1,950.25. The first accessibility scan also detected an invalid definition list. Moving detail text inside each definition fixed it at all three capture widths.
+
+## Sales CRM
+
+The initial performance comparison used its reload counter before declaration. Moved initialization before the effect and recompiled. Sales draft forms now remount when switching markets or discarding edits. Added a browser assertion that a discarded business name never appears as a consumer. Stage controls are tested by their accessible combobox names.
+
+## CMO desk, economics and client reports
+
+- Sales CRM showed campaign ids instead of names. `campaignTitle` now builds the name from the saved plan. Covered in tests/economics.test.ts and tests/office.test.ts.
+- A budget suggestion for a B2C ad counted B2B sales of the same campaign and advised a higher budget. Sales now count only in the market of the ad cost, and the rest is shown separately. Covered in tests/office.test.ts.
+- The first sales and strategy download contained the account id inside a stored ad approval. The export test found it before any release. The contract now removes it.
+- The workflow builder had buttons whose spoken name did not contain the visible text, and the results table of a test could not be scrolled with the keyboard. Both were found by the accessibility scan and fixed.
+- A saved form left its message on the next tab of the CMO desk. Changing the tab now clears it. The browser test also typed into the form of the previous tab and now waits for the new heading first.
+- The Search Console flag test failed when the shell had APP_ENV=local, because it assumed no value. It now sets the value itself and also checks that a local copy stays closed. The code was correct. Covered in tests/production.test.ts.

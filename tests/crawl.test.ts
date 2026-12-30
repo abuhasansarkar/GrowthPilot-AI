@@ -4,6 +4,7 @@ import {
   fixtureReader,
   validateUrl,
   verifyFile,
+  verifyOwner,
   publicAddress,
   sourceReader,
   readPublic,
@@ -47,6 +48,23 @@ it("requires a matching ownership file and an explicit fixture flag", async () =
     verifyFile(root, "a", fixtureReader("b"), signal()),
   ).rejects.toThrow(/Ownership/);
   await verifyFile(root, "a", fixtureReader("a"), signal());
+});
+it("accepts a DNS record when the ownership file is missing", async () => {
+  const asked: string[] = [];
+  const check = (records: string[] | Error) =>
+    verifyOwner(root, "a", fixtureReader("b"), signal(), async (name) => {
+      asked.push(name);
+      if (records instanceof Error) throw records;
+      return records;
+    });
+  await check(["v=spf1 -all", "a"]);
+  expect(asked).toEqual(["_growthpilot." + root.hostname]);
+  for (const records of [[], ["other"], ["prefix a"], new Error("ENOTFOUND")])
+    await expect(check(records)).rejects.toThrow(/No matching DNS record/);
+  // A correct file never needs the lookup.
+  await verifyOwner(root, "a", fixtureReader("a"), signal(), async () => {
+    throw Error("not expected");
+  });
 });
 it("extracts only candidates, ignores unsafe pages and respects robots before fetch", async () => {
   const visited: string[] = [];

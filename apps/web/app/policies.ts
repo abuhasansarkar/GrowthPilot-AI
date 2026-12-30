@@ -1,0 +1,165 @@
+import type { Install } from "./install";
+type Part = readonly [title: string, text: string];
+type Policies = Record<"terms" | "privacy" | "disconnect" | "deletion", Part[]>;
+// Both versions describe what the software really does. Change them together with it.
+export function policies(s: Install): Policies {
+  const us = s.company || "the company that runs this service";
+  const contact = s.support
+    ? "Write to " + s.support + "."
+    : "Ask the company that gave you access.";
+  const disconnect: Part[] = [
+    [
+      "WordPress",
+      "In Approvals, open Channels and choose Disconnect. The saved login is deleted here. Also remove the Application Password in your WordPress profile.",
+    ],
+    [
+      "Facebook",
+      "Disconnect Page deletes the encrypted tokens of that workspace. The Page name and ID stay in the review records. Revoke Facebook access withdraws this app from the whole Facebook account, including other Pages.",
+    ],
+    [
+      "Search Console",
+      "In Insights, Disconnect search deletes the encrypted access and keeps the imported totals. Remove the app in your Google Account to withdraw access at Google.",
+    ],
+  ];
+  const deletion: Part[] = [
+    [
+      "Delete a workspace",
+      "The owner chooses Request deletion in Billing. Publishing stops at once. After seven days the workspace, its content, images, connections and members are erased. The owner can withdraw the request until then.",
+    ],
+    [
+      "Delete your account",
+      "Open Settings and choose Delete account. Your name, email, password, sessions and memberships are removed. An empty record without personal details stays, so that shared history remains complete.",
+    ],
+    [
+      "What stays",
+      "Invoice numbers, amounts and dates of a deleted workspace are kept for bookkeeping. Encrypted backups are deleted on their own schedule, normally within 30 days. After a restore the erased workspaces are removed again.",
+    ],
+    [
+      "Facebook and Google data",
+      "Disconnect Page in Approvals and Disconnect search in Insights delete the stored tokens at once. To have everything we received from Facebook removed, delete the workspace. " +
+        contact,
+    ],
+    [
+      "Posts on your channels",
+      "Posts that were published stay on your website or Page. Delete them there.",
+    ],
+  ];
+  if (!s.live)
+    return {
+      terms: [
+        [
+          "Local preview",
+          "This is a local preview, so these terms describe how it works and are not a contract. The owner must publish reviewed terms before offering GrowthPilot to the public.",
+        ],
+        [
+          "Your content",
+          "You keep the rights to what you add. Add only text, photos and logos that you may use.",
+        ],
+        [
+          "Your approvals",
+          "A reviewer is responsible for checking the facts, prices and image rights in a post before approving it.",
+        ],
+        [
+          "Results",
+          "GrowthPilot reports visits and leads as it receives them and does not promise rankings, sales or reach.",
+        ],
+        ["Payment", "Billing is simulated and no money is taken."],
+      ],
+      privacy: [
+        [
+          "Test data",
+          "The public demo contains fictional profiles. The private workspace stores test account details, password hashes, sessions and team actions in local PostgreSQL. Anyone with local inbox access can read test links. Use a fictional email and a unique test password.",
+        ],
+        [
+          "Connections",
+          "Connecting a Facebook Page also stores the Page name and ID, granted scopes, expiry and encrypted access tokens. Connecting Search Console stores the property, an encrypted read-only grant and daily search totals.",
+        ],
+        [
+          "Website events",
+          "Website events store the time, the consent choice and the matching link, never form answers. With consent, a hashed random visitor ID is kept for about eight days.",
+        ],
+      ],
+      disconnect,
+      deletion,
+    };
+  return {
+    terms: [
+      [
+        "Who we are",
+        "GrowthPilot is offered by " +
+          us +
+          (s.address ? ", " + s.address : "") +
+          ". " +
+          contact,
+      ],
+      [
+        "Your account",
+        "Keep your password and recovery codes private. The owner of a workspace decides who can open it and is responsible for its members.",
+      ],
+      [
+        "Your content",
+        "You keep the rights to what you add and allow us to store and process it to run the service. Add only text, photos and logos that you may use.",
+      ],
+      [
+        "Your approvals",
+        "Nothing is published without an approval. The reviewer is responsible for checking the facts, prices and image rights in a post before approving it.",
+      ],
+      [
+        "Your channels",
+        "Connect only websites and Pages that you own or manage, and follow the rules of each channel.",
+      ],
+      [
+        "Results",
+        "We report visits and leads as we receive them. We do not promise rankings, sales or reach.",
+      ],
+      [
+        "Plans and payment",
+        "A trial lasts 14 days. Paid plans are billed by invoice for the period named on it. When a plan ends the workspace becomes read-only and can still be exported.",
+      ],
+      [
+        "Ending",
+        "You can stop at any time and delete the workspace. We may pause an account that breaks the law or endangers other customers, and will tell you why.",
+      ],
+    ],
+    privacy: [
+      [
+        "Who is responsible",
+        us +
+          (s.address ? ", " + s.address : "") +
+          ", decides how your account data is used. " +
+          contact,
+      ],
+      [
+        "Account data",
+        "We store your name, email, a hash of your password, sign-in sessions with IP address and browser, and the actions you take in a workspace. We use them to sign you in, protect accounts and show the workspace history to its owner.",
+      ],
+      [
+        "Workspace data",
+        "We store the pages scanned from your verified website, approved facts, plans, posts, images, comments and approvals. Only members of the workspace can open them.",
+      ],
+      [
+        "Connections",
+        "Logins and tokens for WordPress, Facebook and Google are encrypted. Search Console access is read-only, and only daily totals are kept.",
+      ],
+      [
+        "Visitors of your website",
+        "If you connect your forms, we store the time, the consent choice and the matching post, never the form answers. With consent, a hashed random visitor ID is kept for about eight days.",
+      ],
+      [
+        "Who receives data",
+        "Our hosting, email and backup providers process data for us. A post goes to a channel only after approval. We do not sell data or use it for advertising.",
+      ],
+      [
+        "How long",
+        "Data stays while the workspace exists. See Data deletion for what is erased and when.",
+      ],
+      [
+        "Your rights",
+        "You can export a workspace, correct your details and delete your account. " +
+          contact,
+      ],
+    ],
+    disconnect,
+    deletion,
+  };
+}

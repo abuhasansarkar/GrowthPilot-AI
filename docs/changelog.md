@@ -84,3 +84,125 @@ Recorded local Google Business Profile acceptance at 0b5308e. Added Threads camp
 ## P13 - Pinterest local
 
 Recorded local Threads acceptance at da5bd26. Added Pinterest campaign counts, two fictional boards, board-bound approval, a separate title and tracked link, a required tall image, simulated receipts, revocation and channel attribution in Insights. Added migration 0020 and a tall graphic layout in Studio, with one size table for all channels.
+
+## WordPress staging draft
+
+Recorded local Pinterest acceptance at 93b15b8. Separated permission for drafts and publishing, explained connection failures, fixed ampersands in titles and excerpts, and added recovery for drafts without a known result. Added pnpm wordpress:check and an owner guide. No migration.
+
+### WordPress follow-up checks
+
+Separated simulated WordPress from external staging when configuration overlaps. Added guidance when neither connection is available. Bounded local HTTP requests and removed credential-bearing command details from test failure output.
+
+## 2026-12-26 - Authenticator onboarding
+
+Added browser-generated QR, a manual fallback and concealed recovery codes. Verified users can create and use workspaces during their first 168 hours. The dashboard prompts unenrolled owners to complete setup when the window ends.
+
+## QA audit · 2026-12-27
+
+Improved invalid-response handling, workspace refresh and sign-out, planner extraction, calendar date selection, account layout stability, checkout line endings and public API metadata. See [QA fixes](qa/FIX-HISTORY.md).
+
+## 2026-12-27 - Interface refresh
+
+Added a shared workspace menu, a Home page with pending work, a Settings page, a Studio campaign list, an Insights chart, and styled error pages. Rebuilt Approvals, Calendar, Planner, Studio, Brand Hub, Insights, Billing, Automation, Client portal, sign-in and the overview on one style system. Added the pinned Figtree font package. Approval and access rules did not change.
+
+## 2026-12-27 - Demo businesses and second interface check
+
+Added `pnpm demo:data`. Checked every page with that data for an owner, an editor and a client. Home now lists items for another reviewer apart from the owner's own decisions. The Approval queue shows Published and other delivery results, names the reviewer and opens the first item the person can decide. Recorded times and the default Insights range follow the workspace time zone. The Studio list shows how many posts were sent for review. The simulated Facebook grant lasts 30 days instead of one hour, so a planned demo post can still go out.
+
+## 2026-12-27 - One local address
+
+The app runs only at http://127.0.0.1:3000 with its API on port 4000. The start command now stops with a clear message when another copy holds either port. The Approval queue and the Client portal read the same delivery and calendar status. On a phone the calendar skips days without posts. Each page has its own browser tab title, times name the city instead of the zone identifier, and the setup button says 2FA like the rest of the page.
+
+## 2026-12-27 - Handbook gaps
+
+Compared P00 to P13 and sections 4 to 8 of the handbook with the code and built the local parts that were missing. See the [gap plan](qa/GAP-PLAN.md).
+
+- A bar on every workspace page with search and a command box (Ctrl K), credits, recent runs, notices and help.
+- Home suggests one next step and shows leads, the last confirmed delivery and the state of each channel. Its figures open the filtered records.
+- An Ideas board with tags, search, three stages and a direct path into the planner. SEO topics can be saved to it.
+- Filters in Approvals and Content Studio, and a choice of posting days in the planner.
+- Settings has the business profile, an activity log for the owner and a way for members to leave.
+- Ownership of a website can be proved with a DNS record as well as a file.
+- Public pages for pricing, help, status and terms. Security headers on web and API responses. A deletion request can be withdrawn.
+
+Migration 0021_workspace_tools adds one table and two permissions.
+
+## 2026-12-27 - Production server
+
+- Added a compose file, one image, HTTPS through Caddy, hourly encrypted backups, restore into a new database, rollback and a settings check. See [the deployment guide](deployment.md) and [ADR 0022](adr/0022-production.md).
+- Workspaces can connect their own verified WordPress website. The login is stored encrypted, and the calendar publishes articles by itself.
+- Mail goes through any SMTP provider outside local mode. Sign-up is open to listed and invited addresses only, unless the owner opens it.
+- Plans can be sold by invoice. An operator command records the payment and starts, renews or ends the plan.
+- A workspace is erased seven days after the request. A person can delete the own account in Settings.
+- The monitor checks every minute and reports by email or webhook, once when a problem starts and once when it ends.
+- Scripts now need a nonce, HSTS is on outside local mode, and an unexpected error shows a code that support can find in the log.
+- Public pages describe the live service on a server and the preview on a local computer. Terms and Privacy are drafts until a lawyer has read them.
+- Migration 0022 adds the tables and functions for the above.
+
+## 2026-12-29 · Campaign assistant
+
+Added a source-checked campaign strategy and writing assistant, opt-in provider access, role checks, usage metadata, local preview and regression coverage. No database migration or new dependency.
+
+## Campaign assistant follow-up
+
+Added up to three draft edits, an approved memory view, campaign focus advice and editorial checks. Added heading comparison with saving to Ideas, keyword opportunities in Insights, three PNG crops in Studio and owner delivery guidance in the approval queue. No changes to the schema or live defaults.
+
+## Publishing recovery and calendar review
+
+Owner verification for saved WordPress posts and Facebook receipts, stricter dispatch checks, matching Studio revisions, better retry timing, selection before bulk scheduling, delivery details, direct review links and WordPress article previews. Applies [migration 0023](../packages/db/migrations/0023_linked_revision/migration.sql). Live flags remain off in QA.
+
+## Workspace experience
+
+Added a four-step start, workspace profile preview, date filtering, compact navigation, keyboard recovery, reduced motion and an owner-only weekly draft estimate. Full monthly caps stop the worker before it creates a follow-on plan.
+
+## Conditional weekly drafts
+
+Added opt-in weekly draft conditions for reviewer queue size, requested campaign changes and paused publishing. Owners can check proposed changes and edit conditions without resetting the schedule. The run history lists skip reasons.
+
+## Local quote email follow-up
+
+Added local confirmed quote email sequences with per-contact snapshots, scheduling, checks before delivery, pause, stop, opt-out, change history and contact stages. Supports up to three plain-text messages with a preview. Preserves the existing website event schema.
+
+## Custom webhook and private reports
+
+Added a signed outbound contact webhook, configuration restricted to the server, a test inbox, delivery history, manual sync of existing contacts, automatic retries and withdrawal propagation. Added a private weekly report schedule, preview, history and pause control.
+
+## Inbox automation and launch preparation
+
+Added a local conversation inbox with channel and tone filters, moderation holds, routing, reusable replies, per-thread drafts, simulated replies and signed test ingestion. Added a redacted launch planning command. The production deployment command is unchanged.
+
+## Production rehearsal
+
+Added a local pilot check, stricter deployment file checks, per-destination monitor retries, safer release promotion and isolated backup paths. Restore verification now covers every public table at one exported snapshot.
+
+## Supervised client rehearsal
+
+Added a private preparation checklist, hold and close actions, five outcome records, aggregate export, interview worksheet and direct cost checks. [Guide](qa/CLIENT-PILOT.md).
+
+## Local release review
+
+Added a separate owner automation archive, offline warning and save protection, distinct delivery and overdue guidance, typed input documentation and migration checks through 0029. [QA results](qa/LOCAL-AUDIT.md).
+
+## B2B and B2C performance
+
+Added the pilot:check command and an owner-only monthly performance view under Insights, with separate B2B and B2C funnels, spend controls, previous-month comparisons, revision protection and a saved snapshot download.
+
+## Sales CRM
+
+Added Sales CRM under Insights, account and customer reviews, stage history, reasons, returns, repeat purchases, USD receipt and refund history, optional campaign links, JSON import and export, and an explicit comparison with Marketing performance. Opt-out cancels matching workspace follow-ups.
+
+## Workflow builder
+
+Added five workflow templates over Sales CRM with a visual step editor, dry run, approval, quiet hours, a weekly limit for each customer and cancellation. Results are internal tasks. The feature no longer needs the local demo switch.
+
+## CMO desk
+
+Added recommendations with evidence, scorecards for B2B and B2C, goals over 30, 60 and 90 days, audience profiles with playbooks, content tests, a decision log with measured results, ratings, a weekly brief and tasks for owners and editors. An optional AI explanation stays closed until 20 good ratings.
+
+## Ad costs, client reports and portfolio
+
+Added ad cost import with a signed preview, three channel credit models, budget suggestions, ad previews with claims checks and four sign-offs, branded client reports with links that expire and can be turned off, and a portfolio of all owned workspaces. Sales CRM now shows how many new customers buy again within 90 days.
+
+## Data and checks
+
+Added a sales and strategy download, response contracts for more API operations (49 of 117 now show their answer), example data for all new screens in `pnpm demo:data`, isolation checks for 12 more tables and `pnpm release:scale`.

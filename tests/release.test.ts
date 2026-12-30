@@ -1,8 +1,41 @@
 import { it, expect, vi, afterEach } from "vitest";
-import { alerts, budgetAlert, frozen } from "../packages/providers/release";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, type AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import {
+  alerts,
+  budgetAlert,
+  frozen,
+  notifyChanges,
+} from "../packages/providers/release";
 afterEach(() => {
   vi.unstubAllEnvs();
 });
+it("refuses to start a second copy on a used port", async () => {
+  const server = createServer();
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as AddressInfo;
+  const cwd = mkdtempSync(join(tmpdir(), "growthpilot-"));
+  writeFileSync(join(cwd, ".env"), "");
+  const url = "http://127.0.0.1:" + port;
+  let output = "";
+  try {
+    execFileSync(process.execPath, [resolve("infra/start.mjs"), "--preview"], {
+      cwd,
+      env: { ...process.env, APP_URL: url, API_URL: url },
+      stdio: "pipe",
+      timeout: 20000,
+    });
+  } catch (e) {
+    output = String((e as { stderr: Buffer }).stderr);
+  } finally {
+    server.close();
+    rmSync(cwd, { recursive: true, force: true });
+  }
+  expect(output).toContain("Port " + port + " is in use");
+}, 30000);
 it("enforces global pause even for canary", () => {
   vi.stubEnv("OUTBOUND_CANARY", "one");
   vi.stubEnv("OUTBOUND_PAUSED", "true");
@@ -24,4 +57,24 @@ it("warns at four of five daily model calls and stops at cap", () => {
     "stop",
     "stop",
   ]);
+});
+
+it("retries failed alerts and recoveries without repeating a successful delivery", async () => {
+  const seen = new Map<string, number>();
+  const refuse = async () => {
+    throw Error("offline");
+  };
+  const ok = vi.fn(async () => {});
+  await expect(
+    notifyChanges(seen, ["database_down"], 0, refuse),
+  ).rejects.toThrow();
+  expect(seen.size).toBe(0);
+  await notifyChanges(seen, ["database_down"], 1000, ok);
+  await notifyChanges(seen, ["database_down"], 2000, ok);
+  expect(ok).toHaveBeenCalledTimes(1);
+  await expect(notifyChanges(seen, [], 3000, refuse)).rejects.toThrow();
+  expect(seen.size).toBe(1);
+  await notifyChanges(seen, [], 4000, ok);
+  expect(ok).toHaveBeenCalledTimes(2);
+  expect(seen.size).toBe(0);
 });

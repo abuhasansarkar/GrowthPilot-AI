@@ -23,6 +23,8 @@ export const briefSchema = z.strictObject({
   budget: z.int().min(0).max(9999),
   frequency: z.int().min(1).max(7),
   blackouts: text,
+  // Weekdays from Sunday 0. Briefs saved before this field use Tuesday and Thursday.
+  days: z.array(z.int().min(0).max(6)).min(1).max(7).optional(),
   WordPress: z.int().min(0).max(4),
   Facebook: z.int().min(0).max(12),
   Instagram: z.int().min(0).max(12),
@@ -32,6 +34,27 @@ export const briefSchema = z.strictObject({
   Pinterest: z.int().min(0).max(12).optional(),
 });
 export type Brief = z.infer<typeof briefSchema>;
+export const defaultDays = [2, 4];
+export const weekdays = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
+// "not on Friday" is an exclusion, so that part of the sentence is skipped.
+function namedDays(command: string) {
+  const wanted = command.replace(
+    /\b(?:not|except|avoid|never|no)\b[^.;]*/gi,
+    "",
+  );
+  if (/\bweekdays\b/i.test(wanted)) return [1, 2, 3, 4, 5];
+  return weekdays.flatMap((name, i) =>
+    new RegExp("\\b" + name + "s?\\b", "i").test(wanted) ? [i] : [],
+  );
+}
 export const sample =
   "Plan four weeks for Harbor Wash. Use the verified driveway service page. Create one helpful WordPress article, two Facebook posts and two Instagram captions from the same source. Use my photo. Send traffic to /quote. Avoid price claims. Prepare previews and schedule the approved versions for Tuesday and Thursday at 10 am local time. Report quote submissions after seven days.";
 export const day = (date: string, n: number) =>
@@ -84,6 +107,9 @@ export type Library = {
   ctas: string[];
   audience: string;
   live: boolean;
+  marketingAI?: boolean;
+  // Folder and tags of the newest draft version, by campaign.
+  labels: Record<string, { folder: string; tags: string }>;
 };
 export const action = z.strictObject({
   id: z.uuid().optional(),
@@ -104,40 +130,42 @@ export const action = z.strictObject({
 export class Correction extends Error {}
 export function parseCommand(command: string) {
   const start = command.match(/\b\d{4}-\d\d-\d\d\b/)?.[0] ?? "";
-  const times = [...command.matchAll(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/gi)];
-  const t = times[0];
-  if (
-    (t && (Number(t[1]) > 12 || Number(t[1]) < 1)) ||
-    new Set(command.match(/\b\d{1,2}:\d{2}\b/g)).size > 1
-  )
-    throw new Correction("Specify one valid local time.");
+  // Compare local wall times after normalizing 12-hour, 24-hour and named forms.
+  const times = new Set<string>();
+  for (const match of command.matchAll(
+    /\b(?:(\d{1,2}):(\d{2})(?:\s*(am|pm))?|(\d{1,2})\s*(am|pm)|noon|midnight)\b/gi,
+  )) {
+    const period = (match[3] ?? match[5])?.toLowerCase();
+    let hour = Number(
+      match[1] ?? match[4] ?? (match[0].toLowerCase() === "noon" ? 12 : 0),
+    );
+    const minutes = match[2] ?? "00";
+    if (Number(minutes) > 59 || (period ? hour < 1 || hour > 12 : hour > 23))
+      throw new Correction("Specify one valid local time.");
+    if (period) hour = (hour % 12) + (period === "pm" ? 12 : 0);
+    times.add(String(hour).padStart(2, "0") + ":" + minutes);
+  }
+  if (times.size > 1)
+    throw new Correction("Conflicting times. Specify one local time.");
+  const time = [...times][0] ?? "";
+  // "Post on Monday" names a day, not a channel.
   const target = command.match(
-    /\b(?:post|publish|share)\s+(?:on|to)\s+(google business|[a-z]+)/i,
+    /\b(?:post|publish|share)\s+(?:on|to)\s+(?!weekdays|(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b)(google business|[a-z]+)/i,
   )?.[1];
   if (target && !channels.some((c) => c.toLowerCase() === target.toLowerCase()))
     throw new Correction("Unsupported channel. Choose " + channelList + ".");
-  if (
-    new Set(times.map((m) => m[0])).size > 1 ||
-    (/\b(?:midnight|noon)\b/i.test(command) && t)
-  )
-    throw new Correction("Conflicting times. Specify one local time.");
   if (
     /\b(tiktok|twitter|youtube|snapchat|reddit|mastodon|bluesky|whatsapp|x)\b/i.test(
       command,
     )
   )
     throw new Correction("Choose only " + channelList + ".");
-  const time = t
-    ? String(
-        (Number(t[1]) % 12) + (t[3]?.toLowerCase() === "pm" ? 12 : 0),
-      ).padStart(2, "0") +
-      ":" +
-      (t[2] ?? "00")
-    : (command.match(/\b\d\d:\d\d\b/)?.[0] ?? "");
   const count = (name: string) => {
     const match = command.match(
       new RegExp(
-        "\\b(?:(one|two|three|four|\\d+)\\s+(?:helpful\\s+)?)?" + name + "\\b",
+        "\\b(?:(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\\d+)\\s+(?:helpful\\s+)?)?" +
+          name +
+          "\\b",
         "i",
       ),
     );
@@ -145,11 +173,27 @@ export function parseCommand(command: string) {
     const n = match[1]?.toLowerCase() ?? "one";
     return /^\d+$/.test(n)
       ? Number(n)
-      : ["", "one", "two", "three", "four"].indexOf(n);
+      : [
+          "zero",
+          "one",
+          "two",
+          "three",
+          "four",
+          "five",
+          "six",
+          "seven",
+          "eight",
+          "nine",
+          "ten",
+          "eleven",
+          "twelve",
+        ].indexOf(n);
   };
+  const days = namedDays(command);
   return {
     start,
     time,
+    ...(days.length ? { days } : {}),
     cta: command.match(/(?:^|\s)(\/[\w/-]+)/)?.[1] ?? "",
     WordPress: count("WordPress"),
     Facebook: count("Facebook"),

@@ -82,6 +82,7 @@ export type Version = {
   snapshot: Pack;
 };
 export type Studio = {
+  marketingAI?: boolean;
   campaign: Snapshot;
   revision: number;
   versions: Version[];

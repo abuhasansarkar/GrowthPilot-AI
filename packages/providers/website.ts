@@ -1,8 +1,8 @@
 import { get } from "node:https";
-import { resolve4 } from "node:dns/promises";
+import { Resolver, resolve4 } from "node:dns/promises";
 import { isIP } from "node:net";
 import ipaddr from "ipaddr.js";
-import { fixtureUrl, proofPath } from "../contracts/hub";
+import { fixtureUrl, proofHost, proofPath } from "../contracts/hub";
 export type Resource = { status: number; type: string; body: string };
 export type Reader = (url: URL, signal: AbortSignal) => Promise<Resource>;
 export class ScanError extends Error {}
@@ -210,4 +210,29 @@ export async function verifyFile(
     throw new ScanError(
       "Ownership file missing or incorrect. Check the path, plain text format and token.",
     );
+}
+const readTxt = async (name: string) =>
+  (await new Resolver({ timeout: 1500, tries: 2 }).resolveTxt(name)).map(
+    (parts) => parts.join(""),
+  );
+// The file or the DNS record is enough. Each proves control of the domain.
+export async function verifyOwner(
+  url: URL,
+  challenge: string,
+  read: Reader,
+  signal: AbortSignal,
+  txt = readTxt,
+) {
+  try {
+    await verifyFile(url, challenge, read, signal);
+  } catch (error) {
+    const records = await txt(proofHost(url.hostname)).catch(
+      (): string[] => [],
+    );
+    if (!records.includes(challenge))
+      throw new ScanError(
+        reason(error).replace(/\.?$/, ".") +
+          " No matching DNS record was found either.",
+      );
+  }
 }

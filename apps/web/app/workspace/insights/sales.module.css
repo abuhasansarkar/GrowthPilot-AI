@@ -1,0 +1,101 @@
+.root .controls input[type="month"] {
+  width: min(100%, 220px);
+  margin-right: auto;
+}
+@media (max-width: 620px) {
+  .root .controls input[type="month"] {
+    width: 100%;
+    order: 3;
+  }
+}
+.root {
+  overflow-wrap: anywhere;
+}
+.root :is(fieldset, form, section, div, select, label, input) {
+  min-width: 0;
+  max-width: 100%;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(230px, 1fr) minmax(0, 2.25fr);
+  align-items: start;
+  gap: 20px;
+}
+.root label:not(.check) {
+  display: grid;
+  gap: 6px;
+}
+.root .check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.root .check input {
+  width: 18px;
+  height: 18px;
+}
+.list {
+  display: grid;
+  gap: 8px;
+  max-height: 480px;
+  overflow: auto;
+  padding: 4px;
+}
+.list button {
+  display: grid;
+  text-align: left;
+  gap: 4px;
+  border: 1px solid #c6d6d2;
+  padding: 12px;
+  border-radius: 12px;
+  transition: background-color 0.16s;
+}
+.list button:hover,
+.list button[aria-pressed="true"] {
+  background: #e5f7f0;
+  color: #123c37;
+  border-color: #168071;
+}
+.list span,
+.list small {
+  font-size: 14px;
+}
+.badge {
+  background: #e5f7f0;
+  color: #12594e;
+  border-radius: 20px;
+  padding: 5px 13px;
+}
+.history li {
+  display: flex;
+  gap: 12px;
+  padding: 10px 0;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #d7e5e1;
+}
+.history time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.root summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.code {
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-size: 13px;
+}
+@media (max-width: 900px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .list {
+    max-height: 180px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .list button {
+    transition: none;
+  }
+}

@@ -1,0 +1,23 @@
+# 0023 · Suggestions before changes
+
+Use the existing campaign and studio version boundaries. An owner or editor can preview a strategy for a compiled campaign or copy for a saved draft. Only an owner can request the provider. Reviewers and viewers have no generation permission. A suggestion has no write, scheduling or publishing authority.
+
+POST /v1/workspaces/{wid}/campaigns/{cid}/assist accepts the saved campaign revision, a fixed focus and a strategy or copy task. A copy request identifies the latest saved version, target slot and optional source slot. Input is loaded under workspace membership and row policies. The user cannot override the workspace, service, publication account, CTA or date through a model response.
+
+The server extracts approved voice and forbidden phrases, checks source and CTA readability and supplies selected saved text, not raw HTML, account records or the command history. Source text is untrusted. A private content filter and byte limit run before sending. The provider returns structured JSON. The server validates it, preserves locked goals and validates the final copy against the existing pack constraints. It checks the current role, source and version again after a model call. The 28-day advice is computed locally from non-simulated campaign-linked click and form events. No contact records are sent.
+
+Local mode is deterministic and clearly labelled. Model mode requires MARKETING_AI_LIVE=true, OPENAI_API_KEY and a positive AI_DAILY_CENTS of at least 2. PLANNER_LIVE is the separate intent extraction switch. No model call on page load. The model path respects outbound pause and workspace canary, shares the existing daily reservation and request limits with extraction, serializes identical in-flight requests and caches validated results in Redis for one hour. The cache contains text and is private infrastructure. Audit metadata includes the task, request digest, model version, token usage when returned, estimated cost and elapsed time. No prompts are written to the audit log.
+
+Apply goals then Save edits to use the existing revision and lock checks. Applying copy runs the normal draft autosave and keeps the other items, artwork, source, schedule and links. Disable the model flag and restart the API to roll back provider access. No migration, dependency or existing draft conversion.
+
+Limitations include heuristic sensitive-data and claim checks, English-first local templates, a bounded text size and no independent factual research. Model quality and provider billing still need an approved test. Never send third-party private text without permission.
+
+## Follow-up edits and approved memory
+
+The browser keeps up to three editing requests per mounted assistant with a 750-character excerpt of the preceding answer for each. Applying, resetting, switching the focus or source, or opening a new saved version clears these turns. No separate chat store. Local mode interprets supported edit requests in sequence against the saved source. Paid mode sends these requests and excerpts, plus approved location and audience when available, through the existing filtered input. The request digest varies with these fields. Only validated completions are cached. No model access to tools.
+
+Brand Hub remains the durable source of approved facts. Locked facts take precedence, then the most recently updated approved entry. Campaign audience takes priority over brand audience. Local templates use the campaign, and forbidden text is checked on both paths. Location and voice are guidance for the model. The memory view shows their context even during local preview.
+
+The optional focus recommendation uses rolling non-overlapping 28-day windows of campaign clicks and form successes. It excludes simulations and sends only the chosen focus to the model. Fewer than 30 current clicks preserves the selection. Otherwise no attributed leads suggests enquiries. With at least 30 clicks in each period and some current leads, a relative drop greater than 20% in submissions per click suggests comparison content. This heuristic cannot verify tracking, determine causality or measure unique visitors. Dates, locks, spend and delivery require separate controls.
+
+Search suggestions use existing workspace-scoped imports, ranked independently by impressions to include zero-click queries. No new credentials, external research services, competitor crawling or storage of unsaved observations. Creative variants use existing authorized assets and the local renderer. Delivery guidance uses the queue snapshot and does not make a network check or change send authorization.

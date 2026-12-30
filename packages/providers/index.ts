@@ -15,14 +15,13 @@ export function settings(
   source: Record<string, string | undefined> = process.env,
 ) {
   const env = config.parse(source);
+  const local = env.APP_ENV === "local";
   if (
     (env.LIVE_PUBLISH_ENABLED &&
-      (env.DEMO_ENABLED ||
-        env.APP_ENV !== "local" ||
-        source.META_TEST_SEND !== "true")) ||
-    (env.APP_ENV !== "local" && env.DEMO_ENABLED)
+      (env.DEMO_ENABLED || (local && source.META_TEST_SEND !== "true"))) ||
+    (!local && env.DEMO_ENABLED)
   )
-    throw Error("Live access requires isolated local test mode without demos");
+    throw Error("Live access requires a server without demos");
   return env;
 }
 export function demoDestinations(env: ReturnType<typeof settings>) {

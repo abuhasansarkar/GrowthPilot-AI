@@ -8,3 +8,24 @@ Scope is the private development system. Public release requires qualified revie
 - Export is a scoped JSON download, excluding media binaries. A deletion request records intent only. Cross-store deletion, backup tombstones and provider erasure remain unverified. Maintain an independent deletion register and check restored data before permitting access.
 - Proposed retention pending approval is 30 days for operational logs and backups, 24 hours for temporary exports and seven days for expired invitations. Confirm accounting exceptions before deleting billing records. No automatic retention policy is claimed.
 - Before launch validate HTTPS and secure cookies, OAuth redirects, encryption and key rotation, CSRF, upload and storage restrictions, egress filtering, provider scopes, live consent and revocation. No production privacy or compliance sign-off has been granted.
+
+## Production server - 2026-12-27
+
+This section replaces the statements above about deletion and retention. Qualified legal review is still open.
+
+- **Workspace deletion.** Publishing stops at the request. After seven days every row of the workspace is erased, including content, images, connections and memberships. The owner can withdraw the request until then. Invoice numbers, amounts and dates stay for bookkeeping.
+- **Account deletion.** Name, email, password hash, sessions, authenticator and memberships go. An empty record with a random address stays, because approvals and history refer to it.
+- **Backups.** Encrypted copies stay three days on the server and 30 days outside it. A restore erases deleted workspaces again.
+- **Expired data.** Sessions go when they expire, and invitations seven days after they expire. Container logs are limited to 200 MB for each service.
+- **Error log.** It holds a code, the route, the type and the place. Database and provider messages are left out, because they can quote customer data.
+- **Processors to name in the privacy text.** Hosting, email and backup storage. Google and Meta only when a customer connects them.
+- **Open.** Processor agreements, the applicable law, a cookie statement if analytics are ever added, and approval of the Terms and Privacy drafts.
+
+## Sales, strategy and client reports - 2026-12-30
+
+- **Personal data.** Sales CRM holds customer names and optional addresses. Audience profiles describe groups, and the form asks for no names. Tasks and notes are free text.
+- **AI explanation.** The input holds totals, goal names and recommendation texts. An address, link, phone-like number or key in it stops the request before it leaves the server. The model stays off by default.
+- **Client reports.** The stored copy has no customer name, cost or margin. A link opens the report without an account, so the owner decides who receives it. The server keeps a digest of the token, the number of views and the time of the last view. It does not store the address of a visitor.
+- **Downloads.** sales-strategy.json contains customer names and addresses. Logos, link digests and account ids are left out. Store the file securely and delete it after use.
+- **Deletion.** Erasing a workspace removes all new tables. `pnpm release:scale` checked 75 tenant tables for leftovers. Erasing one customer keeps the payments under opaque references.
+- **Open.** Legal review of shared reports and of the retention period for sales records.

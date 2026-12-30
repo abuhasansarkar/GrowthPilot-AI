@@ -63,6 +63,67 @@ export function unseal<T>(value: string, context: string, key: Buffer): T {
     ]).toString(),
   );
 }
+export function retrySeconds(header: string | null, now = Date.now()) {
+  if (!header) return 0;
+  const cleaned = header.trim();
+  if (/^\d+$/.test(cleaned)) return Number(cleaned);
+  if (!/GMT$/i.test(cleaned)) return 0;
+  const date = Date.parse(cleaned);
+  return Number.isFinite(date)
+    ? Math.max(0, Math.ceil((date - now) / 1000))
+    : 0;
+}
+function facebookLink(link: string) {
+  const url = new URL(link);
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.port ||
+    !/(^|\.)facebook\.com$/i.test(url.hostname)
+  )
+    throw new FacebookError("Invalid Facebook link");
+  return url.href;
+}
+export async function recheckReceipt(
+  account: Account,
+  expected: PageIdentity,
+  saved: Receipt,
+): Promise<Receipt> {
+  if (
+    expected.id !== saved.page.id ||
+    expected.simulated !== saved.simulated ||
+    saved.page.simulated !== saved.simulated
+  )
+    throw new FacebookError("Wrong account");
+  const fresh = await checkPage(account, expected);
+  if (fresh.simulated) {
+    if (!saved.remoteId.startsWith("sim-"))
+      throw new FacebookError("Unknown simulated receipt");
+    return { ...saved, checkedAt: new Date().toISOString() };
+  }
+  if (
+    !/^\d+(?:_\d+)?$/.test(saved.remoteId) ||
+    (saved.remoteId.includes("_") &&
+      !saved.remoteId.startsWith(expected.id + "_"))
+  )
+    throw new FacebookError("Wrong account or post ID");
+  const data = z
+    .object({ id: z.string(), permalink_url: z.url().nullish() })
+    .parse(
+      await graph(
+        encodeURIComponent(saved.remoteId) + "?fields=id,permalink_url",
+        fresh.pageToken,
+      ),
+    );
+  if (data.id !== saved.remoteId)
+    throw new FacebookError("The provider returned a different post ID.");
+  return {
+    ...saved,
+    permalink: data.permalink_url ? facebookLink(data.permalink_url) : null,
+    checkedAt: new Date().toISOString(),
+  };
+}
 async function graph(
   path: string,
   token: string,
@@ -83,10 +144,11 @@ async function graph(
   if (!response.ok || data?.error) {
     const code = Number(data?.error?.code) || 0;
     const kind = classify(response.status, code, path.endsWith("/photos"));
+    const seconds = retrySeconds(response.headers.get("retry-after"));
     throw new FacebookError(
       kind + " (Meta " + code + ", HTTP " + response.status + ")",
-      kind === "Rate limited",
-      Math.min(Number(response.headers.get("retry-after")) || 0, 86400),
+      kind === "Rate limited" && seconds <= 86400,
+      seconds,
     );
   }
   return data;
@@ -169,7 +231,7 @@ export function fixtures(): Account[] {
     pageToken: "",
     grants: scopes,
     simulated: true,
-    expires: Date.now() + 3600000,
+    expires: Date.now() + 30 * 86400000,
   }));
 }
 export async function checkPage(account: Account, expected: PageIdentity) {
@@ -261,6 +323,13 @@ export async function post(
       ),
     );
   const remoteId = result.post_id ?? result.id;
+  if (
+    !/^\d+(?:_\d+)?$/.test(remoteId) ||
+    (remoteId.includes("_") && !remoteId.startsWith(expected.id + "_"))
+  )
+    throw new FacebookError(
+      "Unknown outcome. Check the approved Page before retrying.",
+    );
   let permalink: string | null = null;
   try {
     const data = z
@@ -271,9 +340,7 @@ export async function post(
           a.pageToken,
         ),
       );
-    const url = new URL(data.permalink_url);
-    if (url.protocol === "https:" && /(^|\.)facebook\.com$/i.test(url.hostname))
-      permalink = url.href;
+    permalink = facebookLink(data.permalink_url);
   } catch {
     /* Receipt ID remains authoritative when link access is unavailable. */
   }

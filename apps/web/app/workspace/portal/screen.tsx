@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { Check } from "lucide-react";
 import { request } from "../../request";
 import { Notices } from "../notices";
 import { Button } from "../../../../../packages/ui/components/button";
@@ -7,8 +8,18 @@ import type {
   PortalData,
   PortalItem,
 } from "../../../../../packages/contracts/agency";
-import "../plan/styles.css";
-import "../reviews/styles.css";
+import {
+  ChannelIcon,
+  Empty,
+  Loading,
+  PageHead,
+  Pill,
+  progress,
+  reveal,
+  stateName,
+  zone,
+} from "../ui";
+import { useWhen } from "../shell";
 const labels: Record<string, string> = {
   in_review: "Waiting for you",
   changes_requested: "Changes requested",
@@ -26,15 +37,16 @@ const events: Record<string, string> = {
   revoke: "Withdrew approval",
   changes_requested: "Requested changes",
 };
-const say = (value: string) =>
-  value.charAt(0).toUpperCase() + value.slice(1).replaceAll("_", " ");
+// An approval that is already on its way shows the delivery instead.
+const status = (i: PortalItem) =>
+  progress({ ...i, delivery: i.delivery ? { status: i.delivery } : null });
 function Changes({ item }: { item: PortalItem }) {
   const before = item.previous;
   if (!before) return null;
   const removed = before.text.filter((t) => t && !item.text.includes(t)),
     added = item.text.filter((t) => t && !before.text.includes(t));
   return (
-    <div className="week">
+    <div className="inset stack tight">
       <h3>Changes since version {before.revision}</h3>
       {before.title !== item.title && (
         <p>
@@ -55,10 +67,11 @@ function Changes({ item }: { item: PortalItem }) {
     </div>
   );
 }
-export function PortalScreen({ wid }: { wid: string }) {
+export function PortalScreen({ wid, first }: { wid: string; first?: string }) {
+  const when = useWhen();
   const base = "/v1/workspaces/" + wid;
   const [data, setData] = useState<PortalData>(),
-    [selected, select] = useState(""),
+    [selected, select] = useState(first ?? ""),
     [checked, check] = useState<string[]>([]),
     [note, write] = useState(""),
     [thread, reply] = useState(""),
@@ -102,43 +115,32 @@ export function PortalScreen({ wid }: { wid: string }) {
       done,
     );
   return (
-    <main className="planner reviews">
-      <a href="/workspace">Workspace</a>
-      <p className="tag">
-        {data?.name ?? (message ? "Unavailable" : "Loading")}
-      </p>
-      <h1>Client portal</h1>
-      <p>Only items assigned to you appear here.</p>
+    <main className="page">
+      <PageHead title="Client portal">
+        Only items assigned to you appear here. Read the preview, then approve
+        it or ask for changes.
+      </PageHead>
       {message && (
-        <p role="alert" className="notice">
+        <p role="alert" className="banner bad pinned">
           {message}
         </p>
       )}
-      {info && <p role="status">{info}</p>}
-      <fieldset disabled={busy}>
-        <div className="layout">
-          <div>
-            <section className="box">
+      {info && (
+        <p role="status" className="banner pinned">
+          {info}
+        </p>
+      )}
+      {!data ? (
+        !message && <Loading rows={2} />
+      ) : (
+        <fieldset disabled={busy} className="cols aside-main portal">
+          <div className="stack">
+            <section className="card stack">
               <h2>{waiting.length} waiting for you</h2>
-              {data && !items.length && <p>No items have been assigned yet.</p>}
+              {!items.length && <p>No items have been assigned yet.</p>}
               {clear.length > 1 && (
                 <>
-                  {clear.map((i) => (
-                    <label key={i.id}>
-                      <input
-                        type="checkbox"
-                        checked={checked.includes(i.id)}
-                        onChange={(e) =>
-                          check(
-                            e.target.checked
-                              ? [...checked, i.id]
-                              : checked.filter((c) => c !== i.id),
-                          )
-                        }
-                      />{" "}
-                      Include {i.channel} {i.planned.replace("T", " ")}
-                    </label>
-                  ))}
+                  <p>Tick several items to approve them together.</p>
                   <Button
                     disabled={!picked.length}
                     onClick={() =>
@@ -158,109 +160,193 @@ export function PortalScreen({ wid }: { wid: string }) {
                   </Button>
                 </>
               )}
-              {items.map((i) => (
-                <button
-                  key={i.id}
-                  className="entry"
-                  aria-pressed={i.id === item?.id}
-                  onClick={() => {
-                    select(i.id);
-                    write("");
-                    reply("");
-                  }}
-                >
-                  {i.channel} / Version {i.revision} /{" "}
-                  {labels[i.state] ?? say(i.state)}
-                  <br />
-                  {i.title}
-                </button>
-              ))}
+              {!!items.length && (
+                <div className="-mx-2">
+                  {items.map((i) => (
+                    <div key={i.id} className="flex items-start">
+                      {clear.length > 1 && (
+                        <span className="w-7 shrink-0 pt-3.5 pl-1.5">
+                          {clear.includes(i) && (
+                            <input
+                              type="checkbox"
+                              aria-label={
+                                "Include " + i.channel + " " + when(i.planned)
+                              }
+                              checked={checked.includes(i.id)}
+                              onChange={(e) =>
+                                check(
+                                  e.target.checked
+                                    ? [...checked, i.id]
+                                    : checked.filter((c) => c !== i.id),
+                                )
+                              }
+                            />
+                          )}
+                        </span>
+                      )}
+                      <button
+                        className="item"
+                        aria-pressed={i.id === item?.id}
+                        onClick={() => {
+                          select(i.id);
+                          reveal();
+                          write("");
+                          reply("");
+                        }}
+                      >
+                        <ChannelIcon name={i.channel} />
+                        <span>
+                          <b>{i.title}</b>{" "}
+                          <small className="mb-1">
+                            {i.channel}, version {i.revision}
+                          </small>{" "}
+                          <Pill state={status(i)}>
+                            {labels[status(i)] ?? stateName(status(i))}
+                          </Pill>
+                        </span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
             <Notices wid={wid} link={"/workspace/portal/" + wid} />
           </div>
-          {item && (
-            <section className="box" aria-label="Item for review">
-              <p className="tag">
-                {labels[item.state] ?? say(item.state)} / Version{" "}
-                {item.revision}
-              </p>
-              <h2>{item.title}</h2>
-              <p>
-                {item.channel} / {item.destination}
-                {item.simulated &&
-                  !item.destination.includes("(simulated)") &&
-                  " (simulated)"}
-                <br />
-                Planned for {item.planned.replace("T", " ")} {item.timezone}
-              </p>
-              {item.schedule && (
-                <p>
-                  Delivery: {say(item.schedule.status)} for{" "}
-                  {item.schedule.local.replace("T", " ")} {item.timezone}
-                </p>
-              )}
+          {!item ? (
+            <Empty title="Nothing to review">
+              <p>You will get a notice when the team sends you something.</p>
+            </Empty>
+          ) : (
+            <section
+              id="detail"
+              className="card stack"
+              aria-label="Item for review"
+            >
+              <div className="row between">
+                <span className="flex items-center gap-2.5 text-sm font-semibold">
+                  <ChannelIcon name={item.channel} />
+                  {item.channel}, version {item.revision}
+                </span>
+                <Pill state={status(item)}>
+                  {labels[status(item)] ?? stateName(status(item))}
+                </Pill>
+              </div>
+              <h2 className="text-xl!">{item.title}</h2>
+              <dl className="facts">
+                <div>
+                  <dt>Goes to</dt>
+                  <dd>
+                    {item.destination}
+                    {item.simulated &&
+                      !item.destination.includes("(simulated)") &&
+                      " (simulated)"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Planned for</dt>
+                  <dd>
+                    {when(item.planned)}{" "}
+                    <span className="font-normal">{zone(item.timezone)}</span>
+                  </dd>
+                </div>
+                {item.schedule && (
+                  <div>
+                    <dt>Delivery</dt>
+                    <dd>
+                      {stateName(item.schedule.status)},{" "}
+                      {when(item.schedule.local)}
+                    </dd>
+                  </div>
+                )}
+              </dl>
               {item.schedule?.status === "waiting_approval" && (
-                <Button
-                  onClick={() =>
-                    send(
-                      "/calendar",
-                      {
-                        action: "confirm_time",
-                        items: [
-                          {
-                            id: item.schedule!.id,
-                            revision: item.schedule!.revision,
-                          },
-                        ],
-                      },
-                      "New time confirmed.",
-                    )
-                  }
-                >
-                  Confirm new time
-                </Button>
-              )}
-              <h3>Preview</h3>
-              {item.html ? (
-                <div
-                  className="prose"
-                  dangerouslySetInnerHTML={{ __html: item.html }}
-                />
-              ) : (
-                <div className="prose">
-                  <p style={{ whiteSpace: "pre-wrap" }}>{item.caption}</p>
-                  <p>{item.link}</p>
+                <div className="banner warn row between">
+                  <span>The team chose a new time. Please confirm it.</span>
+                  <Button
+                    onClick={() =>
+                      send(
+                        "/calendar",
+                        {
+                          action: "confirm_time",
+                          items: [
+                            {
+                              id: item.schedule!.id,
+                              revision: item.schedule!.revision,
+                            },
+                          ],
+                        },
+                        "New time confirmed.",
+                      )
+                    }
+                  >
+                    Confirm new time
+                  </Button>
                 </div>
               )}
-              {item.alt !== null && (
-                <img
-                  src={base + "/reviews/" + item.id + "/image"}
-                  alt={item.alt}
-                />
-              )}
               <Changes item={item} />
+              {item.html ? (
+                <>
+                  {item.alt !== null && (
+                    <img
+                      className="shot max-w-xl"
+                      src={base + "/reviews/" + item.id + "/image"}
+                      alt={item.alt}
+                    />
+                  )}
+                  <div
+                    className="prose"
+                    dangerouslySetInnerHTML={{ __html: item.html }}
+                  />
+                </>
+              ) : (
+                <div className="post max-w-xl">
+                  <header>
+                    <span className="avatar" aria-hidden>
+                      {data.name.slice(0, 1)}
+                    </span>
+                    <div>
+                      <b>{data.name}</b>
+                      <small>Preview</small>
+                    </div>
+                  </header>
+                  <p className="copy">{item.caption}</p>
+                  {item.alt !== null && (
+                    <img
+                      className="block w-full"
+                      src={base + "/reviews/" + item.id + "/image"}
+                      alt={item.alt}
+                    />
+                  )}
+                  <footer>{item.link}</footer>
+                </div>
+              )}
               <h3>Comments</h3>
               {!item.comments.length && <p>No comments yet.</p>}
               {item.comments
                 .filter((c) => !c.parent)
                 .map((c) => (
-                  <article className="week" key={c.id}>
-                    <strong>{c.by}</strong>
+                  <article className="inset stack tight" key={c.id}>
+                    <strong className="text-sm">{c.by}</strong>
                     <p>{c.text}</p>
                     {item.comments
                       .filter((r) => r.parent === c.id)
                       .map((r) => (
-                        <p key={r.id}>
+                        <p key={r.id} className="border-l-2 border-border pl-3">
                           <strong>{r.by}</strong>: {r.text}
                         </p>
                       ))}
                     {item.state === "in_review" && c.open ? (
-                      <div className="tools">
-                        <Button variant="outline" onClick={() => reply(c.id)}>
+                      <div className="row">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => reply(c.id)}
+                        >
                           Reply
                         </Button>
                         <Button
                           variant="outline"
+                          size="sm"
                           onClick={() =>
                             act("resolve", "Comment resolved.", {
                               parent: c.id,
@@ -271,7 +357,7 @@ export function PortalScreen({ wid }: { wid: string }) {
                         </Button>
                       </div>
                     ) : (
-                      !c.open && <small>Resolved</small>
+                      !c.open && <Pill tone="good">Resolved</Pill>
                     )}
                   </article>
                 ))}
@@ -287,6 +373,7 @@ export function PortalScreen({ wid }: { wid: string }) {
                   </label>
                   <Button
                     variant="outline"
+                    className="justify-self-start"
                     disabled={!note.trim()}
                     onClick={() =>
                       act("comment", "Comment added.", {
@@ -297,55 +384,66 @@ export function PortalScreen({ wid }: { wid: string }) {
                   >
                     {thread ? "Send reply" : "Add comment"}
                   </Button>
-                  {open && <p>Resolve every comment before approving.</p>}
-                  <div className="tools">
-                    <Button
-                      disabled={open}
-                      onClick={() => act("approve", "Approved.")}
-                    >
-                      Approve
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() =>
-                        act("changes_requested", "Changes requested.")
-                      }
-                    >
-                      Request changes
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => act("reject", "Rejected.")}
-                    >
-                      Reject
-                    </Button>
-                  </div>
                 </>
               )}
               {item.state === "approved" &&
                 !["sending", "confirmed", "resolved"].includes(
                   item.schedule?.status ?? "",
-                ) && (
+                ) &&
+                !["sending", "published"].includes(item.delivery ?? "") && (
                   <Button
                     variant="outline"
+                    className="justify-self-start"
                     onClick={() => act("revoke", "Approval withdrawn.")}
                   >
                     Withdraw approval
                   </Button>
                 )}
-              <details>
+              <details className="more">
                 <summary>History</summary>
-                {item.history.map((e, i) => (
-                  <p key={i}>
-                    {new Date(e.at).toLocaleString()} / {e.by} /{" "}
-                    {events[e.action] ?? say(e.action)}
-                  </p>
-                ))}
+                <div className="divided">
+                  {item.history.map((e, i) => (
+                    <p key={i}>
+                      <strong>{events[e.action] ?? stateName(e.action)}</strong>{" "}
+                      by {e.by}, {when(e.at)}
+                    </p>
+                  ))}
+                </div>
               </details>
+              {item.state === "in_review" && (
+                <div className="action-bar">
+                  <Button
+                    disabled={open}
+                    onClick={() => act("approve", "Approved.")}
+                  >
+                    <Check aria-hidden />
+                    Approve
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() =>
+                      act("changes_requested", "Changes requested.")
+                    }
+                  >
+                    Request changes
+                  </Button>
+                  <Button
+                    variant="danger"
+                    onClick={() => act("reject", "Rejected.")}
+                  >
+                    Reject
+                  </Button>
+                  {open && (
+                    <span className="hint self-center">
+                      Resolve every comment before approving.
+                    </span>
+                  )}
+                </div>
+              )}
             </section>
           )}
-        </div>
-      </fieldset>
+        </fieldset>
+      )}
     </main>
   );
 }

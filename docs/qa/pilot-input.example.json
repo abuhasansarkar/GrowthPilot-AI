@@ -1,0 +1,15 @@
+{
+  "agencies": [null, null, null, null, null],
+  "localBusinesses": [null, null, null, null, null],
+  "acceptedCampaigns": null,
+  "realizedRevenueCents": null,
+  "directCents": {
+    "model": null,
+    "humanQA": null,
+    "retries": null,
+    "provider": null,
+    "storage": null,
+    "payment": null,
+    "support": null
+  }
+}

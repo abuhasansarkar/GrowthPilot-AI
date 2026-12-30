@@ -42,7 +42,9 @@ export const change = z.discriminatedUnion("action", [
     id: z.uuid(),
     password: z.string().min(1).max(128),
   }),
+  z.strictObject({ action: z.literal("leave") }),
 ]);
+export const profile = brand.extend({ revision: z.int().positive() });
 export type Brand = z.infer<typeof brand>;
 export type Change = z.infer<typeof change>;
 export type Summary = {
@@ -63,4 +65,4 @@ export type Invitation = {
   expiresAt: string;
 };
 export type Detail = Summary &
-  Brand & { members: Member[]; invitations: Invitation[] };
+  Brand & { revision: number; members: Member[]; invitations: Invitation[] };

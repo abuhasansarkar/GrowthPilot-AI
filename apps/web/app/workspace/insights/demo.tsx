@@ -2,8 +2,12 @@
 import { useEffect, useRef, useState } from "react";
 import { request } from "../../request";
 import { Button } from "../../../../../packages/ui/components/button";
+import {
+  consentText,
+  demoEmail,
+} from "../../../../../packages/contracts/followups";
 import type { SiteEvent } from "../../../../../packages/contracts/insights";
-import "../plan/styles.css";
+import { PageHead } from "../ui";
 type Lead = Extract<SiteEvent, { type: "form_success" }>;
 // Stands in for the customer's website. Real sites send events from their server.
 export function DemoSite({ wid }: { wid: string }) {
@@ -15,6 +19,21 @@ export function DemoSite({ wid }: { wid: string }) {
     [message, notify] = useState(""),
     [info, inform] = useState(""),
     [busy, wait] = useState(false);
+  const [offered, offer] = useState(false),
+    [opt, select] = useState(false),
+    [email, type] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    void request<{ active: boolean }>(
+      "/v1/workspaces/" + wid + "/followups",
+      undefined,
+      undefined,
+      controller.signal,
+    )
+      .then((f) => offer(f.active))
+      .catch(() => offer(false));
+    return () => controller.abort();
+  }, [wid]);
   const click = useRef("");
   useEffect(() => {
     show(location.search);
@@ -28,12 +47,24 @@ export function DemoSite({ wid }: { wid: string }) {
     }
     return id;
   }
-  async function send(event: SiteEvent) {
+  async function send(event: SiteEvent, recipient?: string) {
     wait(true);
     notify("");
     inform("");
     try {
-      return (await request<{ status: string }>(root, event)).status;
+      const result = await request<{ status: string; enrollment?: string }>(
+        root,
+        recipient
+          ? { event, signup: { email: recipient, optIn: true } }
+          : event,
+      );
+      if (recipient)
+        inform(
+          result.enrollment === "pending"
+            ? "Quote request received. Check Mailpit to confirm your address."
+            : "Quote received. No new emails scheduled. Check for an existing signup or a paused sequence.",
+        );
+      return result.status;
     } catch (e) {
       notify((e as Error).message);
     } finally {
@@ -71,26 +102,38 @@ export function DemoSite({ wid }: { wid: string }) {
       consent: !!consent,
       ...(consent ? { visitor: visitor() } : {}),
     };
-    if (await send(event)) {
+    if (opt && !demoEmail.safeParse(email).success) {
+      notify("Use a local address ending in @example.test.");
+      return;
+    }
+    if (await send(event, opt ? email : undefined)) {
       keep(event);
-      inform("Quote request received. One lead was sent.");
+      if (!opt) inform("Quote request received. One lead was sent.");
     }
   }
   return (
-    <main className="planner">
-      <a href={"/workspace/insights/" + wid}>Back to Insights</a>
-      <p className="tag">Demo website</p>
-      <h1>Request a quote</h1>
-      <p>
+    <main className="page">
+      <PageHead
+        over={
+          <a className="hover:underline" href={"/workspace/insights/" + wid}>
+            Back to Insights
+          </a>
+        }
+        title="Request a quote"
+      >
         This page plays the part of a customer website. It is only for testing.
-      </p>
+      </PageHead>
       {message && (
-        <p role="alert" className="notice">
+        <p role="alert" className="banner bad max-w-xl">
           {message}
         </p>
       )}
-      {info && <p role="status">{info}</p>}
-      <section className="box">
+      {info && (
+        <p role="status" className="banner max-w-xl">
+          {info}
+        </p>
+      )}
+      <section className="card stack max-w-xl">
         {consent === undefined ? (
           <>
             <h2>Measurement choice</h2>
@@ -98,7 +141,7 @@ export function DemoSite({ wid }: { wid: string }) {
               May we link your visit to a quote request? A random ID is kept for
               about eight days.
             </p>
-            <div className="tools">
+            <div className="row">
               <Button disabled={busy} onClick={() => decide(true)}>
                 Allow
               </Button>
@@ -121,6 +164,7 @@ export function DemoSite({ wid }: { wid: string }) {
             </p>
             <form
               method="post"
+              className="stack"
               onSubmit={(e) => {
                 e.preventDefault();
                 void submit();
@@ -130,8 +174,41 @@ export function DemoSite({ wid }: { wid: string }) {
                 What do you need?
                 <input required maxLength={100} />
               </label>
-              <p>Your answer stays in this browser and is never sent.</p>
-              <Button disabled={busy}>Send quote request</Button>
+              <p className="hint">
+                Your answer stays in this browser and is never sent.
+              </p>
+              {offered && (
+                <fieldset className="stack rounded-xl bg-emerald-50 p-4">
+                  <label className="flex! items-start! gap-2">
+                    <input
+                      type="checkbox"
+                      checked={opt}
+                      onChange={(e) => select(e.target.checked)}
+                    />
+                    {consentText}
+                  </label>
+                  {opt && (
+                    <label>
+                      Test email address
+                      <input
+                        type="email"
+                        placeholder="customer@example.test"
+                        required
+                        value={email}
+                        maxLength={80}
+                        onChange={(e) => type(e.target.value)}
+                      />
+                    </label>
+                  )}
+                  <small>
+                    Local test only. Messages go to Mailpit. This choice is
+                    separate from measurement.
+                  </small>
+                </fieldset>
+              )}
+              <Button disabled={busy} className="justify-self-start">
+                Send quote request
+              </Button>
             </form>
             {last && (
               <p>

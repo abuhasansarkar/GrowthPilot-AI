@@ -5,6 +5,10 @@ import { wall } from "../contracts/calendar";
 // Verified against Google documentation on 2026-12-25. See docs/providers.md.
 export const scope = "https://www.googleapis.com/auth/webmasters.readonly";
 const api = "https://www.googleapis.com/webmasters/v3/";
+// Open to every workspace only after Google has verified the app.
+export const searchAllowed = (workspace: string) =>
+  (process.env.APP_ENV !== "local" && process.env.GSC_LIVE === "true") ||
+  process.env.GSC_TEST_WORKSPACE === workspace;
 export class SearchError extends Error {
   constructor(
     public kind: "revoked" | "limited" | "temporary",

@@ -1,0 +1,80 @@
+.report {
+  display: grid;
+  gap: 20px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding-bottom: 22px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.report > :not(header) {
+  margin-inline: clamp(16px, 3vw, 32px);
+}
+.report header {
+  color: #fff;
+  padding: clamp(20px, 3vw, 34px) clamp(16px, 3vw, 32px);
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  print-color-adjust: exact;
+}
+.report header img {
+  max-height: 60px;
+  max-width: 200px;
+  background: #fff;
+  border-radius: 8px;
+  padding: 6px;
+}
+.report header h2 {
+  color: #fff;
+  font-size: clamp(24px, 3vw, 34px);
+  line-height: 1.25;
+}
+.report dl {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.report dt {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+.report dd {
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.report small,
+.report footer {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+.report dd small {
+  display: block;
+  font-weight: 400;
+}
+.report .note {
+  font-size: 17px;
+  line-height: 1.6;
+  white-space: pre-line;
+  max-width: 70ch;
+}
+.report .demo {
+  background: var(--amber);
+  color: var(--amber-ink);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+.report footer {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+@media print {
+  .report {
+    border: 0;
+  }
+  .report tr {
+    break-inside: avoid;
+  }
+}

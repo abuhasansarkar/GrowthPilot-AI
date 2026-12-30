@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { InsightsScreen } from "../screen";
+export const metadata = { title: "Insights" };
 export default async function Page({
   params,
 }: {

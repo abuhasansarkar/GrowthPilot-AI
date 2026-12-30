@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Editor } from "../../editor";
+export const metadata = { title: "Content Studio" };
 export default async function Page({
   params,
 }: {

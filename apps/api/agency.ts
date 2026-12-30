@@ -1,3 +1,4 @@
+import { JsonBody, Creates, Returns } from "./api-body";
 import {
   BadRequestException,
   Body,
@@ -12,8 +13,15 @@ import {
   Req,
 } from "@nestjs/common";
 import type { Request } from "express";
+import {
+  conditionColumns,
+  conditionsOf,
+  evaluateRule,
+} from "../../packages/db/rule-conditions";
 import type { Prisma } from "@prisma/client";
+import * as shape from "../../packages/contracts/responses";
 import { z } from "zod";
+import { enabled as localFollowups } from "../../packages/db/followups";
 import { principal, type Actor } from "./identity";
 import { audit, member, parse, scoped } from "./workspaces";
 import { demoName } from "../../packages/contracts/demo";
@@ -21,6 +29,8 @@ import {
   automation,
   defaults,
   nextWeekly,
+  draftWindow,
+  type RulePreview,
   preferences,
   type AutomationData,
   type Inbox,
@@ -28,7 +38,7 @@ import {
   type Preferences,
 } from "../../packages/contracts/agency";
 import { pending, wall, type Status } from "../../packages/contracts/calendar";
-import type { Snapshot } from "../../packages/contracts/planner";
+import { day, type Snapshot } from "../../packages/contracts/planner";
 import { html, unresolved, type Review } from "../../packages/contracts/review";
 import { deliverable, planned, where } from "../../packages/db/schedule";
 type Tx = Prisma.TransactionClient;
@@ -55,6 +65,10 @@ const enqueue = (
     create: { workspace_id, kind, subject, next_at },
     update: { next_at, lease_token: null, lease_until: null },
   });
+const settleRequest = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("read") }),
+  z.strictObject({ action: z.literal("preferences"), preferences }),
+]);
 @Controller("v1/workspaces/:wid")
 export class Agency {
   // Shows only items assigned to this person, without cost or team identities.
@@ -153,6 +167,7 @@ export class Agency {
               by: by(e.actor),
               action: e.action,
             })),
+            delivery: r.delivery?.status ?? null,
             schedule: p
               ? {
                   id: p.id,
@@ -168,6 +183,7 @@ export class Agency {
     });
   }
   @Get("notices")
+  @Returns(shape.notices)
   @Header("Cache-Control", "private, no-store")
   async notices(
     @Req() req: Request,
@@ -211,19 +227,15 @@ export class Agency {
     });
   }
   @Post("notices")
+  @Creates(shape.done)
+  @JsonBody(settleRequest)
   async settle(
     @Req() req: Request,
     @Param("wid") workspace_id: string,
     @Body() raw: unknown,
   ) {
     const actor = await principal(req);
-    const input = parse(
-      z.discriminatedUnion("action", [
-        z.strictObject({ action: z.literal("read") }),
-        z.strictObject({ action: z.literal("preferences"), preferences }),
-      ]),
-      raw,
-    );
+    const input = parse(settleRequest, raw);
     return scoped(actor, workspace_id, async (tx) => {
       await member(tx, actor, workspace_id);
       const mine = { workspace_id, user_id: actor.id };
@@ -305,6 +317,7 @@ export class Agency {
         name: workspace.name,
         timezone: workspace.timezone,
         defaultReviewer: settings?.default_reviewer ?? null,
+        followups: localFollowups(),
         reviewers: seats.map((s) => ({
           id: s.id,
           email: s.user.email,
@@ -364,6 +377,7 @@ export class Agency {
             time: x.time,
             timezone: x.timezone,
             cap: x.monthly_cap,
+            conditions: conditionsOf(x),
             used: x.rule_runs
               .filter((r) => r.month === month)
               .reduce((n, r) => n + r.created, 0),
@@ -379,6 +393,7 @@ export class Agency {
     });
   }
   @Post("automation")
+  @JsonBody(automation)
   async change(
     @Req() req: Request,
     @Param("wid") workspace_id: string,
@@ -509,7 +524,7 @@ export class Agency {
             });
           for (const id of ids) await enqueue(tx, workspace_id, "batch", id);
         }
-      } else if (input.action === "rule") {
+      } else if (input.action === "rule" || input.action === "rule_preview") {
         await seat(input.reviewer);
         const c = await tx.campaigns.findFirst({
           where: { workspace_id, id: input.campaign },
@@ -533,6 +548,45 @@ export class Agency {
         const next_run = new Date(
           nextWeekly(input.weekday, input.time, timezone, Date.now()),
         );
+        const settings = conditionColumns(input.conditions);
+        if (input.action === "rule_preview") {
+          const check = await evaluateRule(
+            tx,
+            workspace_id,
+            input.reviewer,
+            input.campaign,
+            conditionsOf(settings),
+          );
+          const today = wall(next_run.getTime(), timezone).slice(0, 10);
+          const items = s.plan.weeks.flatMap((w) => w.items);
+          const existing = await tx.reviews.findMany({
+            where: { workspace_id, campaign_id: input.campaign },
+            select: { slot: true },
+          });
+          const selection = draftWindow(
+            items,
+            new Set(existing.map((r) => r.slot)),
+            today,
+            input.cap,
+          );
+          return {
+            check,
+            next: next_run.toISOString(),
+            timezone,
+            reviewed: selection.reviewed,
+            limited: selection.limited,
+            continues:
+              !check.reasons.length &&
+              day(s.brief.start, 27) < selection.end &&
+              selection.due.length < input.cap,
+            drafts: check.reasons.length
+              ? []
+              : selection.due.map((slot) => ({
+                  date: items[slot]!.date,
+                  channel: items[slot]!.channel,
+                })),
+          } satisfies RulePreview;
+        }
         const rule = await tx.rules.create({
           data: {
             workspace_id,
@@ -543,6 +597,7 @@ export class Agency {
             time: input.time,
             timezone,
             monthly_cap: input.cap,
+            ...settings,
             next_run,
           },
         });
@@ -555,6 +610,36 @@ export class Agency {
         if (!rule) throw new NotFoundException();
         if (rule.revision !== input.revision || rule.state === "revoked")
           throw new ConflictException("Rule changed. Refresh.");
+        if (
+          input.action === "rule_check" ||
+          input.action === "rule_conditions"
+        ) {
+          await seat(rule.reviewer);
+          if (input.action === "rule_check")
+            return evaluateRule(
+              tx,
+              workspace_id,
+              rule.reviewer,
+              rule.campaign_id,
+              input.conditions,
+            );
+          await tx.rules.update({
+            where: { id: rule.id },
+            data: {
+              ...conditionColumns(input.conditions),
+              updated_at: new Date(),
+              revision: { increment: 1 },
+            },
+          });
+          await audit(
+            tx,
+            actor,
+            workspace_id,
+            "automation_rule_conditions",
+            rule.id,
+          );
+          return { ok: true };
+        }
         if (input.action === "rule_run" && rule.state !== "active")
           throw new ConflictException("Resume the rule first.");
         target = rule.id;

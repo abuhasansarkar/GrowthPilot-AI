@@ -193,3 +193,101 @@ The ad specifications recommend 1000 by 1500 pixels in PNG or JPEG. The guides t
 | @home_care_tips | Single tall JPEG with alt text, title, text, separate link | Manual simulation, no reminder, 3 per rolling 24 h | Neither       | Neither                   | Workspace owner, local $0 |
 
 Before any live work the price, access tier, storage rule and limits are checked again.
+
+## WordPress staging check - 2026-12-26
+
+Tested against the official Docker image with WordPress 7.2. An Author can read its own capabilities, create a draft, upload a photo and set its alternative text. A signed-out visitor gets 401 for the draft. WordPress stores an ampersand in a title or excerpt as an entity for this role. A revoked Application Password is refused at once.
+
+## QA audit · 2026-12-27
+
+See [QA integration gates](qa/INTEGRATION-STATUS.md) for evidence distinguishing local WordPress, simulated adapters and outstanding external checks. No new provider was enabled.
+
+## Production review - 2026-12-27
+
+### Mail
+
+Any provider with SMTP works. The sending domain needs SPF, DKIM and DMARC records. Tested against the local SMTP inbox only.
+
+### Card payments for a seller in Bangladesh
+
+No provider was chosen, because none was confirmed for this business. Ask each one in writing before opening an account.
+
+| Provider      | What was found                                                                                                                                                                                                                                   | Open question                                           |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| Paddle        | [Supported countries](https://www.paddle.com/help/start/intro-to-paddle/which-countries-are-supported-by-paddle) give no clear confirmation for a seller in Bangladesh                                                                           | Is the seller country accepted, and how is it paid out? |
+| Lemon Squeezy | [Its documentation](https://docs.lemonsqueezy.com/help/getting-started/supported-countries) lists bank payouts to Bangladesh. [A competitor](https://dodopayments.com/blogs/lemonsqueezy-alternatives) says it takes no new stores and will stop | Does it still accept new stores?                        |
+| Dodo Payments | [Its own article](https://dodopayments.com/blogs/merchant-of-record-in-bangladesh) offers the service to sellers in Bangladesh                                                                                                                   | Payout method, fees and limits in the contract          |
+
+Until then plans are sold by invoice with an operator command. See [the deployment guide](deployment.md).
+
+### Facebook and Google
+
+META_LIVE and GSC_LIVE open the connections to every workspace. Set them only after Meta has approved the app for pages_show_list, pages_read_engagement, pages_manage_posts, pages_manage_engagement and pages_read_user_engagement, and Google has verified the app for the read-only Search Console scope. Before that the test workspace settings still apply.
+
+## 2026-12-29 · Campaign assistant
+
+Optional owner-only assistant uses the [Responses API with Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) and [GPT-4.1 mini](https://developers.openai.com/api/docs/models/gpt-4.1-mini). Pricing inputs used for estimates are USD 0.40 and 1.60 per million input and output tokens. This uses the same project key and shared daily reservation as command extraction, with a separate MARKETING_AI_LIVE flag. API server only. No tools, publishing scope or user OAuth needed. Follow [ADR 0023](adr/0023-campaign-assistant.md) before enabling. Model availability, actual billing, privacy approval and human quality evaluation are still outstanding.
+
+## Campaign assistant follow-up
+
+Campaign v2 includes the selected edits, earlier suggestion excerpts and approved audience and location in model mode. Use only material cleared for the selected provider. The optional optimization decision stays local. Search research reads existing Search Console imports. Competitor comparisons are manual and do not fetch websites. Creative variants use the existing local PNG renderer. No extra scopes, keys or live delivery permissions.
+
+## Delivery verification
+
+Use the existing WordPress REST connection and Facebook Page permissions. The new owner checks read existing posts, retain the saved evidence on errors and never initiate a new send. No new outbound service or credentials. Local WordPress was exercised on version 7.2. Meta responses remain mocked or simulated. Revalidate live provider access, version support and permissions before enabling. [Decision 0024](adr/0024-publishing-recovery.md).
+
+## Workspace and rule preview
+
+No new provider or secret is needed. The weekly preview uses existing workspace records and local date calculations. It makes no AI, CRM, mail or publishing calls. See [decision 0025](adr/0025-workspace-and-rule-preview.md).
+
+## Conditional weekly drafts
+
+Conditional checks use the workspace database only. No new integration, credentials or provider permission is required. A skipped run does not invoke content generation or publishing.
+
+## Local quote email follow-up
+
+Quote follow-ups reuse the local Mailpit adapter at 127.0.0.1:58025. Only synthetic addresses ending in `@example.test` are accepted. No live mail API, CRM credentials or provider transport has been added. See [decision 0027](adr/0027-local-followup.md).
+
+## Custom webhook and private reports
+
+The owner chose a custom webhook. The default receiver is local. No vendor-specific API, price plan or OAuth scopes apply. A custom server can implement the [versioned contract](adr/0028-crm-reports.md). The optional external test switch defaults to false. The HTTPS path has no live acceptance evidence. Weekly reports use local aggregate data and require no external service.
+
+## Inbox automation and launch preparation
+
+The inbox uses synthetic samples and an optional local-only signed HTTP receiver. No social or email account is connected. Suggestions are local templates. [Decision 0029](adr/0029-inbox.md). The launch checklist performs no network requests.
+
+## Production rehearsal
+
+Local pilot checks use Mailpit and a local database copy. No external provider is connected by the rehearsal. Production SMTP, billing, alerts and offsite restore evidence remain open.
+
+## Supervised client rehearsal
+
+Client pilot uses the local demo owner guard and synthetic inputs. No provider, new scope, outbound invitation, payment or live approval. The cost worksheet reads a local file only.
+
+## Local release review
+
+Local automation download, API documentation and offline messaging use no additional providers or scopes. The server hides the download outside the existing local automation guard. No live provider access was tested.
+
+## B2B and B2C performance
+
+The monthly performance dashboard has no external dependencies or automatic attribution. It uses owner-provided totals. The pilot:check command evaluates signup settings offline. It does not turn on registration or contact providers.
+
+## Sales CRM
+
+Sales records are owner-entered. The signed JSON preview covers local batch approval and retries only. No bank, commerce platform or payment provider sends or receives data through this feature. Existing follow-up and CRM withdrawal paths retain their provider restrictions. See [Sales CRM](qa/SALES.md).
+
+## Ad formats
+
+Read on 2026-12-30. The previews apply these limits locally. No ad account, scope, credential or fee is involved, and the app has no route that sends an ad. Check the pages again before anybody builds a live adapter.
+
+| Format                       | Limits in the preview                                                                                                           | Source                                                                                                                                                                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Google Search, responsive ad | 3–15 headlines of 30 characters and 2–4 descriptions of 90. Double-width characters count twice                                 | [Google Ads Help](https://support.google.com/google-ads/answer/7684791?hl=en) and [API guide](https://developers.google.com/google-ads/api/docs/responsive-search-ads/create-responsive-search-ads) |
+| Meta feed, image             | Recommended headline 27 and primary text 50–150 characters. Longer text is allowed and may be cut off, so the page shows a note | [Meta ads guide](https://www.facebook.com/business/ads-guide/update/image/facebook-feed/link-clicks)                                                                                                |
+| LinkedIn feed, single image  | Headline up to 200, recommended 70. Introduction up to 600, recommended 150                                                     | [LinkedIn Help](https://www.linkedin.com/help/linkedin/answer/a426534)                                                                                                                              |
+
+Another LinkedIn page names 3,000 characters for the introduction. The preview uses the lower limit.
+
+## Ad cost files
+
+The importer reads columns named Day or Date, Campaign, Cost, Amount spent or Spend, and optional Currency, Impressions and Clicks. Google shows impressions as "Impr." in [its column list](https://support.google.com/google-ads/answer/2454071?hl=en-AU). No official page was found that fixes the exact CSV headers or the total row of an export, so test one real file from each platform before the pilot. A file with unknown headers is refused with a message.

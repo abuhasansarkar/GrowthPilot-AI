@@ -131,7 +131,11 @@ it("simulated Google login, passwordless MFA enrollment, token disposal and repe
   }
   await login();
   const status = await agent.get("/api/auth/status").expect(200);
-  expect(status.body.user).toMatchObject({ email, google: true });
+  expect(status.body.user).toMatchObject({
+    email,
+    google: true,
+    mfaReminder: false,
+  });
   const result = await identity.pool.query(
     'SELECT "accessToken","refreshToken","idToken" FROM account WHERE "userId"=$1',
     [status.body.user.id],
@@ -139,11 +143,20 @@ it("simulated Google login, passwordless MFA enrollment, token disposal and repe
   expect(result.rows).toEqual([
     { accessToken: null, refreshToken: null, idToken: null },
   ]);
-  const setup = await agent
-    .post("/api/auth/two-factor/enable")
-    .set("origin", origin)
-    .send({})
-    .expect(200);
+  const beginSetup = () =>
+    agent
+      .post("/api/auth/two-factor/enable")
+      .set("origin", origin)
+      .send({})
+      .expect(200);
+  const pending = await beginSetup();
+  const setup = await beginSetup();
+  expect(pending.body.totpURI === setup.body.totpURI).toBe(false);
+  expect(
+    pending.body.backupCodes.some((code: string) =>
+      setup.body.backupCodes.includes(code),
+    ),
+  ).toBe(false);
   const otp = createOTP(
     base32.decode(new URL(setup.body.totpURI).searchParams.get("secret")!),
   );
@@ -163,6 +176,11 @@ it("simulated Google login, passwordless MFA enrollment, token disposal and repe
   await login();
   expect((await agent.get("/api/auth/status")).body.challenge).toBe(true);
   await agent.get("/v1/workspaces").expect(401);
+  await agent
+    .post("/api/auth/two-factor/enable")
+    .set("origin", origin)
+    .send({})
+    .expect(403);
   await verify();
   await agent.get("/v1/workspaces").expect(200);
 }, 20000);

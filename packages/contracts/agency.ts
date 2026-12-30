@@ -71,6 +71,84 @@ export function nextWeekly(
   }
   throw Error("Invalid schedule");
 }
+// A weekly run excludes today and slots already sent for review.
+export function draftWindow<T extends { date: string }>(
+  items: T[],
+  reviewed: ReadonlySet<number>,
+  today: string,
+  cap: number,
+) {
+  const end = next(today, 7);
+  const window = items.flatMap((item, slot) =>
+    item.date > today && item.date <= end ? [slot] : [],
+  );
+  const fresh = window.filter((slot) => !reviewed.has(slot));
+  const due = fresh.slice(0, Math.max(0, cap));
+  return {
+    end,
+    due,
+    reviewed: window.length - fresh.length,
+    limited: fresh.length - due.length,
+  };
+}
+const conditions = z.strictObject({
+  reviewLimit: z.int().min(1).max(100).nullable(),
+  waitForChanges: z.boolean(),
+  respectPause: z.boolean(),
+});
+export type RuleConditions = z.infer<typeof conditions>;
+export type ConditionCheck = {
+  reasons: string[];
+  pending: number | null;
+  changes: number | null;
+  paused: boolean | null;
+};
+export function checkConditions(
+  settings: RuleConditions,
+  counts: { pending: number; changes: number; paused: boolean },
+): ConditionCheck {
+  const reasons: string[] = [];
+  if (settings.reviewLimit !== null && counts.pending >= settings.reviewLimit)
+    reasons.push(
+      "Reviewer queue has " +
+        counts.pending +
+        " pending (threshold " +
+        settings.reviewLimit +
+        ").",
+    );
+  if (settings.waitForChanges && counts.changes > 0)
+    reasons.push(
+      "Changes requested on " +
+        counts.changes +
+        " campaign " +
+        (counts.changes === 1 ? "post." : "posts."),
+    );
+  if (settings.respectPause && counts.paused)
+    reasons.push("Workspace publishing is paused.");
+  return {
+    reasons,
+    pending: settings.reviewLimit !== null ? counts.pending : null,
+    changes: settings.waitForChanges ? counts.changes : null,
+    paused: settings.respectPause ? counts.paused : null,
+  };
+}
+export type RulePreview = {
+  check: ConditionCheck;
+  next: string;
+  timezone: string;
+  reviewed: number;
+  limited: number;
+  continues: boolean;
+  drafts: { date: string; channel: string }[];
+};
+const ruleFields = {
+  conditions: conditions.optional(),
+  campaign: z.uuid(),
+  reviewer: z.uuid(),
+  weekday: z.int().min(0).max(6),
+  time: clock,
+  cap: z.int().min(1).max(100),
+};
 const change = { id: z.uuid(), revision: z.int() };
 export const automation = z.discriminatedUnion("action", [
   z.strictObject({
@@ -88,16 +166,19 @@ export const automation = z.discriminatedUnion("action", [
   }),
   z.strictObject({
     action: z.literal("rule"),
-    campaign: z.uuid(),
-    reviewer: z.uuid(),
-    weekday: z.int().min(0).max(6),
-    time: clock,
-    cap: z.int().min(1).max(100),
+    ...ruleFields,
   }),
+  z.strictObject({ action: z.literal("rule_preview"), ...ruleFields }),
   z.strictObject({
     action: z.literal("rule_state"),
     ...change,
     state: z.enum(["active", "paused", "revoked"]),
+  }),
+  z.strictObject({ action: z.literal("rule_check"), ...change, conditions }),
+  z.strictObject({
+    action: z.literal("rule_conditions"),
+    ...change,
+    conditions,
   }),
   z.strictObject({ action: z.literal("rule_run"), ...change }),
   z.strictObject({
@@ -107,6 +188,7 @@ export const automation = z.discriminatedUnion("action", [
 ]);
 export type AutomationCommand = z.infer<typeof automation>;
 export type AutomationData = {
+  followups?: boolean;
   name: string;
   timezone: string;
   reviewers: { id: string; email: string; role: string }[];
@@ -138,6 +220,7 @@ export type AutomationData = {
     }[];
   }[];
   rules: {
+    conditions: RuleConditions;
     id: string;
     state: string;
     reason: string | null;
@@ -181,6 +264,9 @@ export const noticeText: Record<string, string> = {
   automation: "Automation needs attention",
   report: "Weekly summary",
   search: "Search Console needs attention",
+  briefing: "Weekly marketing brief",
+  task: "Task for you",
+  client_report: "Client report",
 };
 export type PortalItem = {
   id: string;
@@ -208,6 +294,7 @@ export type PortalItem = {
     open: boolean;
   }[];
   history: { at: string; by: string; action: string }[];
+  delivery: string | null;
   schedule: {
     id: string;
     revision: number;

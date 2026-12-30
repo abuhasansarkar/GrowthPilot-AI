@@ -13,3 +13,8 @@ test-results/
 *.pem
 *.key
 .DS_Store
+
+!docs/qa/test-results/
+!docs/qa/test-results/*.json
+
+control/

@@ -1,0 +1,159 @@
+.root {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.root fieldset {
+  margin: 0;
+  min-width: 0;
+  align-content: start;
+}
+.toolbar,
+.heading,
+.heading span,
+.date {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.toolbar,
+.summary .heading {
+  justify-content: space-between;
+}
+.date {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  max-width: 100%;
+}
+.date input {
+  min-width: 0;
+  width: 100%;
+}
+.summary {
+  background: #103e3b;
+  color: #fff;
+  border-radius: 20px;
+  padding: clamp(18px, 2vw, 30px);
+  overflow-wrap: anywhere;
+}
+.summary .heading {
+  color: #b4f4dd;
+  font-weight: 650;
+}
+.summary dl,
+.grid,
+.inputs,
+.comparison {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.summary dl {
+  margin: 24px 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.summary dt,
+.summary small {
+  font-size: 14px;
+  color: #cde6e0;
+}
+.summary dd {
+  font-size: clamp(21px, 2.2vw, 32px);
+  font-weight: 700;
+  line-height: 1.4;
+  margin: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+.summary dd small {
+  display: block;
+  font-weight: 400;
+  margin-top: 4px;
+}
+.stage progress::-webkit-progress-bar {
+  background: #e6efec;
+  border-radius: 10px;
+}
+.stage progress::-webkit-progress-value {
+  background: #10796a;
+  border-radius: 10px;
+}
+.stage progress {
+  appearance: none;
+  border: 0;
+}
+.summary p {
+  border-top: 1px solid #ffffff38;
+  padding-top: 15px;
+  font-size: 15px;
+  color: #fff;
+}
+.comparison {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.comparison div {
+  background: white;
+  border: 1px solid var(--line, #dbe6e2);
+  border-radius: 14px;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+.comparison b {
+  display: block;
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+}
+.root input {
+  font-variant-numeric: tabular-nums;
+}
+.stage progress {
+  width: 100%;
+  height: 7px;
+  accent-color: #087364;
+}
+.stage progress[hidden] {
+  display: none;
+}
+.problem {
+  color: #9a2924;
+  font-size: 14px;
+}
+.root input[aria-invalid="true"] {
+  border-color: #9a2924;
+}
+@media (max-width: 1080px) {
+  .summary dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 620px) {
+  .comparison,
+  .inputs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .comparison div {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+  }
+  .date {
+    width: 100%;
+  }
+  .root .toolbar {
+    gap: 14px;
+  }
+  .summary dl {
+    gap: 16px 10px;
+  }
+  .summary dt,
+  .summary small {
+    font-size: 13px;
+  }
+}

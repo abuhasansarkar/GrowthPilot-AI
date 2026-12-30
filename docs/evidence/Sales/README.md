@@ -1,0 +1,16 @@
+# Advanced CRM and revenue tracking • local checks
+
+[Local sign-in](http://127.0.0.1:3100/account) → owned workspace → Insights → Sales CRM. Choose a segment, create a profile and a sale, then advance the stages and record money. Open Marketing performance for the same month and segment. API on loopback port 4106. All records are fictional. [Owner guide](../../qa/SALES.md) · [Data model and rollback](../../adr/0033-sales.md)
+
+| Scenario         | Expected and observed locally                                                                                                                                                                                                |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Business account | Stage history from New through Proposal to Won. A $500 opportunity received $300 in January. A $35 refund posted in February. Lifetime net $265. February draft gross $0 and refunds $35 while marketing spend remained $55. |
+| Consumer orders  | One buyer, two paid orders, one return. January gross $600, refunds $300 and one new customer. Removing details cleared identity and order titles while preserving the financial entries.                                    |
+| Safety           | Duplicate payments and signed batch retries added no extra money. Tampered and cross-workspace signatures, over-refunds, different amounts on a reused reference and invalid campaigns were rejected.                        |
+| Access           | Editor and reviewer requests denied. Workspace policies verified for 14 private tables after 0031_sales. The prior workspace was preserved. A separate restore matched all 68 public tables.                                 |
+| Consent          | A CRM opt-out stopped a pending email subscription. No external messages or transactions.                                                                                                                                    |
+| Screens          | Automated accessibility and overflow checks at 360, 768 and 1440 px in both markets. Route sweep from 320 to 2560 px.                                                                                                        |
+
+[Business desktop](../../qa/workspace/sales-business-1440.png) · [Business mobile](../../qa/workspace/sales-business-360.png) · [Consumer desktop](../../qa/workspace/sales-consumer-1440.png) · [Consumer mobile](../../qa/workspace/sales-consumer-360.png)
+
+Local checks include 173 unit tests, 76 integration tests, server and web builds, type checking, lint, formatting, offline launch review, pilot rehearsal, monitoring and smoke checks. Seven targeted browser tests passed, including a simultaneous profile edit that returned one success and one conflict. A lost opportunity rejected a payment. Browser coverage focuses on sales, roles, CRM, follow-ups, layout and monthly performance. These checks are not a live acceptance test. Real provider reconciliation, large-workspace capacity, manual accessibility and owner review remain open.

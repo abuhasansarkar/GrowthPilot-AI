@@ -9,6 +9,8 @@ import {
   type View,
   plans,
   expired,
+  dayMs,
+  eraseDays,
 } from "../contracts/billing";
 import {
   authentic,
@@ -37,7 +39,7 @@ export async function writable(tx: Tx, id: string) {
     );
   return s;
 }
-async function usage(tx: Tx, workspace_id: string, cycle: string) {
+export async function usage(tx: Tx, workspace_id: string, cycle: string) {
   return (
     (
       await tx.usage_ledger.aggregate({
@@ -92,6 +94,7 @@ export async function view(tx: Tx, workspace_id: string): Promise<View> {
     readonly: expired(state),
     checkout: row.checkout as Checkout | null,
     deletion: row.deletion_requested?.toISOString() ?? null,
+    erases: row.erase_after?.toISOString() ?? null,
     cost: used * 25,
     invoices: events.flatMap((e) => {
       const i = (e.payload as Event).invoice;
@@ -153,6 +156,7 @@ export async function change(
   workspace_id: string,
   input: Action,
   key: string,
+  actor: string,
 ) {
   const row = await subscription(tx, workspace_id);
   const state = row.entitlement as State;
@@ -172,15 +176,48 @@ export async function change(
       events: v.events.slice(0, 10).map((e) => ({ ...e, id: e.id.slice(-6) })),
     };
   }
-  if (input.action === "delete") {
+  if (input.action === "keep") {
     await tx.subscriptions.update({
       where: { workspace_id },
       data: {
-        deletion_requested: row.deletion_requested ?? new Date(),
+        deletion_requested: null,
+        erase_after: null,
         updated_at: new Date(),
       },
     });
-    return { result: "Deletion request recorded. No data was deleted." };
+    return {
+      result:
+        "Deletion request withdrawn. Deliveries stay paused until you resume them in the calendar.",
+    };
+  }
+  if (input.action === "delete") {
+    const now = Date.now();
+    await tx.subscriptions.update({
+      where: { workspace_id },
+      data: {
+        deletion_requested: row.deletion_requested ?? new Date(now),
+        erase_after: row.erase_after ?? new Date(now + eraseDays * dayMs),
+        updated_at: new Date(),
+      },
+    });
+    // Nothing should go out for a workspace that is about to disappear.
+    const pause = {
+      paused: true,
+      actor,
+      reason: "The workspace is waiting to be deleted.",
+      updated_at: new Date(),
+    };
+    await tx.delivery_controls.upsert({
+      where: { workspace_id },
+      create: { workspace_id, ...pause },
+      update: pause,
+    });
+    return {
+      result:
+        "Deletion scheduled in " +
+        eraseDays +
+        " days. Until then you can withdraw it.",
+    };
   }
   if (input.action === "replay") {
     if (!input.event) throw new ConflictException();

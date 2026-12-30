@@ -1,3 +1,5 @@
+import { ApiHeader } from "@nestjs/swagger";
+import { JsonBody } from "./api-body";
 import {
   Controller,
   Get,
@@ -27,7 +29,7 @@ import { settings } from "../../packages/providers";
 import {
   validateUrl,
   sourceReader,
-  verifyFile,
+  verifyOwner,
   reason,
 } from "../../packages/providers/website";
 import type { Report } from "../../packages/contracts/seo";
@@ -56,6 +58,17 @@ async function owner(tx: Tx, actor: Actor, id: string) {
       "Only the owner can manage websites and approve facts.",
     );
 }
+const editSeoRequest = z.union([
+  z.strictObject({
+    competitors: z.array(z.string().trim().max(1024)).max(5),
+    version: z.number().int().positive(),
+  }),
+  z.strictObject({
+    issue: z.string().regex(/^[a-f0-9]{64}$/),
+    ignored: z.boolean(),
+    version: z.number().int().positive(),
+  }),
+]);
 @Controller("v1/workspaces/:wid")
 export class BrandHub {
   private queue = new Queue(scanQueue, { connection: redis });
@@ -127,6 +140,7 @@ export class BrandHub {
     });
   }
   @Post("sites")
+  @JsonBody(siteInput)
   async addSite(
     @Req() req: Request,
     @Param("wid") workspace_id: string,
@@ -173,7 +187,7 @@ export class BrandHub {
     let failure: string | null = null;
     try {
       const url = validateUrl(site.url, fixture);
-      await verifyFile(
+      await verifyOwner(
         url,
         site.challenge,
         sourceReader(url, site.challenge, fixture),
@@ -206,6 +220,7 @@ export class BrandHub {
     return { verified: true };
   }
   @Post("sites/:id/seo")
+  @JsonBody(editSeoRequest)
   async editSeo(
     @Req() req: Request,
     @Param("wid") workspace_id: string,
@@ -214,20 +229,7 @@ export class BrandHub {
   ) {
     const actor = await principal(req);
     const id = parse(z.uuid(), raw);
-    const input = parse(
-      z.union([
-        z.strictObject({
-          competitors: z.array(z.string().trim().max(1024)).max(5),
-          version: z.number().int().positive(),
-        }),
-        z.strictObject({
-          issue: z.string().regex(/^[a-f0-9]{64}$/),
-          ignored: z.boolean(),
-          version: z.number().int().positive(),
-        }),
-      ]),
-      body,
-    );
+    const input = parse(editSeoRequest, body);
     return scoped(actor, workspace_id, async (tx) => {
       await owner(tx, actor, workspace_id);
       const site = await tx.sites.findFirst({ where: { workspace_id, id } });
@@ -277,6 +279,7 @@ export class BrandHub {
     });
   }
   @Post("scans")
+  @JsonBody(scanInput)
   @HttpCode(202)
   async scan(
     @Req() req: Request,
@@ -345,6 +348,7 @@ export class BrandHub {
     };
   }
   @Post("brand/manual")
+  @JsonBody(manualInput)
   async manual(
     @Req() req: Request,
     @Param("wid") workspace_id: string,
@@ -382,6 +386,8 @@ export class BrandHub {
     });
   }
   @Patch("facts/:id")
+  @JsonBody(editFact)
+  @ApiHeader({ name: "If-Match", required: true })
   async revise(
     @Req() req: Request,
     @Param("wid") workspace_id: string,

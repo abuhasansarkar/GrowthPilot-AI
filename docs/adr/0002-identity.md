@@ -1,6 +1,6 @@
 # 0002 · Identity and workspace access
 
-Use Better Auth with PostgreSQL database sessions and the TOTP plugin. Leave session cookie caching off. Only verified users can use private routes. Revoke pre-enrollment sessions when MFA becomes active. Only users with MFA can create a workspace or receive ownership. The current owner must reenter their password. The local Redis limit allows five transfer checks per user per minute and fails closed during an outage.
+Use Better Auth with PostgreSQL database sessions and the TOTP plugin. Leave session cookie caching off. Only verified users can use private routes. Revoke pre-enrollment sessions when MFA becomes active. As amended on 2026-12-26, verified users can create and manage their own workspaces for 168 hours from registration before MFA becomes required. Receipt of transferred ownership still requires MFA. The current owner must reenter their password or, for Google-only accounts, verify an authenticator code. The local Redis limit allows five transfer checks per user per minute and fails closed during an outage.
 
 One payer organization owns a set of workspace records. Workspace ownership is a separate role. Transferring a brand leaves the payer unchanged. Membership is the access grant, so no separate grants table is needed yet. Removal deletes the membership and keeps an access event. Role changes and revocations apply on the next API request. A client-side choice of workspace ID never grants access.
 

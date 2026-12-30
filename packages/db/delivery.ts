@@ -1,23 +1,35 @@
+import { ownerAccess } from "../contracts/owner-security";
 import type { Prisma } from "@prisma/client";
 import { transaction } from ".";
 import { settings } from "../providers";
-import { fixtures, unseal, type Account } from "../providers/facebook";
+import { fixtures, type Account } from "../providers/facebook";
+import { tokenKeys, unlock } from "../providers/keys";
 import { renderGraphic } from "../providers/graphics";
 import { demoSite } from "../providers/wordpress";
 import type { PageIdentity } from "../contracts/social";
 import type { Review } from "../contracts/review";
 import { tracked } from "../contracts/insights";
+import { Held } from "./held";
 type Tx = Prisma.TransactionClient;
-// A delivery that must not proceed until a person acts.
-export class Held extends Error {}
+export { Held };
+// Turn this on only after Meta has approved the app for customers' Pages.
+export const metaOpen = () =>
+  settings().APP_ENV !== "local" && process.env.META_LIVE === "true";
 export function pageAllowed(w: string) {
   return (
     !settings().DEMO_ENABLED &&
-    process.env.META_TEST_WORKSPACE === w &&
-    /^\d+$/.test(process.env.META_TEST_PAGE_ID ?? "") &&
-    Buffer.from(process.env.META_TOKEN_KEY ?? "", "base64").length === 32
+    !!tokenKeys("META_TOKEN_KEY").length &&
+    (metaOpen() ||
+      (process.env.META_TEST_WORKSPACE === w &&
+        /^\d+$/.test(process.env.META_TEST_PAGE_ID ?? "")))
   );
 }
+// Without that approval only the one test Page can be used.
+export const pageOpen = (page: string) =>
+  metaOpen() || page === process.env.META_TEST_PAGE_ID;
+export const pageSends = () =>
+  settings().LIVE_PUBLISH_ENABLED &&
+  (metaOpen() || process.env.META_TEST_SEND === "true");
 export async function connected(tx: Tx, w: string, owner: string) {
   const row = await tx.social_connections.findUnique({
     where: { workspace_id: w },
@@ -50,18 +62,12 @@ export async function connection(
       throw new Held("Simulation is disabled.");
     return page;
   }
-  if (
-    !pageAllowed(w) ||
-    row.page_id !== process.env.META_TEST_PAGE_ID ||
-    (send &&
-      (!settings().LIVE_PUBLISH_ENABLED ||
-        process.env.META_TEST_SEND !== "true"))
-  )
-    throw new Held("Test Page delivery disabled.");
-  return unseal<Account>(
+  if (!pageAllowed(w) || !pageOpen(row.page_id) || (send && !pageSends()))
+    throw new Held("Facebook delivery is disabled on this server.");
+  return unlock<Account>(
     row.secret,
     w + ":" + actor,
-    Buffer.from(process.env.META_TOKEN_KEY!, "base64"),
+    tokenKeys("META_TOKEN_KEY"),
   );
 }
 export async function graphic(tx: Tx, workspace_id: string, r: Review) {
@@ -130,15 +136,20 @@ export async function permalink(tx: Tx, workspace_id: string, r: Review) {
       workspace_id,
       campaign_id: r.campaign_id,
       slot: article.slot,
+      revision: r.revision,
       delivery: { path: ["status"], equals: "published" },
     },
     orderBy: { updated_at: "desc" },
   });
-  const remote = (rows[0] as unknown as Review | undefined)?.delivery?.remote;
+  const approved = rows[0] as unknown as Review | undefined;
+  const remote = approved?.delivery?.remote;
   if (!remote) return;
   const url = new URL(remote.link);
   if (
     url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.origin !== approved?.snapshot.target?.site ||
     (!facebook?.simulated && url.origin === demoSite)
   )
     throw new Held("The linked article is not on a public address.");
@@ -184,7 +195,7 @@ export function asOwner<T>(
     return run(tx, {
       id: row.user_id,
       member: row.id,
-      valid: !!row.user.twoFactorEnabled && row.user.emailVerified,
+      valid: ownerAccess(row.user) && row.user.emailVerified,
     });
   });
 }

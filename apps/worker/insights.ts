@@ -4,9 +4,10 @@ import { day } from "../../packages/contracts/planner";
 import { asOwner } from "../../packages/db/delivery";
 import { queueInsights, weekly } from "../../packages/db/insights";
 import { settings } from "../../packages/providers";
-import { unseal } from "../../packages/providers/facebook";
+import { tokenKeys, unlock } from "../../packages/providers/keys";
 import {
   google,
+  searchAllowed,
   SearchError,
   searchToday,
   simulated,
@@ -29,17 +30,14 @@ export async function open(row: Row): Promise<Source> {
       throw new SearchError("revoked", "Simulation is disabled.");
     return simulated(row.property);
   }
-  if (
-    settings().DEMO_ENABLED ||
-    process.env.GSC_TEST_WORKSPACE !== row.workspace_id
-  )
+  if (settings().DEMO_ENABLED || !searchAllowed(row.workspace_id))
     throw new SearchError("revoked", "Live Search Console is disabled.");
   return google(
     row.property,
-    unseal<string>(
+    unlock<string>(
       row.secret!,
       "gsc:" + row.workspace_id + ":" + row.actor,
-      Buffer.from(process.env.GSC_TOKEN_KEY ?? "", "base64"),
+      tokenKeys("GSC_TOKEN_KEY"),
     ),
     AbortSignal.timeout(80000),
   );

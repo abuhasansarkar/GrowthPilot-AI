@@ -178,6 +178,7 @@ export type InsightsData = {
     previous: Totals | null;
     pages: ({ key: string } & Totals)[];
     queries: ({ key: string } & Totals)[];
+    byImpressions?: ({ key: string } & Totals)[];
   };
   site: {
     since: string | null;

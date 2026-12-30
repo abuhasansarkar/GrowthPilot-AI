@@ -1,3 +1,9 @@
+import { ApiHeader, ApiOkResponse } from "@nestjs/swagger";
+import { automationArchive } from "../../packages/contracts/automation-archive";
+import { growthArchive } from "../../packages/contracts/growth-archive";
+import { readGrowth } from "../../packages/db/growth-archive";
+
+import { JsonBody, inputSchema } from "./api-body";
 import {
   Get,
   Post,
@@ -11,8 +17,10 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 import { randomBytes } from "node:crypto";
+import { enabled } from "../../packages/db/followups";
+import { automationOwner } from "./followups";
 import { principal } from "./identity";
-import { scoped, member, parse, audit } from "./workspaces";
+import { scoped, member, owned, parse, audit } from "./workspaces";
 import { change, view, accept } from "../../packages/db/billing";
 import { operation } from "../../packages/contracts/billing";
 import { settings } from "../../packages/providers";
@@ -25,6 +33,13 @@ function sandbox() {
   if (!settings().DEMO_ENABLED)
     throw new ForbiddenException("Local billing sandbox only");
 }
+const billingEnvelope = z.object({
+  workspace: z.uuid(),
+  id: z.string(),
+  state: z.record(z.string(), z.unknown()),
+  invoice: z.record(z.string(), z.unknown()).nullable(),
+  action: z.string(),
+});
 @Controller("v1")
 export class Billing {
   @Get("workspaces/:wid/billing")
@@ -34,10 +49,16 @@ export class Billing {
     return scoped(actor, id, async (tx) => {
       if ((await member(tx, actor, id)).role !== "owner")
         throw new ForbiddenException();
-      return { ...(await view(tx, id)), sandbox: settings().DEMO_ENABLED };
+      return {
+        ...(await view(tx, id)),
+        sandbox: settings().DEMO_ENABLED,
+        automationExport: enabled(),
+        contact: process.env.SUPPORT_EMAIL ?? "",
+      };
     });
   }
   @Post("workspaces/:wid/billing")
+  @JsonBody(operation)
   async update(
     @Req() req: Request,
     @Param("wid") id: string,
@@ -45,13 +66,110 @@ export class Billing {
   ) {
     const actor = await principal(req);
     const input = parse(operation, body);
-    if (!["delete", "support"].includes(input.action)) sandbox();
+    if (!["delete", "keep", "support"].includes(input.action)) sandbox();
     return scoped(actor, id, async (tx) => {
       if ((await member(tx, actor, id)).role !== "owner")
         throw new ForbiddenException();
-      const result = await change(tx, id, input, key);
+      const result = await change(tx, id, input, key, actor.id);
       await audit(tx, actor, id, "billing_" + input.action);
       return result;
+    });
+  }
+  @Get("workspaces/:wid/billing/automation-export")
+  @ApiOkResponse({ schema: inputSchema(automationArchive) })
+  @Header("Cache-Control", "private, no-store")
+  @Header("Content-Disposition", 'attachment; filename="automation.json"')
+  archive(@Req() req: Request, @Param("wid") workspace_id: string) {
+    return automationOwner(req, workspace_id, async (tx, actor) => {
+      const where = { workspace_id };
+      await audit(tx, actor, workspace_id, "automation_export");
+      return {
+        version: 1,
+        workspace_id,
+        generated: new Date(),
+        rules: await tx.rules.findMany({
+          where,
+          select: {
+            id: true,
+            campaign_id: true,
+            weekday: true,
+            time: true,
+            timezone: true,
+            monthly_cap: true,
+            review_limit: true,
+            wait_for_changes: true,
+            respect_pause: true,
+            state: true,
+            next_run: true,
+          },
+        }),
+        followup: await tx.followup_flows.findUnique({
+          where,
+          select: { active: true, steps: true, updated_at: true },
+        }),
+        contacts: await tx.followup_contacts.findMany({
+          where: { ...where, confirmed_at: { not: null }, withdrawn_at: null },
+          select: {
+            id: true,
+            email: true,
+            status: true,
+            confirmed_at: true,
+            stage: true,
+            sent: true,
+          },
+        }),
+        crm: await tx.crm_events.findMany({
+          where,
+          select: {
+            kind: true,
+            status: true,
+            created_at: true,
+            received_at: true,
+            attempts: true,
+          },
+          orderBy: { created_at: "asc" },
+        }),
+        schedule: await tx.report_plans.findUnique({
+          where,
+          select: { weekday: true, clock: true, timezone: true, next_at: true },
+        }),
+        reports: await tx.weekly_reports.findMany({
+          where,
+          orderBy: { ends_at: "asc" },
+          select: {
+            id: true,
+            starts_at: true,
+            ends_at: true,
+            timezone: true,
+            summary: true,
+          },
+        }),
+        inbox: {
+          settings: await tx.inbox_settings.findUnique({
+            where,
+            select: { replies: true, suggestions: true },
+          }),
+          threads: await tx.inbox_threads.findMany({
+            where,
+            orderBy: { updated_at: "desc" },
+            select: {
+              id: true,
+              channel: true,
+              sender: true,
+              state: true,
+              tone: true,
+              topic: true,
+              draft: true,
+              updated_at: true,
+              messages: {
+                where,
+                orderBy: { created_at: "asc" },
+                select: { body: true, simulated_reply: true, created_at: true },
+              },
+            },
+          }),
+        },
+      };
     });
   }
   @Get("workspaces/:wid/billing/export")
@@ -71,10 +189,23 @@ export class Billing {
         drafts: await tx.studio_versions.findMany({ where }),
         reviews: await tx.reviews.findMany({ where }),
         facts: await tx.brand_facts.findMany({ where }),
+        ideas: await tx.ideas.findMany({ where }),
       };
     });
   }
+  @Get("workspaces/:wid/billing/growth-export")
+  @ApiOkResponse({ schema: inputSchema(growthArchive) })
+  @Header("Cache-Control", "private, no-store")
+  @Header("Content-Disposition", 'attachment; filename="sales-strategy.json"')
+  growth(@Req() req: Request, @Param("wid") id: string) {
+    return owned(req, id, async (tx, actor) => {
+      await audit(tx, actor, id, "growth_export");
+      return readGrowth(tx, id);
+    });
+  }
   @Post("billing/sandbox/webhook")
+  @JsonBody(billingEnvelope)
+  @ApiHeader({ name: "x-signature", required: true })
   async webhook(@Req() req: RawBodyRequest<Request>) {
     sandbox();
     const raw = req.rawBody,

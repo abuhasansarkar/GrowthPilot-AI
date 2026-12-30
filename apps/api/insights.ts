@@ -1,3 +1,5 @@
+import { ApiHeader } from "@nestjs/swagger";
+import { JsonBody } from "./api-body";
 import {
   BadRequestException,
   Body,
@@ -21,6 +23,8 @@ import type { Request, Response } from "express";
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { signup } from "../../packages/contracts/followups";
+import { enroll } from "../../packages/db/followups";
 import { principal, origin, type Actor } from "./identity";
 import { redis } from "./limits";
 import { audit, member, parse, scoped } from "./workspaces";
@@ -42,13 +46,14 @@ import {
 } from "../../packages/db/insights";
 import { settings } from "../../packages/providers";
 import { sign, signingKey, verify } from "../../packages/providers/events";
-import { seal, unseal } from "../../packages/providers/facebook";
+import { lock, tokenKeys, unlock } from "../../packages/providers/keys";
 import {
   challenge,
   covers,
   demoProperties,
   exchange,
   scope,
+  searchAllowed,
   SearchError,
   searchToday,
 } from "../../packages/providers/search";
@@ -106,11 +111,29 @@ async function accept(w: string, raw: Buffer | undefined, header: unknown) {
     throw new BadRequestException("Invalid event.");
   }
   const event = parse(siteEvent, body);
-  return async (simulated: boolean) => {
+  return async (simulated: boolean, opt?: { actor: string; email: string }) => {
     try {
-      return {
-        status: await asOwner(w, (tx) => ingest(tx, w, event, simulated)),
-      };
+      return await asOwner(w, async (tx, owner) => {
+        if (opt && (!owner.valid || owner.id !== opt.actor))
+          throw new ForbiddenException();
+        const status = await ingest(tx, w, event, simulated);
+        if (
+          simulated &&
+          opt &&
+          event.type === "form_success" &&
+          status === "accepted"
+        ) {
+          const enrollment = await enroll(
+            tx,
+            w,
+            opt.actor,
+            event.id,
+            opt.email,
+          );
+          return { status, enrollment };
+        }
+        return { status };
+      });
     } catch (e) {
       if (!(e instanceof EventError)) throw e;
       throw e.conflict
@@ -119,9 +142,28 @@ async function accept(w: string, raw: Buffer | undefined, header: unknown) {
     }
   };
 }
+const keyRequest = z.strictObject({ replace: z.boolean() });
+const startRequest = z.strictObject({ simulated: z.boolean() });
+const searchRevision = z.int().nonnegative();
+const changeRequest = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("select"),
+    revision: searchRevision,
+    property: z.string().max(500),
+  }),
+  z.strictObject({
+    action: z.literal("import"),
+    revision: searchRevision,
+    from: z.iso.date(),
+    to: z.iso.date(),
+  }),
+  z.strictObject({ action: z.literal("disconnect"), revision: searchRevision }),
+]);
 @Controller("v1/events")
 export class SiteEvents {
   @Post(":wid")
+  @JsonBody(siteEvent)
+  @ApiHeader({ name: "x-growthpilot-signature", required: true })
   @HttpCode(200)
   async receive(@Req() req: RawBodyRequest<Request>, @Param("wid") w: string) {
     const save = await accept(
@@ -164,6 +206,7 @@ export class Insights {
   }
   // Owner only. The key signs events from the website server.
   @Post("key")
+  @JsonBody(keyRequest)
   @Header("Cache-Control", "no-store")
   async key(
     @Req() req: Request,
@@ -171,7 +214,7 @@ export class Insights {
     @Body() raw: unknown,
   ) {
     const actor = await principal(req);
-    const { replace } = parse(z.strictObject({ replace: z.boolean() }), raw);
+    const { replace } = parse(keyRequest, raw);
     const row = await owned(actor, w, async (tx) => {
       await audit(
         tx,
@@ -194,6 +237,7 @@ export class Insights {
   }
   // Plays the website server for the local demo, through the same signature check.
   @Post("demo")
+  @JsonBody(z.union([siteEvent, z.strictObject({ event: siteEvent, signup })]))
   @HttpCode(200)
   async demo(
     @Req() req: Request,
@@ -202,7 +246,16 @@ export class Insights {
   ) {
     const actor = await principal(req);
     if (!demo) throw new ForbiddenException();
-    const event = parse(siteEvent, raw);
+    const wrapped =
+      raw && typeof raw === "object" && "signup" in raw
+        ? parse(z.strictObject({ event: siteEvent, signup }), raw)
+        : null;
+    const event = wrapped?.event ?? parse(siteEvent, raw);
+    if (
+      wrapped &&
+      (process.env.APP_ENV !== "local" || event.type !== "form_success")
+    )
+      throw new BadRequestException("Choose a local quote form.");
     const row = await owned(actor, w, (tx) =>
       tx.event_keys.upsert({
         where: { workspace_id: w },
@@ -216,17 +269,20 @@ export class Insights {
       Buffer.from(body),
       sign(signingKey(master, w, row.version), body),
     );
-    return save(true);
+    return save(
+      true,
+      wrapped ? { actor: actor.id, email: wrapped.signup.email } : undefined,
+    );
   }
 }
 const callback = origin + "/v1/google-search/callback";
 const configured = (w: string) =>
   !demo &&
-  process.env.GSC_TEST_WORKSPACE === w &&
+  searchAllowed(w) &&
   !!process.env.GOOGLE_CLIENT_ID &&
   !!process.env.GOOGLE_CLIENT_SECRET &&
-  Buffer.from(process.env.GSC_TOKEN_KEY ?? "", "base64").length === 32;
-const tokenKey = () => Buffer.from(process.env.GSC_TOKEN_KEY ?? "", "base64");
+  !!tokenKey().length;
+const tokenKey = () => tokenKeys("GSC_TOKEN_KEY");
 const picker = (w: string, a: Actor) =>
   "gsc:pick:" + w + ":" + a.id + ":" + a.sessionId;
 type Pending = {
@@ -238,16 +294,14 @@ type Pending = {
 @Controller("v1/google-search")
 export class GoogleSearch {
   @Post(":wid/start")
+  @JsonBody(startRequest)
   async start(
     @Req() req: Request,
     @Param("wid") w: string,
     @Body() raw: unknown,
   ) {
     const actor = await principal(req);
-    const { simulated } = parse(
-      z.strictObject({ simulated: z.boolean() }),
-      raw,
-    );
+    const { simulated } = parse(startRequest, raw);
     if (simulated ? !demo : !configured(w)) throw new ForbiddenException();
     await owned(actor, w, (tx) => audit(tx, actor, w, "search_start"));
     const state = randomBytes(32).toString("hex"),
@@ -316,7 +370,7 @@ export class GoogleSearch {
           "revoked",
           "No property matches a verified website in this workspace.",
         );
-      if (grant.refresh) pending.sealed = seal(grant.refresh, k, tokenKey());
+      if (grant.refresh) pending.sealed = lock(grant.refresh, k, tokenKey());
     } catch (e) {
       pending = {
         ...pending,
@@ -354,30 +408,15 @@ export class GoogleSearch {
     };
   }
   @Post(":wid")
+  @JsonBody(changeRequest)
   async change(
     @Req() req: Request,
     @Param("wid") w: string,
     @Body() raw: unknown,
   ) {
     const actor = await principal(req);
-    const revision = z.int().nonnegative();
-    const input = parse(
-      z.discriminatedUnion("action", [
-        z.strictObject({
-          action: z.literal("select"),
-          revision,
-          property: z.string().max(500),
-        }),
-        z.strictObject({
-          action: z.literal("import"),
-          revision,
-          from: z.iso.date(),
-          to: z.iso.date(),
-        }),
-        z.strictObject({ action: z.literal("disconnect"), revision }),
-      ]),
-      raw,
-    );
+
+    const input = parse(changeRequest, raw);
     const k = picker(w, actor);
     const pending: Pending | null = JSON.parse((await redis.get(k)) ?? "null");
     const last = day(searchToday(), -1);
@@ -396,8 +435,8 @@ export class GoogleSearch {
           simulated: pending.simulated,
           property: input.property,
           secret: pending.sealed
-            ? seal(
-                unseal<string>(pending.sealed, k, tokenKey()),
+            ? lock(
+                unlock<string>(pending.sealed, k, tokenKey()),
                 "gsc:" + w + ":" + actor.id,
                 tokenKey(),
               )

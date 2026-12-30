@@ -1,10 +1,13 @@
 import "dotenv/config";
+import { finishDemo } from "./finish-demo";
 import { spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { Pool } from "pg";
-import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { claim, processDelivery } from "../apps/worker/delivery";
-import { db } from "../packages/db";
+import { db, transaction } from "../packages/db";
+import { saveSite } from "../packages/db/wordpress";
+import { denied, WpError } from "../packages/providers/wordpress";
 import { FacebookError } from "../packages/providers/facebook";
 import type { Delivery } from "../packages/contracts/review";
 // Stop any preview first. A running worker would claim these rows.
@@ -69,6 +72,7 @@ afterAll(async () => {
   await admin.query("UPDATE outbox SET state='done' WHERE workspace_id=$1", [
     workspace,
   ]);
+  await finishDemo(admin, workspace);
   await admin.end();
   await db.$disconnect();
 });
@@ -187,6 +191,28 @@ it("sends each job once with two dispatchers and duplicated jobs", async () => {
     });
   expect(await claim(workspace)).toEqual([]);
 }, 90000);
+it("never confirms unsupported delivery evidence or an early job", async () => {
+  const cid = await campaign();
+  const first = await due(await approved(cid, 0), "scheduled", "-1 hour");
+  const early = vi.fn(async () => receipt());
+  for (const job of await claim(workspace)) await processDelivery(job, early);
+  expect(early).not.toHaveBeenCalled();
+  expect(await read(first)).toMatchObject({
+    status: "scheduled",
+    attempts: 0,
+    state: "ready",
+  });
+  const second = await due(await approved(cid, 1));
+  const mismatched = receipt();
+  mismatched.receipt!.page.id = "demo-1";
+  for (const job of await claim(workspace))
+    await processDelivery(job, async () => mismatched);
+  expect(await read(second)).toMatchObject({
+    status: "uncertain",
+    receipt: null,
+    delivery: { status: "uncertain" },
+  });
+});
 it("holds a send whose worker stalled, then accepts late evidence", async () => {
   const cid = await campaign();
   const id = await due(await approved(cid, 0)),
@@ -277,15 +303,44 @@ it("never sends a cancelled, revoked, late, expired or reassigned item", async (
   );
   expect(await read(expired)).toMatchObject({ status: "blocked" });
   expect((await read(expired)).reason).toMatch(/Expired/);
-  await admin.query('UPDATE "user" SET "twoFactorEnabled"=false WHERE id=$1', [
-    user,
-  ]);
+  await admin.query(
+    'UPDATE "user" SET "createdAt"=now()-make_interval(days=>8),"twoFactorEnabled"=false WHERE id=$1',
+    [user],
+  );
   const unowned = await due(await approved(cid, 4));
   await run();
   await admin.query('UPDATE "user" SET "twoFactorEnabled"=true WHERE id=$1', [
     user,
   ]);
   expect((await read(unowned)).reason).toMatch(/Owner access changed/);
+});
+it("does not send a linked post with an older Studio version's permalink", async () => {
+  const cid = await campaign();
+  const wp = await approved(
+    cid,
+    0,
+    { facebook: undefined, target: { site } },
+    { status: "published", remote: { id: 15, link: site + "/?p=15" } },
+  );
+  await admin.query(
+    "INSERT INTO studio_versions(workspace_id,campaign_id,revision,campaign_revision,author,snapshot,hash) VALUES($1,$2,2,1,$3,'{}','new')",
+    [workspace, cid, user],
+  );
+  const fb = await approved(cid, 1, { article: { slot: 0, title: "Article" } });
+  await admin.query("UPDATE reviews SET revision=2 WHERE id=$1", [fb]);
+  const id = await due(fb);
+  const call = vi.fn(async () => receipt());
+  for (const job of await claim(workspace)) await processDelivery(job, call);
+  await admin.query(
+    "UPDATE reviews SET delivery=jsonb_set(delivery,'{status}',to_jsonb('draft'::text)) WHERE id=$1",
+    [wp],
+  );
+  await admin.query(
+    "UPDATE reviews SET delivery=jsonb_set(delivery,'{status}',to_jsonb('published'::text)) WHERE id=$1",
+    [wp],
+  );
+  expect(call).not.toHaveBeenCalled();
+  expect((await read(id)).status).toBe("waiting_dependency");
 });
 it("waits for the article and then sends its confirmed address", async () => {
   const cid = await campaign();
@@ -468,4 +523,90 @@ it("holds an ambiguous provider outage without replaying a send", async () => {
       ])
     ).paused,
   ).toBe(true);
+});
+
+it("publishes a scheduled article on the connected website and stops after a revoked login", async () => {
+  const own = "https://shop.growthpilot-delivery.com",
+    author = { id: 7, name: "Editor" };
+  vi.stubEnv("APP_ENV", "production");
+  vi.stubEnv("DEMO_ENABLED", "false");
+  vi.stubEnv("LIVE_PUBLISH_ENABLED", "true");
+  vi.stubEnv("TOKEN_KEY", randomBytes(32).toString("base64"));
+  try {
+    await admin.query(
+      "INSERT INTO sites(workspace_id,url,locale,challenge,verified_at) VALUES($1,$2,'en-US','x',now())",
+      [workspace, own + "/"],
+    );
+    await transaction(user, workspace, (tx) =>
+      saveSite(
+        tx,
+        workspace,
+        user,
+        {
+          site: own,
+          author,
+          categories: [],
+          tags: [],
+          publish: true,
+          upload: true,
+        },
+        { user: "ana", password: "app password" },
+      ),
+    );
+    const cid = await campaign();
+    const remote = {
+      id: 12,
+      link: own + "/?p=12",
+      fingerprint: "fixture",
+      revision: "before",
+      media: 0,
+    };
+    const article = async (slot: number) =>
+      due(
+        await approved(
+          cid,
+          slot,
+          {
+            facebook: null,
+            target: { site: own, author, category: null, tag: null },
+          },
+          { status: "draft", remote },
+        ),
+      );
+    const sent = await article(0);
+    let kind = "";
+    for (const job of await claim(workspace))
+      await processDelivery(job, async (ready) => {
+        kind = ready.kind;
+        return {
+          status: "published",
+          remote: { ...remote, revision: "published" },
+        };
+      });
+    expect(kind).toBe("wordpress");
+    expect(await read(sent)).toMatchObject({
+      status: "confirmed",
+      delivery: { status: "published" },
+    });
+    const refused = await article(1);
+    for (const job of await claim(workspace))
+      await processDelivery(job, async () => {
+        throw new WpError("paused", denied);
+      });
+    expect(await read(refused)).toMatchObject({
+      status: "blocked",
+      delivery: { status: "draft", reason: denied },
+    });
+    const next = await article(2);
+    for (const job of await claim(workspace))
+      await processDelivery(job, async () => {
+        throw Error("Unexpected send");
+      });
+    expect(await read(next)).toMatchObject({
+      status: "blocked",
+      reason: "Reconnect WordPress in Channels.",
+    });
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

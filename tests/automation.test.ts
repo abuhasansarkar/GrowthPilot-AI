@@ -1,4 +1,20 @@
 import "dotenv/config";
+import { vi } from "vitest";
+import { Module } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
+import httpTest from "supertest";
+import { InboxHook } from "../apps/api/inbox-hook";
+import { sign } from "../packages/providers/crm";
+import type { Prisma } from "@prisma/client";
+import type { InboxAction } from "../packages/contracts/inbox";
+import { actInbox, desk } from "../packages/db/inbox";
+import { scheduleReport } from "../packages/db/reports";
+import { crmTask } from "../apps/worker/crm";
+import { changeCrm } from "../packages/db/crm";
+import { target } from "../packages/providers/crm";
+import type { Envelope } from "../packages/contracts/crm";
+import { initial } from "../packages/contracts/followups";
+import { enroll, token, preference } from "../packages/db/followups";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
@@ -8,6 +24,8 @@ import { db, transaction } from "../packages/db";
 import { day, type Brief } from "../packages/contracts/planner";
 import { compile } from "../packages/providers/planner";
 // Stop any preview first. A running worker would claim these rows.
+@Module({ controllers: [InboxHook] })
+class InboxTestModule {}
 const admin = new Pool({
   connectionString: process.env.MIGRATION_DATABASE_URL,
 });
@@ -112,7 +130,149 @@ const drain = async (kind?: string, now = Date.now()) => {
     if (!kind || task.kind === kind) await processTask(task, mail, now);
   return tasks;
 };
-async function campaign(start: string) {
+async function localContact() {
+  const event = randomUUID(),
+    email = randomUUID() + "@example.test";
+  await admin.query(
+    "INSERT INTO followup_flows(workspace_id,actor,steps,active) VALUES($1,$2,$3,true) ON CONFLICT (workspace_id) DO UPDATE SET active=true,steps=excluded.steps",
+    [workspace, owner, JSON.stringify(initial)],
+  );
+  await admin.query(
+    "INSERT INTO conversion_events(workspace_id,source_event_id,type,digest,occurred_at,consent,simulated) VALUES($1,$2,'form_success','demo',now(),false,true)",
+    [workspace, event],
+  );
+  await transaction(owner, workspace, async (tx) => {
+    expect(await enroll(tx, workspace, owner, event, email)).toBe("pending");
+    expect(await enroll(tx, workspace, owner, event, email)).toBe("duplicate");
+  });
+  const row = async () => dbContact(email);
+  const claimMail = async () =>
+    (await claimTasks(workspace)).find((t) => t.kind === "followup")!;
+  const force = async () => {
+    await admin.query(
+      "UPDATE automation_queue SET next_at=now() WHERE workspace_id=$1 AND kind='followup'",
+      [workspace],
+    );
+    return claimMail();
+  };
+  return { row, claimMail, force };
+}
+async function dbContact(email: string) {
+  return transaction(owner, workspace, (tx) =>
+    tx.followup_contacts.findFirstOrThrow({
+      where: { email, workspace_id: workspace },
+    }),
+  );
+}
+it("captures a separate opt-in, verifies confirmation once and blocks all remaining mail on withdrawal", async () => {
+  const { claimMail, row, force } = await localContact();
+  const contact = await row();
+  expect(
+    await transaction(client, workspace, (tx) => tx.followup_contacts.count()),
+  ).toBe(0);
+  expect(
+    await transaction(owner, other, (tx) => tx.followup_contacts.count()),
+  ).toBe(0);
+  const first = await claimMail();
+  await Promise.all([processTask(first, mail), processTask(first, mail)]);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]?.subject).toContain("Confirm");
+  const input = {
+    id: contact.id,
+    workspace,
+    action: "confirm" as const,
+    token: token(contact, "confirm"),
+  };
+  await expect(
+    preference({ ...input, action: "unsubscribe" }),
+  ).rejects.toThrow();
+  await preference(input);
+  await preference(input);
+  expect((await row()).status).toBe("queued");
+  await admin.query(
+    "UPDATE followup_flows SET active=false WHERE workspace_id=$1",
+    [workspace],
+  );
+  await processTask(await claimMail(), never);
+  expect((await row()).status).toBe("queued");
+  await admin.query(
+    "UPDATE followup_flows SET active=true,steps=$1 WHERE workspace_id=$2",
+    [JSON.stringify([{ ...initial[0], subject: "Edited" }]), workspace],
+  );
+  let acceptedAt = 0;
+  await processTask(await force(), async (to, subject, text) => {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await mail(to, subject, text);
+    acceptedAt = Date.now();
+  });
+  expect((await row()).due.getTime()).toBeGreaterThanOrEqual(
+    acceptedAt + initial[1]!.minutes * 60000,
+  );
+  expect(sent[1]?.subject).toBe(initial[0]?.subject);
+  expect((await row()).sent).toBe(1);
+  const delayed = await force();
+  await processTask(delayed, never);
+  expect(sent).toHaveLength(2);
+  const claimed = await force();
+  const unsubscribe = {
+    ...input,
+    action: "unsubscribe" as const,
+    token: token(contact, "unsubscribe"),
+  };
+  await preference(unsubscribe);
+  await preference(unsubscribe);
+  await processTask(claimed, mail, Date.now() + 86400001);
+  expect(sent).toHaveLength(2);
+  await expect(preference(input)).rejects.toThrow();
+  expect((await row()).status).toBe("unsubscribed");
+  expect(await claimMail()).toBeUndefined();
+});
+it("expires a stale confirmation and never repeats an uncertain send", async () => {
+  const one = await localContact();
+  await processTask(await one.claimMail(), mail);
+  const r = await one.row();
+  await processTask(await one.force(), never, Date.now() + 86401000);
+  expect((await one.row()).status).toBe("expired");
+  await expect(
+    preference({
+      workspace,
+      id: r.id,
+      token: token(r, "confirm"),
+      action: "confirm",
+    }),
+  ).rejects.toThrow();
+  const two = await localContact();
+  await processTask(await two.claimMail(), async () => {
+    throw Error("missing receipt");
+  });
+  expect((await two.row()).status).toBe("uncertain");
+  expect(await two.claimMail()).toBeUndefined();
+});
+it("retries a refused connection at most twice and does not re-send a lost lease", async () => {
+  const { row, claimMail, force } = await localContact();
+  let attempts = 0;
+  const refused = async () => {
+    attempts++;
+    throw Error("refused", { cause: { code: "ECONNREFUSED" } });
+  };
+  const now = Date.now();
+  await processTask(await claimMail(), refused, now + 1000);
+  expect((await row()).status).toBe("pending");
+  await processTask(await force(), refused, now + 31001);
+  await processTask(await force(), refused, now + 91002);
+  expect(attempts).toBe(3);
+  expect((await row()).status).toBe("failed");
+  expect(await claimMail()).toBeUndefined();
+  const next = await localContact();
+  await admin.query(
+    "UPDATE followup_contacts SET status='sending' WHERE id=$1",
+    [(await next.row()).id],
+  );
+  await processTask(await next.claimMail(), mail);
+  expect((await next.row()).status).toBe("uncertain");
+  expect(sent).toHaveLength(0);
+});
+async function campaign(start: string, posts = 8) {
   const brief: Brief = {
     command: "Plan drafts",
     goal: "Quote requests",
@@ -122,11 +282,11 @@ async function campaign(start: string) {
     timezone: "UTC",
     time: "10:00",
     cta: "/quote",
-    budget: 8,
-    frequency: 2,
+    budget: posts,
+    frequency: posts / 4,
     blackouts: "",
     WordPress: 0,
-    Facebook: 8,
+    Facebook: posts,
     Instagram: 0,
   };
   const plan = compile(
@@ -203,6 +363,93 @@ it("creates weekly drafts once, for review only", async () => {
   await drain("rule");
   expect(await drafts(cid)).toHaveLength(rows.length);
 });
+it("skips a full reviewer queue once, rechecks and resumes without consuming draft capacity", async () => {
+  const first = await campaign(day(today, -1), 4);
+  await rule(first, 20);
+  await drain("rule");
+  const cid = await campaign(day(today, -1));
+  const id = await rule(cid, 20);
+  await admin.query("UPDATE rules SET review_limit=1 WHERE id=$1", [id]);
+  const ledger = async () =>
+    (
+      await one(
+        "SELECT count(*) AS n FROM usage_ledger WHERE workspace_id=$1",
+        [workspace],
+      )
+    ).n;
+  const before = await ledger();
+  const task = (await claimTasks(workspace)).find(
+    (t) => t.kind === "rule" && t.subject === id,
+  );
+  expect(task).toBeDefined();
+  await Promise.all([processTask(task!, never), processTask(task!, never)]);
+  expect(await ledger()).toBe(before);
+  expect(await drafts(cid)).toHaveLength(0);
+  expect(
+    await all("SELECT created,reason FROM rule_runs WHERE rule_id=$1", [id]),
+  ).toEqual([{ created: 0, reason: expect.stringMatching(/Reviewer queue/) }]);
+  expect(
+    await one("SELECT state,next_run>now() AS future FROM rules WHERE id=$1", [
+      id,
+    ]),
+  ).toEqual({ state: "active", future: true });
+  expect(
+    await one(
+      "SELECT action FROM access_events WHERE target=$1 AND action='rule_skipped'",
+      [id],
+    ),
+  ).toBeTruthy();
+  await admin.query(
+    "UPDATE reviews SET state='approved' WHERE workspace_id=$1 AND reviewer=$2 AND state='in_review'",
+    [workspace, seat],
+  );
+  await again(id);
+  await drain("rule");
+  expect((await drafts(cid)).length).toBeGreaterThan(0);
+});
+it("checks campaign corrections and workspace pause independently and ignores unrelated work", async () => {
+  const cid = await campaign(day(today, -1));
+  const id = await rule(cid, 20);
+  await drain("rule");
+  await admin.query(
+    "UPDATE reviews SET state='changes_requested' WHERE campaign_id=$1",
+    [cid],
+  );
+  await admin.query(
+    "UPDATE rules SET wait_for_changes=true,respect_pause=true WHERE id=$1",
+    [id],
+  );
+  await admin.query(
+    "INSERT INTO delivery_controls(workspace_id,actor,paused,reason) VALUES($1,$2,true,'Test hold') ON CONFLICT(workspace_id) DO UPDATE SET paused=true",
+    [workspace, owner],
+  );
+  await again(id);
+  await drain("rule");
+  const reason = async () =>
+    (
+      await one(
+        "SELECT reason FROM rule_runs WHERE rule_id=$1 ORDER BY at DESC LIMIT 1",
+        [id],
+      )
+    ).reason;
+  expect(await reason()).toMatch(/Changes requested.*publishing is paused/);
+  await admin.query(
+    "UPDATE delivery_controls SET paused=false WHERE workspace_id=$1",
+    [workspace],
+  );
+  await again(id);
+  await drain("rule");
+  expect(await reason()).toMatch(/Changes requested/);
+  expect(await reason()).not.toMatch(/publishing/);
+  const clean = await campaign(day(today, -1), 4);
+  const otherRule = await rule(clean, 20);
+  await admin.query(
+    "UPDATE rules SET wait_for_changes=true,respect_pause=true WHERE id=$1",
+    [otherRule],
+  );
+  await drain("rule");
+  expect((await drafts(clean)).length).toBeGreaterThan(0);
+});
 it("stops at the monthly cap and tells the owner", async () => {
   const cid = await campaign(day(today, -1));
   const id = await rule(cid, 1);
@@ -219,6 +466,32 @@ it("stops at the monthly cap and tells the owner", async () => {
       )
     )[0].title,
   ).toMatch(/Monthly cap/);
+});
+it("skips campaign rollover and generation when this month is full", async () => {
+  const cid = await campaign(day(today, -28));
+  const id = await rule(cid, 1);
+  await admin.query(
+    "INSERT INTO rule_runs(workspace_id,rule_id,occurrence,month,created) VALUES($1,$2,now()-interval '1 hour',$3,1)",
+    [workspace, id, today.slice(0, 7)],
+  );
+  await drain("rule");
+  expect(
+    (await one("SELECT campaign_id FROM rules WHERE id=$1", [id])).campaign_id,
+  ).toBe(cid);
+  expect(
+    (
+      await one(
+        "SELECT count(*)::int AS n FROM studio_versions WHERE campaign_id=$1",
+        [cid],
+      )
+    ).n,
+  ).toBe(0);
+  expect(
+    await one(
+      "SELECT created,reason FROM rule_runs WHERE rule_id=$1 ORDER BY occurrence DESC LIMIT 1",
+      [id],
+    ),
+  ).toMatchObject({ created: 0, reason: expect.stringMatching(/Monthly cap/) });
 });
 it("continues after the last planned week", async () => {
   const cid = await campaign(day(today, -27));
@@ -247,9 +520,10 @@ it("creates nothing when paused, revoked or unsafe, and keeps drafts", async () 
     await drain("rule");
     expect(await drafts(cid)).toHaveLength(0);
   }
-  await admin.query('UPDATE "user" SET "twoFactorEnabled"=false WHERE id=$1', [
-    owner,
-  ]);
+  await admin.query(
+    'UPDATE "user" SET "createdAt"=now()-make_interval(days=>8),"twoFactorEnabled"=false WHERE id=$1',
+    [owner],
+  );
   const unsafe = await rule(cid, 20);
   await drain("rule");
   await admin.query('UPDATE "user" SET "twoFactorEnabled"=true WHERE id=$1', [
@@ -414,4 +688,314 @@ it("groups mail, respects quiet hours and stops after removal", async () => {
     tx.notices.count(),
   );
   expect(visible).toBe(0);
+});
+
+it("keeps the latest CRM stage, retries the same ID and withdraws without an address even on pause", async () => {
+  const { row, claimMail } = await localContact();
+  const contact = await row();
+  await processTask(await claimMail(), mail);
+  await preference({
+    workspace,
+    id: contact.id,
+    action: "confirm",
+    token: token(contact, "confirm"),
+  });
+  const where = { workspace_id: workspace };
+  const change = async (stage: "new" | "won") =>
+    transaction(owner, workspace, async (tx) => {
+      const changed = await tx.followup_contacts.update({
+        where: { id: contact.id },
+        data: { stage, revision: { increment: 1 } },
+      });
+      await changeCrm(tx, changed);
+    });
+  await change("new");
+  expect(
+    await transaction(owner, workspace, (tx) => tx.crm_events.count()),
+  ).toBe(0);
+  await transaction(owner, workspace, (tx) =>
+    tx.crm_links.create({
+      data: {
+        ...where,
+        actor: owner,
+        active: true,
+        destination: target(workspace, randomUUID()).id,
+      },
+    }),
+  );
+  await change("new");
+  expect(
+    await transaction(client, workspace, (tx) => tx.crm_events.count()),
+  ).toBe(0);
+  expect(await transaction(owner, other, (tx) => tx.crm_events.count())).toBe(
+    0,
+  );
+  const next = async () =>
+    (await claimTasks(workspace)).find((t) => t.kind === "crm")!;
+  const old = await next();
+  await change("won");
+  const seen: Envelope[] = [];
+  const accept = async (e: Envelope) => {
+    seen.push(e);
+    return "accepted" as const;
+  };
+  await crmTask(old, accept);
+  expect(seen).toHaveLength(0);
+  const job = await next();
+  await crmTask(job, async (e) => {
+    seen.push(e);
+    return "temporary";
+  });
+  expect(seen[0]).toMatchObject({
+    type: "contact.upsert",
+    stage: "won",
+    email: contact.email,
+  });
+  expect(await next()).toBeUndefined();
+  await admin.query(
+    "UPDATE automation_queue SET next_at=now() WHERE workspace_id=$1 AND kind='crm'",
+    [workspace],
+  );
+  const retry = await next();
+  await Promise.all([crmTask(retry, accept), crmTask(retry, accept)]);
+  expect(seen).toHaveLength(2);
+  expect(seen[1]).toEqual(seen[0]);
+  await transaction(owner, workspace, (tx) =>
+    tx.crm_links.update({ where, data: { active: false } }),
+  );
+  await preference({
+    workspace,
+    id: contact.id,
+    action: "unsubscribe",
+    token: token(contact, "unsubscribe"),
+  });
+  await crmTask(await next(), accept);
+  expect(seen[2]).toMatchObject({
+    type: "contact.withdraw",
+    contactId: contact.id,
+  });
+  expect(seen[2]).not.toHaveProperty("email");
+  expect(await next()).toBeUndefined();
+});
+
+it("creates one private weekly report per planned window and cancels on pause", async () => {
+  const { row } = await localContact();
+  const contact = await row();
+  const now = Date.now(),
+    clock = "09:00",
+    weekday = new Date(now + 86400000).getUTCDay();
+  const settings = { active: true, revision: 0, clock, weekday };
+  await transaction(owner, workspace, (tx) =>
+    scheduleReport(tx, workspace, owner, settings, "UTC", now),
+  );
+  const where = { workspace_id: workspace };
+  const plan = await transaction(owner, workspace, (tx) =>
+    tx.report_plans.findUniqueOrThrow({ where }),
+  );
+  const force = async () => {
+    await admin.query(
+      "UPDATE automation_queue SET next_at=now() WHERE workspace_id=$1 AND kind='report'",
+      [workspace],
+    );
+    return (await claimTasks(workspace)).find((t) => t.kind === "report")!;
+  };
+  const list = () =>
+    transaction(owner, workspace, (tx) =>
+      tx.weekly_reports.findMany({ where }),
+    );
+  await processTask(await force(), never, now);
+  expect(await list()).toHaveLength(0);
+  const due = plan.next_at!.getTime(),
+    task = await force();
+  await Promise.all([
+    processTask(task, never, due),
+    processTask(task, never, due),
+  ]);
+  const rows = await list();
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.ends_at.getTime()).toBe(due);
+  expect(rows[0]!.starts_at.getTime()).toBe(due - 7 * 86400000);
+  expect(JSON.stringify(rows)).not.toContain(contact.email);
+  expect((rows[0]!.summary as { quotes: number }).quotes).toBeGreaterThan(0);
+  expect(
+    await transaction(client, workspace, (tx) => tx.weekly_reports.count()),
+  ).toBe(0);
+  expect(
+    await transaction(owner, other, (tx) => tx.weekly_reports.count()),
+  ).toBe(0);
+  const again = await force();
+  await transaction(owner, workspace, (tx) =>
+    scheduleReport(
+      tx,
+      workspace,
+      owner,
+      { ...settings, active: false },
+      "UTC",
+      now,
+    ),
+  );
+  await processTask(again, never, due + 7 * 86400000);
+  expect(await list()).toHaveLength(1);
+});
+
+it("deduplicates inbox events, quarantines sensitive follow-ups and limits editors to assigned drafts", async () => {
+  const editor = randomUUID();
+  await admin.query(
+    'INSERT INTO "user"(id,name,email,"emailVerified") VALUES ($1,$2,$3,true)',
+    [editor, "Writer", editor + "@example.test"],
+  );
+  const writer = (
+    await one(
+      "INSERT INTO memberships(workspace_id,user_id,role) VALUES ($1,$2,'editor') RETURNING id",
+      [workspace, editor],
+    )
+  ).id;
+  const membership = async (tx: Prisma.TransactionClient, user_id: string) =>
+    tx.memberships.findUniqueOrThrow({
+      where: { workspace_id_user_id: { workspace_id: workspace, user_id } },
+    });
+  const run = (action: InboxAction, user = owner) =>
+    transaction(user, workspace, async (tx) =>
+      actInbox(tx, await membership(tx, user), action),
+    );
+  const view = (user = owner) =>
+    transaction(user, workspace, async (tx) =>
+      desk(tx, await membership(tx, user)),
+    );
+  const form = {
+    action: "receive" as const,
+    sender: "Demo",
+    event: randomUUID(),
+    conversation: randomUUID(),
+    channel: "instagram" as const,
+    body: "Need an estimate",
+  };
+  await run({
+    action: "settings",
+    revision: 0,
+    autoAssign: writer,
+    suggestions: true,
+    replies: [],
+  });
+  const [a, b] = await Promise.all([run(form), run(form)]);
+  expect(a.id).toBe(b.id);
+  expect([a, b].filter((x) => x.duplicate)).toHaveLength(1);
+  await expect(run({ ...form, body: "Changed" })).rejects.toThrow();
+  const first = (await view(editor)).threads[0]!;
+  expect(first).toMatchObject({
+    assigned: writer,
+    topic: "Pricing",
+    state: "open",
+    draft: "",
+  });
+  expect(first.messages).toHaveLength(1);
+  expect(
+    await transaction(owner, other, (tx) => tx.inbox_threads.count()),
+  ).toBe(0);
+  expect(
+    await transaction(client, workspace, (tx) => tx.inbox_messages.count()),
+  ).toBe(0);
+  const key = { id: a.id, revision: first.revision };
+  await run({ ...key, action: "draft", body: "Demo response" }, editor);
+  await expect(run({ ...key, action: "simulate" })).rejects.toThrow();
+  await expect(
+    run({ ...key, revision: 2, action: "simulate" }, editor),
+  ).rejects.toThrow();
+  await run({ ...form, event: randomUUID(), body: "I want a refund" });
+  expect((await view(editor)).threads).toHaveLength(0);
+  expect(
+    await transaction(editor, workspace, (tx) => tx.inbox_messages.count()),
+  ).toBe(0);
+  const held = (await view()).threads[0]!;
+  expect(held).toMatchObject({
+    state: "review",
+    assigned: null,
+    suggestion: null,
+  });
+  await expect(
+    run({ ...key, revision: held.revision, action: "simulate" }),
+  ).rejects.toThrow();
+  await run({
+    ...key,
+    action: "status",
+    state: "open",
+    revision: held.revision,
+  });
+  await run({ ...key, action: "simulate", revision: held.revision + 1 });
+  const closed = (await view()).threads[0]!;
+  expect(closed.state).toBe("resolved");
+  expect(closed.messages.filter((m) => m.reply)).toHaveLength(1);
+  await run({ ...form, event: randomUUID(), body: "Thanks" });
+  expect((await view()).threads[0]).toMatchObject({
+    state: "open",
+    tone: "positive",
+  });
+  expect(sent).toHaveLength(0);
+});
+
+it("accepts one signed test webhook over HTTP and rejects stale, changed and unscoped deliveries", async () => {
+  const key = randomUUID();
+  const module = await NestFactory.create(InboxTestModule, {
+    rawBody: true,
+    logger: false,
+  });
+  const payload = {
+    workspace,
+    message: {
+      action: "receive",
+      event: randomUUID(),
+      conversation: randomUUID(),
+      channel: "facebook",
+      sender: "Local test",
+      body: "Can we book a call?",
+    },
+  };
+  const body = JSON.stringify(payload),
+    now = Math.floor(Date.now() / 1000);
+  const post = (id: string, sent = body, signed = sent, time = now) =>
+    httpTest(module.getHttpServer())
+      .post("/v1/workspaces/" + id + "/inbox/webhook")
+      .set("Content-Type", "application/json")
+      .set("x-gp-time", String(time))
+      .set("x-gp-signature", sign(signed, String(time), key))
+      .send(sent);
+  try {
+    await module.init();
+    vi.stubEnv("INBOX_TEST_KEY", key);
+    vi.stubEnv("INBOX_TEST_WORKSPACE", workspace);
+    vi.stubEnv("INBOX_TEST_ENABLED", "false");
+    expect((await post(workspace)).status).toBe(404);
+    vi.stubEnv("INBOX_TEST_ENABLED", "true");
+    expect((await post(other)).status).toBe(404);
+    expect((await post(workspace, body, body, now - 310)).status).toBe(403);
+    expect(
+      (
+        await post(
+          workspace,
+          body.replace("book a call", "cancel a call"),
+          body,
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (await post(workspace, JSON.stringify({ ...payload, workspace: other })))
+        .status,
+    ).toBe(403);
+    const first = await post(workspace);
+    expect(first.status).toBe(201);
+    expect(first.body.duplicate).toBe(false);
+    expect((await post(workspace)).body).toEqual({
+      id: first.body.id,
+      duplicate: true,
+    });
+    expect(
+      (await post(workspace, body.replace("book a call", "cancel a call")))
+        .status,
+    ).toBe(409);
+    vi.stubEnv("APP_ENV", "production");
+    expect((await post(workspace)).status).toBe(404);
+  } finally {
+    vi.unstubAllEnvs();
+    await module.close();
+  }
 });

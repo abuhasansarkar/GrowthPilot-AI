@@ -3,6 +3,23 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sh tests/deploy-check.sh
+      - run: sh infra/production/setup.sh app.growthpilot-ci.internal
+      - run: docker compose -f compose.production.yaml --env-file .env.production config -q
+        env:
+          SMTP_URL: smtp://mail.growthpilot-ci.internal
+      - run: docker build -f infra/production/Dockerfile --target app -t growthpilot:ci .
+      - run: docker build -f infra/production/Dockerfile --target backup -t growthpilot-backup:ci .
+      - name: Refuse to start with missing settings
+        run: |
+          ! docker run --rm -e APP_ENV=production growthpilot:ci node dist/apps/api/main.js
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -24,11 +41,12 @@ jobs:
       - run: node infra/migration-check.mjs
       - run: pnpm verify
       - run: node infra/load.mjs --quick
+      - run: pnpm release:scale
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: p13-pinterest-evidence-${{ github.sha }}
-          path: docs/evidence/P13-Pinterest/
+          name: wordpress-staging-evidence-${{ github.sha }}
+          path: docs/evidence/WordPress-Staging/
       - name: Prepare reviewed release source
         if: github.event_name == 'workflow_dispatch'
         run: |

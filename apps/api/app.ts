@@ -1,6 +1,19 @@
 import "reflect-metadata";
+import { Strategy } from "./strategy";
+import { Tasks } from "./tasks";
+import { AdPreviews, EconomicsApi } from "./economics";
+import { ClientReports, ReportsHub } from "./client-reports";
+import { Journeys } from "./journeys";
+import { Sales } from "./sales";
+import { Outcomes } from "./outcomes";
 import { Social } from "./social";
 import { Calendar } from "./calendar";
+import { InboxHook } from "./inbox-hook";
+import { InboxApi } from "./inbox";
+import { ClientPilot } from "./client-pilot";
+import { WeeklyReports } from "./weekly-reports";
+import { Crm } from "./crm";
+import { Followups } from "./followups";
 import { Agency } from "./agency";
 import { GoogleSearch, Insights, SiteEvents } from "./insights";
 import { Reviews } from "./reviews";
@@ -8,7 +21,8 @@ import { Billing } from "./billing";
 import { StudioApi } from "./studio";
 import { Planner } from "./planner";
 import { BrandHub } from "./hub";
-import { Workspaces } from "./workspaces";
+import { Accounts, Workspaces } from "./workspaces";
+import { Tools } from "./tools";
 import { pool } from "./identity";
 import {
   Controller,
@@ -33,6 +47,9 @@ const schema = (shape: z.ZodType) => {
 @Controller()
 class Api {
   @Get("health")
+  @ApiOkResponse({
+    schema: schema(z.strictObject({ status: z.literal("alive") })),
+  })
   health() {
     return { status: "alive" };
   }
@@ -74,6 +91,17 @@ class Api {
     return workspace.parse(result);
   }
   @Get("v1/destinations")
+  @ApiOkResponse({
+    schema: schema(
+      z.array(
+        z.strictObject({
+          name: z.string(),
+          connected: z.literal(false),
+          mode: z.literal("preview only"),
+        }),
+      ),
+    ),
+  })
   destinations() {
     if (!env.DEMO_ENABLED) throw new NotFoundException();
     return demoDestinations(env);
@@ -87,7 +115,9 @@ class Api {
 @Module({
   controllers: [
     Api,
+    Accounts,
     Workspaces,
+    Tools,
     BrandHub,
     Planner,
     StudioApi,
@@ -95,6 +125,21 @@ class Api {
     Social,
     Calendar,
     Agency,
+    Followups,
+    Crm,
+    WeeklyReports,
+    ClientPilot,
+    Outcomes,
+    Sales,
+    Journeys,
+    Strategy,
+    Tasks,
+    EconomicsApi,
+    AdPreviews,
+    ClientReports,
+    ReportsHub,
+    InboxApi,
+    InboxHook,
     Insights,
     Billing,
     SiteEvents,

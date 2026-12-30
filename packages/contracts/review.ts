@@ -11,10 +11,12 @@ export const destination = z.strictObject({
   tag: term.nullable(),
 });
 export const auth = z.strictObject({
-  mode: z.enum(["demo", "staging"]),
+  // "site" uses the login that the workspace saved for its own website.
+  mode: z.enum(["demo", "staging", "site"]),
   user: z.string().max(100),
   password: z.string().max(200),
 });
+export const connectInput = auth.extend({ site: z.url().max(512).optional() });
 export type Auth = z.infer<typeof auth>;
 export type Target = z.infer<typeof destination>;
 export type Catalog = {
@@ -107,7 +109,10 @@ export function accepts(
   row: { version: number; delivery: Pick<Delivery, "status"> | null },
   attempt: number,
 ) {
-  return row.version === attempt || row.delivery?.status === "uncertain";
+  return (
+    (row.version === attempt && row.delivery?.status === "sending") ||
+    (row.version === attempt + 1 && row.delivery?.status === "uncertain")
+  );
 }
 export type Review = {
   id: string;
@@ -121,6 +126,8 @@ export type Review = {
   version: number;
   history: Entry[];
   delivery: Delivery | null;
+  // The calendar entry, when the reader asked for it.
+  schedule?: { status: string } | null;
   snapshot: {
     item: Item;
     target: Target | null;
@@ -148,6 +155,17 @@ export type QueueData = {
   membership: string;
   demo: boolean;
   staging: string;
+  stagingPublish: boolean;
+  wordpress?: {
+    ready: boolean;
+    live: boolean;
+    sites: string[];
+    connection: {
+      site: string;
+      health: string;
+      catalog: Catalog | null;
+    } | null;
+  };
   reviewers: { id: string; email: string }[];
   rows: Review[];
 };
@@ -165,20 +183,24 @@ function link(raw: string, label: string) {
     throw Error("Invalid link");
   return '<a href="' + escape(url.href) + '">' + label + "</a>";
 }
+export function articleSections(v: Item) {
+  return body(v)
+    .split(/\n\s*\n/)
+    .map((s) => {
+      const [heading, ...lines] = s.split("\n");
+      return heading && v.outline.includes(heading)
+        ? { heading, text: lines.join(" ") }
+        : { heading: null, text: s };
+    });
+}
 export function html(v: Item) {
   return (
-    body(v)
-      .split(/\n\s*\n/)
-      .map((s) => {
-        const [heading, ...lines] = s.split("\n");
-        return heading && v.outline.includes(heading)
-          ? "<h2>" +
-              escape(heading) +
-              "</h2><p>" +
-              escape(lines.join(" ")) +
-              "</p>"
-          : "<p>" + escape(s).replaceAll("\n", "<br>") + "</p>";
-      })
+    articleSections(v)
+      .map(({ heading, text }) =>
+        heading
+          ? "<h2>" + escape(heading) + "</h2><p>" + escape(text) + "</p>"
+          : "<p>" + escape(text).replaceAll("\n", "<br>") + "</p>",
+      )
       .join("\n") +
     "\n<p>" +
     link(v.source, "Service details") +

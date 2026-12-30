@@ -8,7 +8,269 @@ datasource db {
   directUrl = env("MIGRATION_DATABASE_URL")
 }
 
+model client_pilots {
+ workspace_id String @id @db.Uuid
+ revision Int @default(1)
+ data Json
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+}
+
+model monthly_outcomes {
+ workspace_id String @db.Uuid
+ month String
+ segment String
+ revision Int @default(1)
+ figures Json
+ updated_at DateTime @updatedAt @default(now()) @db.Timestamptz(6)
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ @@id([workspace_id,month,segment])
+}
+model sales_customers {
+ id String @id @db.Uuid
+ workspace_id String @db.Uuid
+ segment String
+ name String
+ decision String
+ email String?
+ due String?
+ blocked Boolean @default(false)
+ erased Boolean @default(false)
+ revision Int @default(1)
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ sales sales_deals[]
+ @@unique([workspace_id,id])
+ @@unique([workspace_id,segment,email])
+}
+model sales_deals {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ workspace_id String @db.Uuid
+ customer String @db.Uuid
+ ref String
+ title String
+ value BigInt
+ campaign String? @db.Uuid
+ history Json
+ revision Int @default(1)
+ account sales_customers @relation(fields:[workspace_id,customer],references:[workspace_id,id],onDelete:Cascade,onUpdate:NoAction)
+ entries sales_entries[]
+ @@unique([workspace_id,ref])
+ @@index([workspace_id,customer])
+}
+model sales_entries {
+ workspace_id String @db.Uuid
+ ref String
+ sale String
+ day String
+ currency String
+ kind String
+ amount BigInt
+ deal sales_deals @relation(fields:[workspace_id,sale],references:[workspace_id,ref],onDelete:Cascade,onUpdate:NoAction)
+ @@id([workspace_id,ref])
+ @@index([workspace_id,sale])
+}
+
+model journeys {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ workspace_id String @db.Uuid
+ actor String
+ design Json
+ revision Int @default(1)
+ active Boolean @default(false)
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ runs journey_runs[]
+ @@unique([workspace_id,id])
+}
+model journey_runs {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ workspace_id String @db.Uuid
+ flow String @db.Uuid
+ sale String @db.Uuid
+ customer String @db.Uuid
+ trigger String
+ task String
+ assignee String @db.Uuid
+ revision Int @default(1)
+ state String
+ note String
+ due DateTime @db.Timestamptz(6)
+ released DateTime? @db.Timestamptz(6)
+ journey journeys @relation(fields:[workspace_id,flow],references:[workspace_id,id],onDelete:Cascade,onUpdate:NoAction)
+ @@unique([workspace_id,flow,sale])
+ @@index([workspace_id,customer])
+}
+
+model audiences {
+ id String @id @db.Uuid
+ workspace_id String @db.Uuid
+ market String
+ profile Json
+ archived Boolean @default(false)
+ revision Int @default(1)
+ updated_at DateTime @updatedAt @default(now()) @db.Timestamptz(6)
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ @@unique([workspace_id,id])
+}
+model goals {
+ id String @id @db.Uuid
+ workspace_id String @db.Uuid
+ market String
+ metric String
+ starts String
+ horizon Int
+ baseline BigInt?
+ target BigInt
+ closed Boolean @default(false)
+ revision Int @default(1)
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ @@unique([workspace_id,id])
+}
+model experiments {
+ id String @id @db.Uuid
+ workspace_id String @db.Uuid
+ design Json
+ result Json?
+ revision Int @default(1)
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ @@unique([workspace_id,id])
+}
+model decisions {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ workspace_id String @db.Uuid
+ key String
+ actor String
+ advice Json
+ state String
+ note String @default("")
+ baseline Json?
+ review_on String?
+ outcome String?
+ measured BigInt?
+ score Json?
+ revision Int @default(1)
+ created_at DateTime @default(now()) @db.Timestamptz(6)
+ user user @relation(fields:[actor],references:[id],onDelete:NoAction,onUpdate:NoAction)
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ tasks office_tasks[]
+ @@unique([workspace_id,key])
+ @@unique([workspace_id,id])
+}
+model briefing_plans {
+ workspace_id String @id @db.Uuid
+ actor String
+ active Boolean @default(false)
+ weekday Int
+ clock String
+ issue String?
+ revision Int @default(1)
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+}
+model briefings {
+ workspace_id String @db.Uuid
+ day String
+ content Json
+ created_at DateTime @default(now()) @db.Timestamptz(6)
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ @@id([workspace_id,day])
+}
+model office_tasks {
+ id String @id @db.Uuid
+ workspace_id String @db.Uuid
+ title String
+ note String @default("")
+ assignee String @db.Uuid
+ due String
+ decision String? @db.Uuid
+ done_at DateTime? @db.Timestamptz(6)
+ revision Int @default(1)
+ created_at DateTime @default(now()) @db.Timestamptz(6)
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ source decisions? @relation(fields:[workspace_id,decision],references:[workspace_id,id],onDelete:Cascade,onUpdate:NoAction)
+ @@unique([workspace_id,id])
+}
+model ad_costs {
+ workspace_id String @db.Uuid
+ ref String
+ day String
+ platform String
+ market String
+ campaign String? @db.Uuid
+ label String
+ currency String
+ amount BigInt
+ impressions Int?
+ clicks Int?
+ revision Int @default(1)
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ @@id([workspace_id,ref])
+ @@index([workspace_id,day],map:"ad_costs_day")
+}
+model ad_previews {
+ id String @id @db.Uuid
+ workspace_id String @db.Uuid
+ draft Json
+ approval Json?
+ archived Boolean @default(false)
+ revision Int @default(1)
+ updated_at DateTime @updatedAt @default(now()) @db.Timestamptz(6)
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ @@unique([workspace_id,id])
+}
+model report_brands {
+ workspace_id String @id @db.Uuid
+ name String
+ accent String
+ contact String @default("")
+ logo Bytes?
+ revision Int @default(1)
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+}
+model client_reports {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ workspace_id String @db.Uuid
+ content Json
+ logo Bytes?
+ state String @default("draft")
+ revision Int @default(1)
+ created_at DateTime @default(now()) @db.Timestamptz(6)
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ shares report_shares[]
+ @@unique([workspace_id,id])
+}
+model report_shares {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ workspace_id String @db.Uuid
+ report String @db.Uuid
+ digest String
+ expires_at DateTime @db.Timestamptz(6)
+ revoked_at DateTime? @db.Timestamptz(6)
+ views Int @default(0)
+ last_view DateTime? @db.Timestamptz(6)
+ created_at DateTime @default(now()) @db.Timestamptz(6)
+ item client_reports @relation(fields:[workspace_id,report],references:[workspace_id,id],onDelete:Cascade,onUpdate:NoAction)
+ @@index([workspace_id,report],map:"report_shares_report")
+}
+
 model Workspace {
+  audiences audiences[]
+  goals goals[]
+  experiments experiments[]
+  decisions decisions[]
+  briefing_plans briefing_plans?
+  briefings briefings[]
+  office_tasks office_tasks[]
+  ad_costs ad_costs[]
+  ad_previews ad_previews[]
+  report_brands report_brands?
+  client_reports client_reports[]
+ journeys journeys[]
+ sales_customers sales_customers[]
+ monthly_outcomes monthly_outcomes[]
+ client_pilots client_pilots?
+ inbox_threads inbox_threads[]
+ inbox_settings inbox_settings?
+ report_plans report_plans?
+  crm_links crm_links?
+  followup_flows followup_flows?
   id                       String                     @id @map("workspace_id") @db.Uuid
   name                     String
   timezone                 String
@@ -33,6 +295,7 @@ model Workspace {
   event_keys               event_keys?
   instagram_demo_accounts  instagram_demo_accounts?
   instagram_demo_posts     instagram_demo_posts[]
+  ideas                    ideas[]
   invitations              invitations[]
   google_demo_accounts     google_demo_accounts?
   threads_demo_accounts    threads_demo_accounts?
@@ -53,6 +316,7 @@ model Workspace {
   search_connections       search_connections?
   sites                    sites[]
   social_connections       social_connections?
+  wordpress_connections    wordpress_connections?
   subscriptions            subscriptions?
   tracking_links           tracking_links[]
   usage_ledger             usage_ledger[]
@@ -72,6 +336,8 @@ model access_events {
   created_at   DateTime  @default(now()) @db.Timestamptz(6)
   user         user      @relation(fields: [actor], references: [id], onDelete: NoAction, onUpdate: NoAction)
   workspaces   Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([workspace_id, created_at(sort: Desc), id(sort: Desc)], map: "access_recent")
 }
 
 model account {
@@ -111,6 +377,8 @@ model invitations {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model memberships {
+ inbox_threads inbox_threads[]
+ inbox_settings inbox_settings[]
   id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   workspace_id String    @db.Uuid
   user_id      String
@@ -164,6 +432,7 @@ model twoFactor {
 }
 
 model user {
+  decisions decisions[]
   id                       String                     @id
   name                     String
   email                    String                     @unique
@@ -178,6 +447,7 @@ model user {
   brand_versions           brand_versions[]
   crawl_runs               crawl_runs[]
   delivery_controls        delivery_controls[]
+  ideas                    ideas[]
   memberships              memberships[]
   notices                  notices[]
   notification_preferences notification_preferences[]
@@ -187,6 +457,7 @@ model user {
   search_connections       search_connections[]
   session                  session[]
   social_connections       social_connections[]
+  wordpress_connections    wordpress_connections[]
   studio_assets            studio_assets[]
   studio_versions          studio_versions[]
   twoFactor                twoFactor[]
@@ -403,6 +674,20 @@ model social_connections {
 }
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model wordpress_connections {
+  workspace_id String     @id @db.Uuid
+  actor        String
+  site         String
+  secret       String?
+  catalog      Json
+  health       String
+  revision     Int        @default(1)
+  updated_at   DateTime   @default(now()) @db.Timestamptz(6)
+  user         user       @relation(fields: [actor], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  workspaces   Workspace  @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model publications {
   id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   workspace_id String    @db.Uuid
@@ -534,6 +819,9 @@ model rules {
   time         String
   timezone     String
   monthly_cap  Int
+  review_limit Int?
+  wait_for_changes Boolean @default(false)
+  respect_pause Boolean @default(false)
   state        String      @default("active")
   reason       String?
   next_run     DateTime    @db.Timestamptz(6)
@@ -608,6 +896,7 @@ model event_keys {
 }
 
 model conversion_events {
+  followup_contacts followup_contacts?
   id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   workspace_id    String          @db.Uuid
   source_event_id String
@@ -693,6 +982,7 @@ model subscriptions {
   sequence           Int       @default(0)
   checkout           Json?
   deletion_requested DateTime? @db.Timestamptz(6)
+  erase_after        DateTime? @db.Timestamptz(6)
   updated_at         DateTime  @default(now()) @db.Timestamptz(6)
   workspaces         Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
@@ -861,4 +1151,155 @@ model pinterest_demo_posts {
 
   @@id([workspace_id, review_id])
   @@index([workspace_id, handle, created_at], map: "pinterest_window")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model ideas {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id String    @db.Uuid
+  author       String
+  title        String
+  note         String    @default("")
+  tags         String[]  @default([])
+  stage        String    @default("new")
+  source       String?
+  revision     Int       @default(1)
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
+  user         user      @relation(fields: [author], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  workspaces   Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([workspace_id, updated_at(sort: Desc), id], map: "ideas_recent")
+}
+
+model followup_flows {
+ workspace_id String @id @db.Uuid
+ actor String
+ revision Int @default(1)
+ active Boolean @default(false)
+ steps Json
+ updated_at DateTime @default(now()) @db.Timestamptz(6)
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ contacts followup_contacts[]
+}
+model followup_contacts {
+ crm_events crm_events[]
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ workspace_id String @db.Uuid
+ source_event_id String
+ email String
+ actor String
+ version Int
+ steps Json
+ secret String @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ requested_at DateTime @default(now()) @db.Timestamptz(6)
+ confirmed_at DateTime? @db.Timestamptz(6)
+ withdrawn_at DateTime? @db.Timestamptz(6)
+ status String @default("pending")
+ sent Int @default(0)
+ attempts Int @default(0)
+ due DateTime @default(now()) @db.Timestamptz(6)
+ history Json @default("[]")
+ stage String?
+ revision Int @default(1)
+ flow followup_flows @relation(fields:[workspace_id],references:[workspace_id],onDelete:Cascade,onUpdate:NoAction)
+ event conversion_events @relation(fields:[workspace_id,source_event_id],references:[workspace_id,source_event_id],onDelete:Cascade,onUpdate:NoAction)
+ @@unique([workspace_id,email])
+ @@unique([workspace_id,source_event_id])
+ @@index([workspace_id,requested_at(sort: Desc)],map:"followup_latest")
+}
+
+model crm_links {
+ workspace_id String @id @db.Uuid
+ actor String
+ active Boolean @default(false)
+ revision Int @default(1)
+ secret String @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ destination String
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ events crm_events[]
+}
+model crm_events {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ workspace_id String @db.Uuid
+ contact_id String? @db.Uuid
+ kind String
+ version Int
+ stage String?
+ status String @default("queued")
+ attempts Int @default(0)
+ created_at DateTime @default(now()) @db.Timestamptz(6)
+ received_at DateTime? @db.Timestamptz(6)
+ detail String?
+ next_at DateTime? @db.Timestamptz(6)
+ link crm_links @relation(fields:[workspace_id],references:[workspace_id],onDelete:Cascade,onUpdate:NoAction)
+ contact followup_contacts? @relation(fields:[contact_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ @@unique([workspace_id,contact_id,version])
+ @@index([workspace_id,created_at(sort: Desc)],map:"crm_recent")
+}
+
+model report_plans {
+ workspace_id String @id @db.Uuid
+ actor String
+ revision Int @default(1)
+ weekday Int
+ clock String
+ timezone String
+ next_at DateTime? @db.Timestamptz(6)
+ issue String?
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ reports weekly_reports[]
+}
+model weekly_reports {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ workspace_id String @db.Uuid
+ starts_at DateTime @db.Timestamptz(6)
+ ends_at DateTime @db.Timestamptz(6)
+ timezone String
+ summary Json
+ plan report_plans @relation(fields:[workspace_id],references:[workspace_id],onDelete:Cascade,onUpdate:NoAction)
+ @@unique([workspace_id,ends_at])
+}
+
+model inbox_threads {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ workspace_id String @db.Uuid
+ channel String
+ external_id String @db.Uuid
+ sender String
+ assigned_to String? @db.Uuid
+ revision Int @default(1)
+ state String @default("open")
+ tone String
+ topic String
+ draft String @default("")
+ updated_at DateTime @default(now()) @db.Timestamptz(6)
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ seat memberships? @relation(fields:[assigned_to],references:[id],onDelete:SetNull,onUpdate:NoAction)
+ messages inbox_messages[]
+ @@unique([workspace_id,channel,external_id])
+ @@unique([workspace_id,id])
+ @@index([workspace_id,updated_at(sort: Desc)],map:"inbox_latest")
+}
+model inbox_messages {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ workspace_id String @db.Uuid
+ thread_id String @db.Uuid
+ event_id String @db.Uuid
+ body String
+ simulated_reply Boolean @default(false)
+ created_at DateTime @default(now()) @db.Timestamptz(6)
+ thread inbox_threads @relation(fields:[workspace_id,thread_id],references:[workspace_id,id],onDelete:Cascade,onUpdate:NoAction)
+ @@unique([workspace_id,event_id])
+ @@index([thread_id,created_at(sort: Desc)],map:"inbox_history")
+}
+model inbox_settings {
+ workspace_id String @id @db.Uuid
+ revision Int @default(1)
+ replies Json @default("[]")
+ auto_assign String? @db.Uuid
+ suggestions Boolean @default(true)
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ seat memberships? @relation(fields:[auto_assign],references:[id],onDelete:SetNull,onUpdate:NoAction)
 }

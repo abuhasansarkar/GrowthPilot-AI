@@ -1,0 +1,252 @@
+# The whole product on one server. Start it with infra/production/deploy.sh.
+# Local development uses compose.yaml instead. The other name keeps their data apart.
+name: growthpilot-production
+x-app: &app
+  image: ${IMAGE:-growthpilot:latest}
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs: ["/tmp"]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: &logging
+    driver: json-file
+    options: { max-size: 20m, max-file: "10" }
+x-common: &common
+  APP_ENV: ${APP_ENV:-production}
+  DEMO_ENABLED: "false"
+  APP_URL: https://${DOMAIN:?Set DOMAIN}
+  API_URL: http://api:4000
+  DATABASE_URL: postgresql://gp_runtime:${APP_PASSWORD:?Set APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-growthpilot}
+  REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379
+  SMTP_URL: ${SMTP_URL:?Set SMTP_URL}
+  MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM}
+x-delivery: &delivery
+  <<: *common
+  LIVE_PUBLISH_ENABLED: ${LIVE_PUBLISH_ENABLED:-false}
+  OUTBOUND_PAUSED: ${OUTBOUND_PAUSED:-false}
+  OUTBOUND_CANARY: ${OUTBOUND_CANARY:-}
+  TOKEN_KEY: ${TOKEN_KEY:?Set TOKEN_KEY}
+  META_TOKEN_KEY: ${META_TOKEN_KEY:-}
+  META_LIVE: ${META_LIVE:-false}
+  META_TEST_SEND: ${META_TEST_SEND:-false}
+  META_TEST_WORKSPACE: ${META_TEST_WORKSPACE:-}
+  META_TEST_PAGE_ID: ${META_TEST_PAGE_ID:-}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  GSC_TOKEN_KEY: ${GSC_TOKEN_KEY:-}
+  GSC_LIVE: ${GSC_LIVE:-false}
+  GSC_TEST_WORKSPACE: ${GSC_TEST_WORKSPACE:-}
+x-admin: &admin
+  MIGRATION_DATABASE_URL: postgresql://gp_admin:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-growthpilot}
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN}
+      CADDY_TLS: ${CADDY_TLS:-}
+    volumes:
+      - ./infra/production/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+    logging: *logging
+  web:
+    <<: *app
+    command:
+      [
+        "node",
+        "node_modules/next/dist/bin/next",
+        "start",
+        "apps/web",
+        "-H",
+        "0.0.0.0",
+        "-p",
+        "3000",
+      ]
+    tmpfs: ["/tmp", "/app/apps/web/.next/cache:uid=1000"]
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      API_URL: http://api:4000
+      META_LIVE: ${META_LIVE:-false}
+      SIGNUP_MODE: ${SIGNUP_MODE:-invite}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+      LEGAL_NAME: ${LEGAL_NAME:-}
+      LEGAL_ADDRESS: ${LEGAL_ADDRESS:-}
+      LEGAL_REVIEWED: ${LEGAL_REVIEWED:-false}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/status').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    depends_on:
+      api: { condition: service_healthy }
+  api:
+    <<: *app
+    environment:
+      <<: *delivery
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET}
+      TRUST_PROXY: "true"
+      SIGNUP_MODE: ${SIGNUP_MODE:-invite}
+      SIGNUP_EMAILS: ${SIGNUP_EMAILS:-}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+      META_APP_ID: ${META_APP_ID:-}
+      META_APP_SECRET: ${META_APP_SECRET:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      MARKETING_AI_LIVE: ${MARKETING_AI_LIVE:-false}
+      PLANNER_LIVE: ${PLANNER_LIVE:-false}
+      AI_DAILY_CENTS: ${AI_DAILY_CENTS:-0}
+      WP_STAGING_ORIGIN: ${WP_STAGING_ORIGIN:-}
+      WP_STAGING_WORKSPACE: ${WP_STAGING_WORKSPACE:-}
+      WP_STAGING_WRITES: ${WP_STAGING_WRITES:-false}
+      WP_STAGING_PUBLISH: ${WP_STAGING_PUBLISH:-false}
+    volumes: ["./control:/app/.local:ro"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+  worker:
+    <<: *app
+    command: ["node", "dist/apps/worker/main.js"]
+    environment:
+      <<: *delivery
+      WP_STAGING_ORIGIN: ${WP_STAGING_ORIGIN:-}
+    volumes: ["./control:/app/.local:ro"]
+    # A post that is being sent may take up to a minute to finish.
+    stop_grace_period: 70s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+  monitor:
+    <<: *app
+    command: ["node", "dist/infra/monitor.js", "--watch"]
+    environment:
+      <<: *common
+      ALERT_EMAIL: ${ALERT_EMAIL:-}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      MONITOR_SECONDS: ${MONITOR_SECONDS:-60}
+      BACKUP_DIR: /backups
+      BACKUP_KEY: ${BACKUP_KEY:+set}
+      BACKUP_MINUTES: ${BACKUP_MINUTES:-60}
+      OFFSITE_BUCKET: ${OFFSITE_BUCKET:-}
+    volumes: ["backups:/backups:ro"]
+    depends_on:
+      api: { condition: service_healthy }
+  migrate:
+    <<: *app
+    restart: "no"
+    command:
+      [
+        "node",
+        "node_modules/prisma/build/index.js",
+        "migrate",
+        "deploy",
+        "--schema",
+        "packages/db/schema.prisma",
+      ]
+    environment:
+      <<: *admin
+      DATABASE_URL: postgresql://gp_admin:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-growthpilot}
+    depends_on:
+      postgres: { condition: service_healthy }
+  # Run one command and leave: docker compose ... run --rm operator list
+  operator:
+    <<: *app
+    restart: "no"
+    profiles: [operator]
+    entrypoint: ["node", "dist/infra/operator.js"]
+    command: []
+    environment:
+      <<: *admin
+      TOKEN_KEY: ${TOKEN_KEY}
+      META_TOKEN_KEY: ${META_TOKEN_KEY:-}
+      GSC_TOKEN_KEY: ${GSC_TOKEN_KEY:-}
+  backup:
+    image: ${BACKUP_IMAGE:-growthpilot-backup:latest}
+    restart: unless-stopped
+    init: true
+    environment:
+      PGHOST: postgres
+      PGUSER: gp_admin
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      DATABASE: ${POSTGRES_DB:-growthpilot}
+      BACKUP_KEY: ${BACKUP_KEY:-}
+      BACKUP_MINUTES: ${BACKUP_MINUTES:-60}
+      BACKUP_LOCAL_DAYS: ${BACKUP_LOCAL_DAYS:-3}
+      BACKUP_OFFSITE_DAYS: ${BACKUP_OFFSITE_DAYS:-30}
+      OFFSITE_BUCKET: ${OFFSITE_BUCKET:-}
+      RCLONE_CONFIG_OFFSITE_TYPE: s3
+      RCLONE_CONFIG_OFFSITE_PROVIDER: ${OFFSITE_PROVIDER:-Other}
+      RCLONE_CONFIG_OFFSITE_ENDPOINT: ${OFFSITE_ENDPOINT:-}
+      RCLONE_CONFIG_OFFSITE_REGION: ${OFFSITE_REGION:-}
+      RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID: ${OFFSITE_ACCESS_KEY:-}
+      RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY: ${OFFSITE_SECRET_KEY:-}
+      RCLONE_S3_NO_CHECK_BUCKET: "true"
+      HOME: /tmp
+    volumes: ["backups:/backups"]
+    logging: *logging
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: growthpilot
+      POSTGRES_USER: gp_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      APP_PASSWORD: ${APP_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/init.sql:/docker-entrypoint-initdb.d/01.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U gp_admin -d growthpilot"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    logging: *logging
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    command:
+      [
+        "sh",
+        "-c",
+        'exec redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory-policy noeviction --appendonly yes',
+      ]
+    volumes: ["redisdata:/data"]
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep PONG',
+        ]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    logging: *logging
+volumes:
+  pgdata:
+  redisdata:
+  caddydata:
+  backups:

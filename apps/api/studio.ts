@@ -1,3 +1,5 @@
+import { JsonBody } from "./api-body";
+import { ApiBody, ApiConsumes } from "@nestjs/swagger";
 import {
   Controller,
   Get,
@@ -13,6 +15,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from "@nestjs/common";
+import { modelEnabled } from "./engine";
 import { reserve } from "../../packages/db/billing";
 import { FileInterceptor } from "@nestjs/platform-express";
 import type { Request } from "express";
@@ -105,6 +108,7 @@ export class StudioApi {
   read(@Req() req: Request) {
     return access(req, async (tx, where, _author, campaign, revision) => ({
       campaign,
+      marketingAI: modelEnabled(where.workspace_id),
       revision,
       name: (
         await tx.workspace.findUniqueOrThrow({
@@ -125,6 +129,7 @@ export class StudioApi {
     }));
   }
   @Post()
+  @JsonBody(write)
   save(@Req() req: Request, @Body() raw: unknown) {
     const input = parse(write, raw);
     return access(req, async (tx, where, author, s, campaign_revision) => {
@@ -204,6 +209,17 @@ export class StudioApi {
     });
   }
   @Post("assets")
+  @ApiConsumes("multipart/form-data")
+  @ApiBody({
+    schema: {
+      type: "object",
+      required: ["image", "rights"],
+      properties: {
+        image: { type: "string", format: "binary" },
+        rights: { type: "string", enum: ["true"] },
+      },
+    },
+  })
   @UseInterceptors(
     FileInterceptor("image", {
       limits: { fileSize: 5000000, files: 1, fields: 1, fieldSize: 32 },
@@ -230,6 +246,7 @@ export class StudioApi {
     );
   }
   @Post("render")
+  @JsonBody(graphic)
   @Header("Cache-Control", "private, no-store")
   async render(@Req() req: Request, @Body() raw: unknown) {
     const g = parse(graphic, raw);

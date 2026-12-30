@@ -1,0 +1,128 @@
+# Production-এ নেওয়ার গাইড
+
+এই গাইড সেই মানুষের জন্য যে server চালাবে। একটি Linux server-এ পুরো product চলে। সব password server-এই থাকে, chat বা Git-এ দেবেন না।
+
+## ১. আগে যা লাগবে
+
+| কী               | কেন                                             | কী নেবেন                                                          |
+| ---------------- | ----------------------------------------------- | ----------------------------------------------------------------- |
+| Server           | App, database আর backup এখানে চলে               | Ubuntu 24.04, 2 CPU, 4 GB RAM, 60 GB disk, একটি স্থায়ী IPv4        |
+| Domain           | HTTPS ও email link                              | যেমন `app.আপনার-domain`, A record server-এর IP-তে                 |
+| Email provider   | Account verify, password reset, আমন্ত্রণ, alert   | যেকোনো SMTP provider। Domain-এ SPF, DKIM ও DMARC record বসাতে হবে |
+| Offsite storage  | Server নষ্ট হলেও যেন data থাকে                   | যেকোনো S3-compatible bucket, অন্য কোম্পানির হলে ভালো                |
+| Password manager | `.env.production`-এর একটি copy                  | `BACKUP_KEY` হারালে কোনো backup খোলা যাবে না                      |
+| Uptime monitor   | পুরো server বন্ধ হলে নিজের monitor জানাতে পারে না | যেকোনো বাইরের service, ঠিকানা `https://DOMAIN/api/ready`          |
+| আইনি পরামর্শ      | Terms ও Privacy এখন খসড়া                        | একজন আইনজীবী দেখে দেবেন                                           |
+
+## ২. Server তৈরি
+
+Docker Engine ও Compose plugin বসান ([Docker-এর গাইড](https://docs.docker.com/engine/install/ubuntu/))। Firewall-এ শুধু 22, 80 ও 443 খোলা রাখুন। SSH-এ password বন্ধ করে key ব্যবহার করুন। তারপর code আনুন:
+
+```sh
+git clone REPOSITORY growthpilot && cd growthpilot
+sh infra/production/setup.sh app.example.com
+```
+
+`setup.sh` নতুন random key-সহ `.env.production` বানায়। দ্বিতীয়বার চালালে কিছু বদলায় না।
+
+## ৩. Setting পূরণ
+
+`.env.production` খুলে লিখুন। লেখা যাচাই করতে `deploy.sh` আগে নিজেই পরীক্ষা চালায়, আর কী বাকি তা নাম ধরে বলে।
+
+| Setting                                       | আবশ্যক | কী লিখবেন                                                   |
+| --------------------------------------------- | ----- | ----------------------------------------------------------- |
+| `SMTP_URL`                                    | হ্যাঁ   | `smtps://USER:PASSWORD@HOST:465`। User নামে `@` থাকলে `%40` |
+| `MAIL_FROM`                                   | হ্যাঁ   | যে ঠিকানা provider-এ verify করেছেন                          |
+| `SIGNUP_EMAILS`                               | হ্যাঁ   | আপনার নিজের email। একাধিক হলে comma                         |
+| `SUPPORT_EMAIL`                               | উচিত  | Customer কোথায় লিখবে। Plan চাওয়ার button-ও এখানে লেখে       |
+| `LEGAL_NAME`, `LEGAL_ADDRESS`                 | উচিত  | Terms ও Privacy-তে কোম্পানির নাম ও ঠিকানা                    |
+| `LEGAL_REVIEWED`                              | পরে   | আইনজীবী দেখার পর `true`। তার আগে পাতায় "Draft" লেখা থাকে    |
+| `ALERT_EMAIL` বা `ALERT_WEBHOOK_URL`          | উচিত  | সমস্যা হলে কাকে জানাবে                                       |
+| `OFFSITE_BUCKET` ও বাকি `OFFSITE_*`           | উচিত  | Backup-এর দ্বিতীয় copy                                       |
+| `LIVE_PUBLISH_ENABLED`                        | পরে   | সব পরীক্ষার পর `true`। তার আগে কিছুই publish হয় না            |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`    | ইচ্ছা  | Google sign-in ও Search Console                             |
+| `GSC_LIVE`                                    | পরে   | Google app verify করার পর `true`                            |
+| `META_APP_ID`, `META_APP_SECRET`, `META_LIVE` | পরে   | Meta app review পাসের পর                                    |
+
+Google ও Meta-তে এই ঠিকানাগুলো বসাবেন:
+
+- Google sign-in: `https://DOMAIN/api/auth/callback/google`
+- Search Console: `https://DOMAIN/v1/google-search/callback`
+- Facebook: `https://DOMAIN/v1/facebook/callback`
+- Meta-র Data deletion instructions: `https://DOMAIN/deletion`
+
+## ৪. চালু করা
+
+```sh
+sh infra/production/deploy.sh
+```
+
+এটি image বানায়, setting যাচাই করে, থাকলে backup নেয়, database হালনাগাদ করে, সব চালু করে এবং শেষে HTTPS দিয়ে পরীক্ষা করে। প্রতিবার নতুন version-এ `git pull` করে একই command।
+
+সুবিধার জন্য ছোট নাম:
+
+```sh
+alias gp='docker compose -f compose.production.yaml --env-file .env.production'
+gp ps
+gp logs --tail 50 api worker
+```
+
+## ৫. প্রথম পরীক্ষা
+
+1. `https://DOMAIN/account?signup` খুলে `SIGNUP_EMAILS`-এর ঠিকানায় account বানান, email verify করুন, authenticator চালু করুন, recovery code রেখে দিন।
+2. Workspace বানিয়ে Brand Hub-এ নিজের website যোগ করুন, মালিকানা প্রমাণ করুন, scan করে fact approve করুন।
+3. WordPress-এ Author role-এর একজন নতুন user বানান, তার profile থেকে Application Password নিন। Approvals, Channels-এ জোড়া দিন।
+4. একটি article approve করে WordPress-এ draft বানান এবং দেখুন।
+5. `LIVE_PUBLISH_ENABLED=true` দিন। প্রথমে `OUTBOUND_CANARY`-তে শুধু নিজের workspace ID লিখুন, তারপর `deploy.sh`। Calendar-এ একটি article-এর সময় দিন, publish হলো কি না দেখুন। ঠিক থাকলে `OUTBOUND_CANARY` খালি করুন।
+6. Alert পরীক্ষা: `gp stop worker` দিয়ে দুই মিনিট অপেক্ষা করুন। Email আসবে `worker_missing`। তারপর `gp start worker`।
+7. নিচের নিয়মে একবার backup restore করে দেখুন। এটা না করলে backup আছে ধরে নেবেন না।
+
+## ৬. Customer ও টাকা
+
+Card payment নেই। Invoice পাঠান, টাকা এলে plan চালু করুন:
+
+```sh
+gp run --rm operator list
+gp run --rm operator plan WORKSPACE_ID solo --ref INV-2027-001 --days 30 --amount 49
+gp run --rm operator end WORKSPACE_ID          # মেয়াদ শেষে বন্ধ
+gp run --rm operator end WORKSPACE_ID --now    # এখনই বন্ধ
+```
+
+একই invoice নম্বর দুইবার নেয় না। আগে renew করলে বাকি দিন হারায় না। Workspace-এ মালিক Billing পাতায় invoice নম্বর ও টাকা দেখবে।
+
+## ৭. Backup ও restore
+
+প্রতি ঘণ্টায় encrypted backup হয়, server-এ ৩ দিন আর offsite-এ ৩০ দিন থাকে। অর্থাৎ সবচেয়ে খারাপ হলে এক ঘণ্টার কাজ হারাতে পারে।
+
+```sh
+gp exec backup sh -c 'ls -lh /backups'
+gp exec backup restore.sh growthpilot-YYYYMMDDTHHMMSSZ.dump.enc growthpilot_restored
+```
+
+Restore সবসময় নতুন database-এ হয়, তাই চালু data নষ্ট হয় না। মুছে ফেলা workspace restore-এর পর আবার মুছে দেওয়া হয়। এই database ব্যবহার করতে:
+
+1. `gp stop api worker web`
+2. `.env.production`-এ `POSTGRES_DB=growthpilot_restored`
+3. `gp up -d --wait`
+4. পুরোনো সময়ের post আবার যাওয়ার আগে Calendar মিলিয়ে নিন। দরকার হলে আগে `touch control/outbound.pause` দিন।
+
+একদম নতুন server-এ: code আনুন, পুরোনো `.env.production` বসান, `deploy.sh` চালান, তারপর `restore.sh`-এ backup-এর নাম দিন। ফাইল না থাকলে offsite থেকে নিজে আনবে।
+
+## ৮. জরুরি অবস্থা
+
+- **সব publishing থামাতে:** `touch control/outbound.pause`। চালু করতে `rm control/outbound.pause`। Restart লাগে না।
+- **আগের version-এ ফিরতে:** `sh infra/production/deploy.sh rollback VERSION`। VERSION দেখতে `docker images growthpilot`। Migration শুধু নতুন জিনিস যোগ করে, তাই পুরোনো version চলে।
+- **Error code:** Customer একটি code পাঠালে `gp logs api worker | grep CODE`।
+
+## ৯. Encryption key বদলানো
+
+1. `openssl rand -base64 32` দিয়ে নতুন key বানান।
+2. `TOKEN_KEY=নতুন,পুরোনো` লিখে `deploy.sh`।
+3. `gp run --rm operator rotate-keys`। কোনো login পড়া না গেলে workspace-এর ID বলে দেবে।
+4. `TOKEN_KEY=নতুন` লিখে আবার `deploy.sh`।
+
+`SESSION_SECRET` বদলালে সবাইকে নতুন করে sign in করতে হবে এবং চালু 2FA পড়া যাবে না, তাই শুধু key ফাঁস হলে বদলান।
+
+## ১০. Managed database নিলে
+
+Migration ও operator command চালাতে এমন database user লাগে যে row security পেরোতে পারে (superuser বা `BYPASSRLS`)। কেনার আগে provider-এর কাছে এটা জেনে নিন। Managed point-in-time recovery নিলে data হারানোর সীমা এক ঘণ্টা থেকে কয়েক মিনিটে নামে।

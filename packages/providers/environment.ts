@@ -1,0 +1,149 @@
+// Names what is missing before a server starts. It never prints a value.
+type Env = Record<string, string | undefined>;
+const placeholder = /change.?me|replace|example|your[-_]|<|>/i;
+const key = (value: string) =>
+  value.split(",").every((k) => Buffer.from(k.trim(), "base64").length === 32);
+export type Finding = { name: string; problem: string };
+export function required(env: Env, service: "api" | "worker" | "monitor") {
+  const found: Finding[] = [];
+  const need = (
+    name: string,
+    valid: (v: string) => boolean,
+    problem: string,
+  ) => {
+    const value = env[name]?.trim();
+    if (!value) found.push({ name, problem: "is missing" });
+    else if (placeholder.test(value) && name !== "MAIL_FROM")
+      found.push({ name, problem: "still has a placeholder" });
+    else if (!valid(value)) found.push({ name, problem });
+  };
+  const origin = (v: string) =>
+    URL.canParse(v) && v.startsWith("https://") && new URL(v).origin === v;
+  need("APP_URL", origin, "must be an https address without a path");
+  need("DATABASE_URL", (v) => v.startsWith("postgresql://"), "is not valid");
+  need("REDIS_URL", (v) => /^rediss?:\/\//.test(v), "is not valid");
+  need("SMTP_URL", (v) => /^smtps?:\/\//.test(v), "must start with smtp");
+  need("MAIL_FROM", (v) => /@[^\s@]+\.[^\s@]+/.test(v), "needs an address");
+  if (service === "monitor") return found;
+  need("TOKEN_KEY", key, "must be a 32-byte key in base64");
+  if (service === "api")
+    need("SESSION_SECRET", (v) => v.length >= 32, "is too short");
+  return found;
+}
+// Allowed to be empty, but the owner should know what that means.
+export function advice(env: Env) {
+  const found: Finding[] = [];
+  const note = (bad: boolean, name: string, problem: string) => {
+    if (bad) found.push({ name, problem });
+  };
+  note(
+    !env.SUPPORT_EMAIL,
+    "SUPPORT_EMAIL",
+    "is empty, so Help shows no contact",
+  );
+  note(!env.LEGAL_NAME, "LEGAL_NAME", "is empty, so Terms name no company");
+  note(
+    env.LEGAL_REVIEWED !== "true",
+    "LEGAL_REVIEWED",
+    "is not true, so Terms and Privacy are marked as drafts",
+  );
+  note(
+    !env.ALERT_EMAIL && !env.ALERT_WEBHOOK_URL,
+    "ALERT_EMAIL",
+    "is empty, so nobody hears about problems",
+  );
+  note(!env.BACKUP_KEY, "BACKUP_KEY", "is empty, so backups stay off");
+  note(
+    !env.OFFSITE_BUCKET,
+    "OFFSITE_BUCKET",
+    "is empty, so backups stay on this server only",
+  );
+  note(
+    env.LIVE_PUBLISH_ENABLED !== "true",
+    "LIVE_PUBLISH_ENABLED",
+    "is not true, so nothing is published",
+  );
+  note(
+    env.SIGNUP_MODE !== "open" && !env.SIGNUP_EMAILS,
+    "SIGNUP_EMAILS",
+    "is empty, so nobody can create the first account",
+  );
+  return found;
+}
+// Compose supplies domain, DB and Redis URLs. Validate file-only settings before starting containers.
+export function deploymentChecks(env: Env): Finding[] {
+  const findings: Finding[] = [];
+  const requireFix = (name: string, problem: string) =>
+    findings.push({ name, problem });
+  if (env.APP_ENV !== "production" && env.APP_ENV !== "staging")
+    requireFix("APP_ENV", "must be production or staging");
+  if (
+    !env.DOMAIN ||
+    env.DOMAIN.length > 253 ||
+    !env.DOMAIN.includes(".") ||
+    !env.DOMAIN.split(".").every((p) =>
+      /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(p),
+    ) ||
+    /^[\d.]+$/.test(env.DOMAIN)
+  )
+    requireFix("DOMAIN", "must contain a hostname only");
+  for (const name of ["DEMO_ENABLED", "INBOX_TEST_ENABLED", "CRM_TEST_SEND"])
+    if (env[name] && env[name] !== "false")
+      requireFix(name, "must be disabled");
+  for (const name of [
+    "INBOX_TEST_KEY",
+    "INBOX_TEST_WORKSPACE",
+    "CRM_LOCAL_WORKSPACE",
+    "CRM_LOCAL_SIGNING_KEY",
+    "CRM_LOCAL_URL",
+    "SANDBOX_WEBHOOK_SECRET",
+  ])
+    if (env[name]) requireFix(name, "belongs to local testing");
+  for (const name of [
+    "MONITOR_SECONDS",
+    "BACKUP_MINUTES",
+    "BACKUP_LOCAL_DAYS",
+    "BACKUP_OFFSITE_DAYS",
+  ]) {
+    const v = env[name];
+    if (v && (!/^[1-9]\d*$/.test(v) || Number(v) > 1000000))
+      requireFix(name, "must be a positive interval within range");
+  }
+  if (env.OFFSITE_BUCKET) {
+    for (const name of [
+      "BACKUP_KEY",
+      "OFFSITE_ACCESS_KEY",
+      "OFFSITE_SECRET_KEY",
+    ])
+      if (!env[name]?.trim())
+        requireFix(name, "is missing for offsite backups");
+  }
+  for (const name of ["ALERT_WEBHOOK_URL", "OFFSITE_ENDPOINT"]) {
+    const v = env[name];
+    if (
+      v &&
+      (!URL.canParse(v) ||
+        new URL(v).protocol !== "https:" ||
+        new URL(v).username ||
+        new URL(v).password)
+    )
+      requireFix(name, "needs an HTTPS endpoint without embedded credentials");
+  }
+  if (
+    env.SMTP_URL &&
+    (!URL.canParse(env.SMTP_URL) ||
+      !["smtp:", "smtps:"].includes(new URL(env.SMTP_URL).protocol) ||
+      !new URL(env.SMTP_URL).hostname)
+  )
+    requireFix("SMTP_URL", "needs a mail server");
+  return findings;
+}
+export function assertReady(service: "api" | "worker" | "monitor") {
+  if (process.env.APP_ENV === "local") return;
+  const found = required(process.env, service);
+  if (found.length)
+    throw Error(
+      "Server settings are incomplete. " +
+        found.map((f) => f.name + " " + f.problem).join(". "),
+    );
+}

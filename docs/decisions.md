@@ -53,3 +53,15 @@ P10 puts UTM inside the approved snapshot and never guesses a source. See [ADR 0
 ## P13 Pinterest
 
 [ADR 0018](adr/0018-pinterest.md) records the board binding, the tall image, the separate link, the simulator limits and what a live adapter still needs.
+
+## WordPress staging
+
+[ADR 0019](adr/0019-wordpress-staging.md) records separate permission for drafts and publishing, the check against a real WordPress and what stays manual.
+
+### WordPress mode isolation
+
+Demo mode takes priority over a staging origin or retained write flags. In a workspace without either mode, review and HTML export are available. External connectivity is outside the local test scope.
+
+## Owner onboarding update
+
+The seven-day grace period supersedes the creation rule in ADR 0002. Use the persisted registration time for the API, scans and owner jobs. Existing MFA challenges, verification, tenant permissions, plan limits and ownership transfer checks remain in place. Render the enrollment URI locally with qrcode.react.

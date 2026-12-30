@@ -3,6 +3,7 @@ import {
   channels,
   channelList,
   day,
+  defaultDays,
   planSchema,
   Correction,
   parseCommand,
@@ -59,8 +60,9 @@ export function compile(
     "Insufficient credits. Raise the draft budget or reduce deliverables.",
   );
   const dates = Array.from({ length: 28 }, (_, i) => day(b.start, i));
+  const days = b.days ?? defaultDays;
   const allowed = dates.filter(
-    (d) => [2, 4].includes(new Date(d).getUTCDay()) && !blocked.includes(d),
+    (d) => days.includes(new Date(d).getUTCDay()) && !blocked.includes(d),
   );
   const slots = dates
     .map((_, i) => i)
@@ -76,7 +78,9 @@ export function compile(
   ];
   requireInput(
     total <= order.length || edited,
-    "Too few Tuesday/Thursday slots. Review blackouts, frequency or counts.",
+    "Too few posting days for " +
+      total +
+      " posts. Add a posting day, raise the weekly maximum or lower the counts.",
   );
   const goals = [
     "Introduce",
@@ -95,7 +99,7 @@ export function compile(
           b.audience +
           " - " +
           b.goal +
-          (source.audit[i] ? " / Review: " + source.audit[i] : "")
+          (source.audit[i] ? ". Also fix: " + source.audit[i] : "")
         ).slice(0, 300),
         locked: false,
         variation: 0,
@@ -130,7 +134,7 @@ export function compile(
       b.audience +
       " - " +
       b.goal +
-      (source.audit[regen] ? " / Review: " + source.audit[regen] : "")
+      (source.audit[regen] ? ". Also fix: " + source.audit[regen] : "")
     ).slice(0, 300);
   }
   const items = weeks.flatMap((w) => w.items);

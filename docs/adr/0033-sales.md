@@ -1,0 +1,9 @@
+# 0033 • Customer sales and receipts
+
+Use owner-only profiles and sales with optimistic revisions, plus an append-only USD receipt journal. Workspace-scoped foreign keys and forced row policies protect all three tables. The API enforces membership, owner access and write entitlement. The existing workspace transaction lock serializes writes. Stage history stores structured outcomes. Payment references are independent of order references, normalized to uppercase and unique across both markets in one workspace.
+
+The calendar view groups effective days in the workspace. Only an explicit payment contributes gross receipts. A refund reduces the net in its own month. New buyers use the first payment date across all sales for a profile. A fully returned order remains a historical paid order. The report is cash based. It does not determine accounting revenue, tax, margin, campaign causality or subscription billing. The owner can replace three fields in a monthly draft after comparison. Saving stays explicit. A later import or refund never silently rewrites a snapshot.
+
+A five-minute signed preview binds the authenticated actor, workspace, normalized rows and expiry. Verify the signature, revalidate the complete batch against current balances and commit atomically. The signature authenticates a server preview only. It is not a payment provider signature. Retry identical references safely. Reject different content, unsupported currencies, impossible dated balances or sales outside the workspace.
+
+Remove details clears profile fields and sale titles while retaining opaque references and financial history. Never encode personal data in references. Other systems, downloaded files and backups have separate lifecycles. Workspace deletion cascades. Roll back to the prior application and retain migration 0031_sales tables. Confirm isolated restore before any destructive schema change.

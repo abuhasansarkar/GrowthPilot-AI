@@ -1,3 +1,4 @@
+import { JsonBody } from "./api-body";
 import {
   Controller,
   Get,
@@ -21,8 +22,6 @@ import { settings } from "../../packages/providers";
 import {
   version,
   FacebookError,
-  seal,
-  unseal,
   scopes,
   fixtures,
   checkPage,
@@ -32,7 +31,8 @@ import {
 } from "../../packages/providers/facebook";
 import type { PageIdentity } from "../../packages/contracts/social";
 import type { Prisma } from "@prisma/client";
-import { pageAllowed } from "../../packages/db/delivery";
+import { pageAllowed, pageOpen, pageSends } from "../../packages/db/delivery";
+import { lock, tokenKeys, unlock } from "../../packages/providers/keys";
 const callback = origin + "/v1/facebook/callback";
 const demo = settings().DEMO_ENABLED;
 function configured(w: string) {
@@ -44,11 +44,12 @@ function configured(w: string) {
 }
 function key(simulated: boolean) {
   if (simulated && demo)
-    return createHash("sha256")
-      .update("demo-facebook:" + process.env.SESSION_SECRET)
-      .digest();
-  if (!simulated)
-    return Buffer.from(process.env.META_TOKEN_KEY ?? "", "base64");
+    return [
+      createHash("sha256")
+        .update("demo-facebook:" + process.env.SESSION_SECRET)
+        .digest(),
+    ];
+  if (!simulated) return tokenKeys("META_TOKEN_KEY");
   throw new ForbiddenException();
 }
 const identity = (a: Account): PageIdentity => ({
@@ -72,23 +73,27 @@ function error(e: unknown) {
     ? e.message
     : "Connection failed. Reconnect Facebook.";
 }
+const startRequest = z.strictObject({
+  simulated: z.boolean(),
+  campaign: z.uuid().optional(),
+  slot: z.int().min(0).max(27).optional(),
+});
+const changeRequest = z.strictObject({
+  action: z.enum(["select", "health", "disconnect", "revoke"]),
+  page: z.string().max(80),
+  revision: z.int().nonnegative(),
+});
 @Controller("v1/facebook")
 export class Social {
   @Post(":wid/start")
+  @JsonBody(startRequest)
   async start(
     @Req() req: Request,
     @Param("wid") w: string,
     @Body() raw: unknown,
   ) {
     const actor = await principal(req);
-    const input = parse(
-      z.strictObject({
-        simulated: z.boolean(),
-        campaign: z.uuid().optional(),
-        slot: z.int().min(0).max(27).optional(),
-      }),
-      raw,
-    );
+    const input = parse(startRequest, raw);
     if (input.simulated ? !demo : !configured(w))
       throw new ForbiddenException();
     await owned(actor, w, (tx) => audit(tx, actor, w, "facebook_start"));
@@ -138,18 +143,18 @@ export class Social {
         throw new FacebookError("Invalid provider configuration");
       const accounts = simulated
         ? fixtures()
-        : (await exchange(req.query.code, callback)).filter(
-            (a) => a.id === process.env.META_TEST_PAGE_ID,
+        : (await exchange(req.query.code, callback)).filter((a) =>
+            pageOpen(a.id),
           );
       if (!accounts.length)
         throw new FacebookError(
-          "Wrong account. Select the authorized test Page.",
+          "Wrong account. Select a Page that this server may use.",
         );
       await redis.set(
         k,
         JSON.stringify({
           simulated,
-          sealed: seal(accounts, k, key(simulated)),
+          sealed: lock(accounts, k, key(simulated)),
         }),
         "EX",
         300,
@@ -175,7 +180,7 @@ export class Social {
     const k = picker(w, actor);
     const pending = JSON.parse((await redis.get(k)) ?? "{}");
     const options = pending.sealed
-      ? unseal<Account[]>(pending.sealed, k, key(pending.simulated)).map(
+      ? unlock<Account[]>(pending.sealed, k, key(pending.simulated)).map(
           identity,
         )
       : [];
@@ -183,10 +188,7 @@ export class Social {
     return {
       revision: row?.revision ?? 0,
       configured: configured(w),
-      enabled:
-        settings().LIVE_PUBLISH_ENABLED &&
-        configured(w) &&
-        process.env.META_TEST_SEND === "true",
+      enabled: configured(w) && pageSends(),
       demo,
       options,
       notice: pending.notice ?? "",
@@ -204,20 +206,14 @@ export class Social {
     };
   }
   @Post(":wid")
+  @JsonBody(changeRequest)
   async change(
     @Req() req: Request,
     @Param("wid") w: string,
     @Body() raw: unknown,
   ) {
     const actor = await principal(req);
-    const { action, page, revision } = parse(
-      z.strictObject({
-        action: z.enum(["select", "health", "disconnect", "revoke"]),
-        page: z.string().max(80),
-        revision: z.int().nonnegative(),
-      }),
-      raw,
-    );
+    const { action, page, revision } = parse(changeRequest, raw);
     const k = picker(w, actor);
     const prior = await owned(actor, w, (tx) =>
       tx.social_connections.findUnique({ where: { workspace_id: w } }),
@@ -230,7 +226,7 @@ export class Social {
       const pending = JSON.parse((await redis.get(k)) ?? "{}");
       if (!pending.sealed)
         throw new ConflictException("Restart Facebook authorization.");
-      next = unseal<Account[]>(pending.sealed, k, key(pending.simulated)).find(
+      next = unlock<Account[]>(pending.sealed, k, key(pending.simulated)).find(
         (a) => a.id === page,
       );
       if (!next) throw new BadRequestException("Wrong account");
@@ -240,7 +236,7 @@ export class Social {
       if (action === "disconnect") health = "Disconnected";
       else {
         try {
-          const a = unseal<Account>(
+          const a = unlock<Account>(
             prior.secret,
             w + ":" + actor.id,
             key(prior.simulated),
@@ -284,7 +280,7 @@ export class Social {
           page_id: account.id,
           page_name: account.name,
           simulated: account.simulated,
-          secret: seal(account, w + ":" + actor.id, key(account.simulated)),
+          secret: lock(account, w + ":" + actor.id, key(account.simulated)),
           scopes: account.grants,
           expires_at: new Date(account.expires),
         };

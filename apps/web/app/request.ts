@@ -2,10 +2,19 @@ export async function request<T = unknown>(
   path: string,
   data?: unknown,
   revision?: number,
+  signal?: AbortSignal,
+  method = revision ? "PATCH" : data ? "POST" : "GET",
 ): Promise<T> {
+  if (
+    typeof navigator !== "undefined" &&
+    navigator.onLine === false &&
+    method !== "GET"
+  )
+    throw Error("Offline. Reconnect before submitting your changes.");
   const response = await fetch(path, {
-    method: revision ? "PATCH" : data ? "POST" : "GET",
+    method,
     cache: "no-store",
+    signal,
     ...(data
       ? {
           headers: {
@@ -15,8 +24,32 @@ export async function request<T = unknown>(
           body: JSON.stringify(data),
         }
       : {}),
+  }).catch((error: unknown) => {
+    if (signal?.aborted || !(error instanceof TypeError)) throw error;
+    throw Error(
+      method === "GET"
+        ? "Unable to connect. Check your connection and try again."
+        : "Connection interrupted. Check whether the change was saved before trying again.",
+    );
   });
-  const result = await response.json().catch(() => null);
+  // Nest also returns empty responses for commands without a result.
+  const body = await response.text();
+  let result;
+  try {
+    result = body ? JSON.parse(body) : null;
+  } catch {
+    if (response.ok)
+      throw Error("Unexpected server response. Please try again.");
+  }
+  if (
+    response.ok &&
+    path.startsWith("/api/auth/") &&
+    data &&
+    response.status !== 204 &&
+    !result
+  ) {
+    throw Error("Unexpected authentication response. Please try again.");
+  }
   if (!response.ok) {
     if (
       response.status === 401 &&

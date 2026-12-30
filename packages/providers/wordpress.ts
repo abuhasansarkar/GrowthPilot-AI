@@ -1,8 +1,9 @@
 import { request } from "node:https";
+import type { IncomingMessage } from "node:http";
 import { resolve4 } from "node:dns/promises";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { publicAddress, validateUrl } from "./website";
+import { publicAddress, ScanError, validateUrl } from "./website";
 import {
   html,
   type Target,
@@ -21,6 +22,75 @@ export class WpError extends Error {
 }
 export type Transport = (path: string, body?: object) => Promise<unknown>;
 export const demoSite = "https://wordpress-staging.test";
+export const denied = "Credential revoked or permission denied. Reconnect.";
+// WordPress stores an ampersand in a title or excerpt as an entity.
+const plain = (text: string) => text.replaceAll("&", "&amp;");
+// Drafts and publishing are allowed separately. Both are off by default.
+export function stagingBlock(
+  op: "draft" | "publish",
+  env: Record<string, string | undefined> = process.env,
+) {
+  if (env.DEMO_ENABLED === "true")
+    return "WordPress staging is unavailable in demo mode.";
+  if (env.WP_STAGING_WRITES !== "true") return "Staging writes are off.";
+  if (op === "publish" && env.WP_STAGING_PUBLISH !== "true")
+    return "Publishing from this app is off. Review and publish the draft in WordPress.";
+}
+// Says what to correct without repeating the address or credentials.
+export function explain(e: unknown) {
+  if (e instanceof WpError || e instanceof ScanError) return e.message;
+  const { code = "", name = "" } = e as { code?: unknown; name?: string };
+  if (/CERT|TLS|SSL|SELF_SIGNED|VERIFY|ISSUER/.test(String(code)))
+    return "The HTTPS certificate of the site is not valid.";
+  if (/^(ENOTFOUND|ENODATA|ESERVFAIL)$/.test(String(code)))
+    return "The domain has no public IPv4 address.";
+  if (/Timeout|Abort/.test(name) || code === "ETIMEDOUT")
+    return "The site did not answer in time.";
+  if (name === "ZodError" || (e as Error).message === "Invalid response")
+    return "The answer did not come from the WordPress REST API.";
+  return "The site could not be reached.";
+}
+export function respond(
+  res: IncomingMessage,
+  resolve: (value: unknown) => void,
+  reject: (error: Error) => void,
+) {
+  const status = res.statusCode ?? 0;
+  if (status === 401 || status === 403) {
+    res.resume();
+    reject(new WpError("paused", denied));
+    return;
+  }
+  if (status < 200 || status >= 300) {
+    res.resume();
+    reject(
+      new WpError(
+        status >= 500 ? "uncertain" : "conflict",
+        status >= 300 && status < 400
+          ? "The address redirects. Use its final HTTPS address."
+          : status === 404
+            ? "WordPress REST address not found. Check that the REST API is on."
+            : "WordPress HTTP " + status + ". Inspect the site before retry.",
+      ),
+    );
+    return;
+  }
+  let size = 0;
+  const parts: Buffer[] = [];
+  res.on("data", (chunk) => {
+    size += chunk.length;
+    if (size > 2097152) res.destroy(Error("Response too large"));
+    else parts.push(chunk);
+  });
+  res.on("error", reject);
+  res.on("end", () => {
+    try {
+      resolve(JSON.parse(Buffer.concat(parts).toString()));
+    } catch {
+      reject(Error("Invalid response"));
+    }
+  });
+}
 export function transport(site: string, a: Auth): Transport {
   const url = validateUrl(site);
   if (
@@ -31,7 +101,7 @@ export function transport(site: string, a: Auth): Transport {
   )
     throw new WpError(
       "paused",
-      "Check staging origin and Application Password.",
+      "Check the site address and Application Password.",
     );
   return async (path, payload) => {
     const ip = publicAddress(await resolve4(url.hostname));
@@ -57,6 +127,7 @@ export function transport(site: string, a: Auth): Transport {
               "Basic " +
               Buffer.from(a.user + ":" + a.password).toString("base64"),
             Accept: "application/json",
+            "User-Agent": "GrowthPilotBot/1.0",
             ...(data
               ? {
                   "Content-Type": binary ? "image/png" : "application/json",
@@ -71,44 +142,7 @@ export function transport(site: string, a: Auth): Transport {
               : {}),
           },
         },
-        (res) => {
-          const status = res.statusCode ?? 0;
-          if (status === 401 || status === 403) {
-            res.resume();
-            reject(
-              new WpError(
-                "paused",
-                "Credential revoked or permission denied. Reconnect.",
-              ),
-            );
-            return;
-          }
-          if (status < 200 || status >= 300) {
-            res.resume();
-            reject(
-              new WpError(
-                status >= 500 ? "uncertain" : "conflict",
-                "WordPress HTTP " + status + ". Inspect staging before retry.",
-              ),
-            );
-            return;
-          }
-          let size = 0;
-          const parts: Buffer[] = [];
-          res.on("data", (chunk) => {
-            size += chunk.length;
-            if (size > 2097152) res.destroy(Error("Response too large"));
-            else parts.push(chunk);
-          });
-          res.on("error", reject);
-          res.on("end", () => {
-            try {
-              resolve(JSON.parse(Buffer.concat(parts).toString()));
-            } catch {
-              reject(Error("Invalid response"));
-            }
-          });
-        },
+        (res) => respond(res, resolve, reject),
       );
       req.on("error", reject);
       req.end(data);
@@ -168,7 +202,7 @@ function read(raw: unknown, target: Target): Remote {
   )
     throw new WpError(
       "conflict",
-      "Unexpected author, layout or URL. Inspect staging.",
+      "Unexpected author, layout or URL. Inspect the post in WordPress.",
     );
   return {
     id: p.id,
@@ -191,6 +225,82 @@ async function revision(call: Transport, remote: Remote) {
   }
   return remote;
 }
+// Nothing has been sent yet, so a failed read is safe to try again.
+async function before<T>(run: () => Promise<T>) {
+  try {
+    return await run();
+  } catch (e) {
+    if (e instanceof WpError && e.status !== "uncertain") throw e;
+    throw new WpError("paused", explain(e));
+  }
+}
+// Read back only the approved post. Never infer publication from a write response.
+export async function inspectPost(
+  call: Transport,
+  target: Target,
+  item: Item,
+  remote: Remote,
+) {
+  const user = await account(call);
+  if (user.author.id !== target.author.id)
+    throw new WpError("paused", "Reconnect the reviewed author.");
+  return inspectContent(call, target, item, remote);
+}
+async function inspectContent(
+  call: Transport,
+  target: Target,
+  item: Item,
+  remote: Remote,
+) {
+  const verified = post.parse(
+    await call("posts/" + remote.id + "?context=edit"),
+  );
+  const current = read(verified, target);
+  const url = new URL(current.link);
+  if (
+    verified.id !== remote.id ||
+    !["publish", "draft"].includes(verified.status) ||
+    verified.content.raw !== html(item) ||
+    verified.title.raw !== plain(item.title) ||
+    verified.excerpt.raw !== plain(item.excerpt) ||
+    verified.slug !== item.slug ||
+    verified.featured_media !== remote.media ||
+    // read() pins the exact origin. The production transport requires HTTPS.
+    url.protocol !== new URL(target.site).protocol ||
+    url.username ||
+    url.password ||
+    (target.category && !verified.categories.includes(target.category.id)) ||
+    (target.tag && !verified.tags.includes(target.tag.id))
+  )
+    throw new WpError(
+      "conflict",
+      "The post differs from the approved version. Inspect WordPress.",
+    );
+  if (item.graphic) {
+    const image = z
+      .object({ alt_text: z.string() })
+      .parse(await call("media/" + remote.media + "?context=edit"));
+    if (image.alt_text !== item.graphic.alt)
+      throw new WpError("conflict", "Remote image description changed.");
+  }
+  await revision(call, current);
+  if (
+    verified.status === "draft" &&
+    (current.fingerprint !== remote.fingerprint ||
+      (remote.revisionId && current.revisionId !== remote.revisionId))
+  )
+    throw new WpError(
+      "conflict",
+      "The original draft changed. Inspect WordPress.",
+    );
+  return {
+    status:
+      verified.status === "publish"
+        ? ("published" as const)
+        : ("draft" as const),
+    remote: current,
+  };
+}
 export async function deliver(
   call: Transport,
   target: Target,
@@ -198,26 +308,27 @@ export async function deliver(
   remote?: Remote,
   png?: Buffer,
 ): Promise<Remote> {
-  const user = await account(call);
+  const user = await before(() => account(call));
   if (user.author.id !== target.author.id)
     throw new WpError("paused", "Reconnect the reviewed author.");
   if (remote) {
     if (!user.publish)
       throw new WpError("paused", "Author lacks publish_posts.");
     const path = "posts/" + remote.id;
-    const current = await revision(
-      call,
-      read(await call(path + "?context=edit"), target),
+    const current = await before(async () =>
+      revision(call, read(await call(path + "?context=edit"), target)),
     );
     if (remote.revisionId && current.revisionId !== remote.revisionId)
       throw new WpError(
         "conflict",
-        "Remote revision changed. Compare staging.",
+        "Remote revision changed. Compare the post in WordPress.",
       );
     if (item.graphic) {
-      const image = z
-        .object({ alt_text: z.string() })
-        .parse(await call("media/" + remote.media + "?context=edit"));
+      const image = await before(async () =>
+        z
+          .object({ alt_text: z.string() })
+          .parse(await call("media/" + remote.media + "?context=edit")),
+      );
       if (image.alt_text !== item.graphic.alt)
         throw new WpError("conflict", "Remote image description changed.");
     }
@@ -231,25 +342,31 @@ export async function deliver(
     );
     if (published.status !== "publish" || published.id !== remote.id)
       throw Error("Publish unconfirmed");
-    const verified = post.parse(await call(path + "?context=edit"));
-    if (
-      verified.id !== remote.id ||
-      verified.status !== "publish" ||
-      verified.content.raw !== published.content.raw ||
-      verified.content.raw !== html(item) ||
-      verified.featured_media !== remote.media
-    )
-      throw Error("Staging verification failed");
-    return revision(call, read(verified, target));
+    try {
+      const verified = await inspectContent(call, target, item, remote);
+      if (
+        verified.status !== "published" ||
+        published.content.raw !== html(item)
+      )
+        throw Error("Verification failed");
+      return verified.remote;
+    } catch {
+      throw new WpError(
+        "uncertain",
+        "WordPress accepted the request but verification failed. Check the saved post before trying again.",
+      );
+    }
   }
-  const matches = z
-    .array(z.unknown())
-    .parse(
-      await call(
-        "posts?context=edit&status=publish,draft,pending,future,private&slug=" +
-          encodeURIComponent(item.slug),
+  const matches = await before(async () =>
+    z
+      .array(z.unknown())
+      .parse(
+        await call(
+          "posts?context=edit&status=publish,draft,pending,future,private&slug=" +
+            encodeURIComponent(item.slug),
+        ),
       ),
-    );
+  );
   if (matches.length)
     throw new WpError(
       "conflict",
@@ -271,9 +388,9 @@ export async function deliver(
       status: "draft",
       author: target.author.id,
       slug: item.slug,
-      title: item.title,
+      title: plain(item.title),
       content: html(item),
-      excerpt: item.excerpt,
+      excerpt: plain(item.excerpt),
       featured_media: media,
       ...(target.category ? { categories: [target.category.id] } : {}),
       tags: target.tag ? [target.tag.id] : [],
@@ -286,8 +403,8 @@ export async function deliver(
     (target.category && !created.categories.includes(target.category.id)) ||
     (target.tag && !created.tags.includes(target.tag.id)) ||
     created.content.raw !== html(item) ||
-    created.title.raw !== item.title ||
-    created.excerpt.raw !== item.excerpt
+    created.title.raw !== plain(item.title) ||
+    created.excerpt.raw !== plain(item.excerpt)
   )
     throw Error("Compare draft before proceeding");
   return revision(call, read(created, target));
@@ -323,9 +440,9 @@ export function simulated(
       link: demoSite + "/?p=" + id,
       author: 1,
       slug: item.slug,
-      title: { raw: item.title },
+      title: { raw: plain(item.title) },
       content: { raw: html(item) },
-      excerpt: { raw: item.excerpt },
+      excerpt: { raw: plain(item.excerpt) },
       featured_media: existing?.media ?? (item.graphic ? seed + 1 : 0),
       categories: target.category ? [target.category.id] : [],
       tags: target.tag ? [target.tag.id] : [],

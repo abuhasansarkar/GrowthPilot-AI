@@ -10,6 +10,7 @@ import {
   preparePage,
 } from "../../packages/db/delivery";
 import { backoff, maxAttempts } from "../../packages/contracts/calendar";
+import { dropSite, revoked, siteTransport } from "../../packages/db/wordpress";
 import {
   accepts,
   type Delivery,
@@ -20,6 +21,7 @@ import { settings } from "../../packages/providers";
 import { FacebookError, post } from "../../packages/providers/facebook";
 import {
   deliver,
+  denied,
   demoSite,
   simulated,
   WpError,
@@ -186,10 +188,21 @@ async function prepare(tx: Tx, workspace_id: string, actor: string, r: Review) {
     remote = r.delivery?.remote;
   if (!target || !remote)
     throw new Held("Create the reviewed WordPress draft first.");
-  if (target.site !== demoSite || !settings().DEMO_ENABLED)
-    throw new Held("Publish staging articles from the Approval queue.");
   await currentApproval(tx, workspace_id, r);
-  return { kind: "wordpress" as const, target, item, remote };
+  if (target.site === demoSite) {
+    if (!settings().DEMO_ENABLED) throw new Held("Simulation is disabled.");
+    return {
+      kind: "wordpress" as const,
+      target,
+      item,
+      remote,
+      call: simulated(item, target, remote),
+    };
+  }
+  if (target.site === process.env.WP_STAGING_ORIGIN)
+    throw new Held("Publish staging articles from the Approval queue.");
+  const call = await siteTransport(tx, workspace_id, actor, target);
+  return { kind: "wordpress" as const, target, item, remote, call };
 }
 type Ready = NonNullable<Awaited<ReturnType<typeof prepare>>>;
 export async function send(ready: Ready): Promise<Delivery> {
@@ -198,16 +211,40 @@ export async function send(ready: Ready): Promise<Delivery> {
       status: "published",
       receipt: await post(ready.account, ready.facebook, ready.item, ready.png),
     };
-  const { target, item, remote } = ready;
+  const { target, item, remote, call } = ready;
   return {
     status: "published",
-    remote: await deliver(
-      simulated(item, target, remote),
-      target,
-      item,
-      remote,
-    ),
+    remote: await deliver(call, target, item, remote),
   };
+}
+function matchesDelivery(ready: Ready, result: Delivery) {
+  if (result.status !== "published") return false;
+  if (ready.kind === "facebook") {
+    const receipt = result.receipt;
+    return (
+      !!receipt &&
+      !!receipt.remoteId.trim() &&
+      receipt.page.id === ready.facebook.id &&
+      receipt.simulated === ready.facebook.simulated &&
+      receipt.page.simulated === receipt.simulated &&
+      receipt.kind === (ready.item.graphic ? "photo" : "link") &&
+      Number.isFinite(Date.parse(receipt.at))
+    );
+  }
+  if (
+    !result.remote ||
+    result.remote.id !== ready.remote.id ||
+    result.remote.media !== ready.remote.media ||
+    !result.remote.fingerprint
+  )
+    return false;
+  const link = new URL(result.remote.link);
+  return (
+    link.protocol === "https:" &&
+    !link.username &&
+    !link.password &&
+    link.origin === ready.target.site
+  );
 }
 export async function processDelivery(input: unknown, transport = send) {
   const { publication: id, workspace, token } = payload.parse(input);
@@ -253,6 +290,19 @@ export async function processDelivery(input: unknown, transport = send) {
     }
     if (!r || !["scheduled", "waiting_dependency"].includes(p.status)) {
       await finish(tx, id);
+      return;
+    }
+    // A queue notification can arrive early. The schedule remains authoritative.
+    if (p.due_utc.getTime() > Date.now()) {
+      await tx.outbox.update({
+        where: { publication_id: id },
+        data: {
+          state: "ready",
+          next_attempt: p.due_utc,
+          lease_token: null,
+          lease_until: null,
+        },
+      });
       return;
     }
     const controls = await tx.delivery_controls.findUnique({
@@ -323,7 +373,14 @@ export async function processDelivery(input: unknown, transport = send) {
   if (!job) return;
   let result: Outcome;
   try {
-    result = { status: "confirmed", delivery: await transport(job.ready) };
+    const delivery = await transport(job.ready);
+    result = matchesDelivery(job.ready, delivery)
+      ? { status: "confirmed", delivery }
+      : {
+          status: "uncertain",
+          reason:
+            "Receipt does not match the approved destination. Inspect it before any further action.",
+        };
   } catch (e) {
     result = classifyFailure(e);
   }
@@ -336,6 +393,18 @@ export async function processDelivery(input: unknown, transport = send) {
   await asOwner(workspace, async (tx, owner) => {
     const p = await tx.publications.findUniqueOrThrow({ where: { id } });
     const r = await review(tx, workspace, p.review_id);
+    const mine = p.status === "sending" && p.attempt === token;
+    const late =
+      p.status === "uncertain" &&
+      outcome.status === "confirmed" &&
+      r?.delivery?.status === "uncertain";
+    if (!r || (!mine && !late) || !accepts(r, job.version)) return;
+    if (
+      job.ready.kind === "wordpress" &&
+      outcome.status === "blocked" &&
+      outcome.reason === denied
+    )
+      await dropSite(tx, workspace, revoked);
     const delivery: Delivery =
       outcome.status === "confirmed"
         ? outcome.delivery
@@ -349,20 +418,15 @@ export async function processDelivery(input: unknown, transport = send) {
                   : "paused",
             reason: outcome.reason,
           };
-    if (r)
-      await mark(
-        tx,
-        r,
-        p.actor,
-        delivery.receipt?.simulated
-          ? "simulated_receipt"
-          : "delivery_" + outcome.status,
-        accepts(r, job.version) ? delivery : undefined,
-      );
-    const mine = p.status === "sending" && p.attempt === token;
-    // Late provider evidence may still settle an unknown result.
-    if (!mine && !(p.status === "uncertain" && outcome.status === "confirmed"))
-      return;
+    await mark(
+      tx,
+      r,
+      p.actor,
+      delivery.receipt?.simulated
+        ? "simulated_receipt"
+        : "delivery_" + outcome.status,
+      delivery,
+    );
     if (outcome.status === "confirmed") {
       await record(tx, id, "confirmed", {
         status: "confirmed",

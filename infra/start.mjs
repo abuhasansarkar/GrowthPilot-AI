@@ -1,24 +1,48 @@
 import { spawn } from "node:child_process";
 import { parse } from "dotenv";
 import { readFileSync, watchFile } from "node:fs";
+import { createServer } from "node:net";
 const config = { ...parse(readFileSync(".env")), ...process.env };
 const dev = !process.argv.includes("--preview");
 const children = new Set();
 const googleKeys = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"];
 let api;
+// Two copies would show two versions of the app, so the second one stops here.
+for (const url of [config.APP_URL, config.API_URL]) {
+  const port = Number(new URL(url).port);
+  const free = await new Promise((done) => {
+    const probe = createServer();
+    probe.once("error", () => done(false));
+    probe.listen(port, "127.0.0.1", () => probe.close(() => done(true)));
+  });
+  if (free) continue;
+  console.error(
+    `Port ${port} is in use, probably by another copy of GrowthPilot. Stop that copy, then start again.`,
+  );
+  process.exit(1);
+}
 function launch(args, keys) {
   const env = { ...process.env, NEXT_TELEMETRY_DISABLED: "1" };
   for (const key of [
+    "INBOX_TEST_ENABLED",
+    "INBOX_TEST_WORKSPACE",
+    "INBOX_TEST_KEY",
+    "CRM_TEST_SEND",
+    "CRM_LOCAL_SIGNING_KEY",
+    "CRM_LOCAL_URL",
+    "CRM_LOCAL_WORKSPACE",
     "POSTGRES_PASSWORD",
     "APP_PASSWORD",
     "REDIS_PASSWORD",
     "MIGRATION_DATABASE_URL",
     "OPENAI_API_KEY",
+    "MARKETING_AI_LIVE",
     "PLANNER_LIVE",
     "AI_DAILY_CENTS",
     "WP_STAGING_ORIGIN",
     "WP_STAGING_WORKSPACE",
     "WP_STAGING_WRITES",
+    "WP_STAGING_PUBLISH",
     "SESSION_SECRET",
     "SANDBOX_WEBHOOK_SECRET",
     "META_APP_ID",
@@ -31,6 +55,9 @@ function launch(args, keys) {
     "GOOGLE_CLIENT_SECRET",
     "GSC_TOKEN_KEY",
     "GSC_TEST_WORKSPACE",
+    "TOKEN_KEY",
+    "SMTP_URL",
+    "BACKUP_KEY",
   ])
     delete env[key];
   for (const key of keys) if (config[key] !== undefined) env[key] = config[key];
@@ -58,17 +85,26 @@ function startService(app) {
       ...(app === "api"
         ? [
             "OPENAI_API_KEY",
+            "MARKETING_AI_LIVE",
             "PLANNER_LIVE",
             "AI_DAILY_CENTS",
             "WP_STAGING_ORIGIN",
             "WP_STAGING_WORKSPACE",
             "WP_STAGING_WRITES",
+            "WP_STAGING_PUBLISH",
+            "INBOX_TEST_ENABLED",
+            "INBOX_TEST_WORKSPACE",
+            "INBOX_TEST_KEY",
             "SESSION_SECRET",
             "SANDBOX_WEBHOOK_SECRET",
             "META_APP_ID",
             "META_APP_SECRET",
+            "SIGNUP_MODE",
+            "SIGNUP_EMAILS",
+            "SUPPORT_EMAIL",
+            "TRUST_PROXY",
           ]
-        : []),
+        : ["WP_STAGING_ORIGIN"]),
       // Both services deliver to the allowlisted test Page. The app secret stays in the API.
       "META_TOKEN_KEY",
       "META_TEST_WORKSPACE",
@@ -77,8 +113,17 @@ function startService(app) {
       ...googleKeys,
       "GSC_TOKEN_KEY",
       "GSC_TEST_WORKSPACE",
+      "GSC_LIVE",
+      "META_LIVE",
+      "TOKEN_KEY",
+      "SMTP_URL",
+      "MAIL_FROM",
       "APP_URL",
       "API_URL",
+      "CRM_TEST_SEND",
+      "CRM_LOCAL_SIGNING_KEY",
+      "CRM_LOCAL_URL",
+      "CRM_LOCAL_WORKSPACE",
       "DEMO_ENABLED",
       "OUTBOUND_PAUSED",
       "OUTBOUND_CANARY",
@@ -121,5 +166,15 @@ launch(
     new URL(config.APP_URL).port,
     ...(dev ? ["--webpack"] : []),
   ],
-  ["API_URL"],
+  [
+    "API_URL",
+    "APP_ENV",
+    "META_LIVE",
+    "DEMO_ENABLED",
+    "SIGNUP_MODE",
+    "SUPPORT_EMAIL",
+    "LEGAL_NAME",
+    "LEGAL_ADDRESS",
+    "LEGAL_REVIEWED",
+  ],
 );

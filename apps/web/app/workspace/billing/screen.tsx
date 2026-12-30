@@ -1,26 +1,37 @@
 "use client";
 import { useEffect, useState } from "react";
+import { Check, Download } from "lucide-react";
 import { Button } from "../../../../../packages/ui/components/button";
 import {
   plans,
   usd,
+  eraseDays,
   type View,
   type Action,
 } from "../../../../../packages/contracts/billing";
 import { request } from "../../request";
-import "../plan/styles.css";
-import "./styles.css";
+import { Loading, PageHead, Pill, stateName, when } from "../ui";
+type Bill = View & {
+  sandbox: boolean;
+  automationExport: boolean;
+  contact: string;
+};
 const date = (n: number) => new Date(n).toISOString().slice(0, 10);
+const title = (plan: string) => plan[0]!.toUpperCase() + plan.slice(1);
+// The simulator names a payment by its plan and action.
+const invoiceName = (text: string) =>
+  title(text.replace(/ confirm$/, " plan").replace(/ renew$/, " renewal"));
 export function BillingScreen({ id }: { id: string }) {
   const path = "/v1/workspaces/" + id + "/billing";
-  const [v, set] = useState<View & { sandbox: boolean }>(),
+  const [v, set] = useState<Bill>(),
     [message, notify] = useState(""),
+    [failed, fail] = useState(false),
     [support, show] = useState(""),
     [busy, wait] = useState(false),
     [delay, hold] = useState(false);
   useEffect(() => {
     let mounted = true;
-    request<View & { sandbox: boolean }>(path)
+    request<Bill>(path)
       .then((r) => {
         if (mounted) set(r);
       })
@@ -31,17 +42,23 @@ export function BillingScreen({ id }: { id: string }) {
   }, [path]);
   if (!v)
     return (
-      <main className="planner">
-        <a href="/workspace">Workspace</a>
-        <h1>Billing &amp; usage</h1>
-        <p role="status">{message || "Loading billing..."}</p>
+      <main className="page">
+        <PageHead title="Billing and usage" />
+        {message ? (
+          <p role="alert" className="banner bad">
+            {message}
+          </p>
+        ) : (
+          <Loading rows={2} />
+        )}
       </main>
     );
-  const { state: s, used, readonly, checkout, sandbox } = v;
+  const { state: s, used, readonly, checkout, sandbox, contact } = v;
   const limit = plans[s.plan].credits;
   async function act(action: Action["action"], extra: Partial<Action> = {}) {
     wait(true);
     notify("");
+    fail(false);
     show("");
     try {
       const result = await request<{ result?: string }>(path, {
@@ -58,155 +75,152 @@ export function BillingScreen({ id }: { id: string }) {
             : (result.result ?? "Updated."),
         );
       hold(false);
-      set(await request<View & { sandbox: boolean }>(path));
+      set(await request<Bill>(path));
     } catch (e) {
+      fail(true);
       notify((e as Error).message);
     } finally {
       wait(false);
     }
   }
   return (
-    <main className="planner billing">
-      <a href="/workspace">Back to workspace</a>
-      <p className="tag">
+    <main className="page">
+      <PageHead title="Billing and usage">
         {sandbox
-          ? "Local sandbox / No real payments"
-          : "Billing preview / Checkout disabled"}
-      </p>
-      <h1>Billing &amp; usage</h1>
+          ? "This is a local sandbox. Nothing here charges a real card."
+          : "Plans are billed by invoice. No card is stored here."}
+      </PageHead>
       {message && (
-        <p className="notice" role="status">
+        <p
+          className={"banner pinned" + (failed ? " bad" : "")}
+          role={failed ? "alert" : "status"}
+        >
           {message}
         </p>
       )}
-      <fieldset disabled={busy}>
-        <div className="layout">
-          <div>
-            <section className="box">
-              <p className="tag">Current plan</p>
-              <h2>
-                {s.plan.toUpperCase()} / {readonly ? "Read only" : s.status}
-              </h2>
-              <p>
-                {readonly
-                  ? "Access ended"
-                  : s.status === "cancelled"
-                    ? "Access ends"
-                    : s.status === "grace"
-                      ? "Grace ends"
-                      : "Period ends"}{" "}
-                {date(s.end)} UTC
-              </p>
-              {s.next && <p>Next cycle: {s.next.toUpperCase()}</p>}
-              <progress
-                aria-label="Generation credits"
-                value={used}
-                max={limit}
-              />
-              <p>
+      <fieldset disabled={busy} className="stack gap-[18px]!">
+        <div className="cols halves">
+          <section className="card stack" aria-label="Current plan">
+            <div className="row between">
+              <h2 className="text-xl!">{title(s.plan)} plan</h2>
+              <Pill
+                state={readonly ? undefined : s.status}
+                tone={readonly ? "bad" : undefined}
+              >
+                {readonly ? "Read only" : stateName(s.status)}
+              </Pill>
+            </div>
+            <p>
+              {readonly
+                ? "Access ended"
+                : s.status === "cancelled"
+                  ? "Access ends"
+                  : s.status === "grace"
+                    ? "Grace ends"
+                    : "Period ends"}{" "}
+              {when(date(s.end))} (UTC)
+            </p>
+            {s.next && <p>Next cycle: {title(s.next)}</p>}
+            <div>
+              <p className="mb-2">
                 <strong>
                   {used} of {limit} credits used
                 </strong>
               </p>
-              <p>
-                One credit per plan compilation, week regeneration or generated
-                Studio item. Editing is free.
+              <div
+                className="meter"
+                role="meter"
+                aria-label="Generation credits"
+                aria-valuenow={Math.min(used, limit)}
+                aria-valuemin={0}
+                aria-valuemax={limit}
+              >
+                <i
+                  style={{ width: Math.min(100, (used / limit) * 100) + "%" }}
+                />
+              </div>
+            </div>
+            {used >= limit * 0.8 && (
+              <p role="alert" className="banner warn">
+                Usage alert: approaching or at the credit limit.
               </p>
-              {used >= limit * 0.8 && (
-                <p role="alert">
-                  Usage alert: approaching or at the credit limit.
+            )}
+            <p className="hint">
+              One credit covers a plan compilation, a week regeneration or a
+              generated Studio item. Editing is free.
+              {sandbox &&
+                " Estimated generation cost " +
+                  usd(v.cost) +
+                  " at $0.25 per credit (simulation)."}
+            </p>
+            {sandbox &&
+              plans[s.plan].price > 0 &&
+              v.cost >= plans[s.plan].price * 0.1 && (
+                <p role="alert" className="banner warn">
+                  Estimated costs reached the 10% threshold.
                 </p>
               )}
-              <p>
-                Estimated generation cost {usd(v.cost)} at $0.25 per credit
-                (simulation).
-              </p>
-              {plans[s.plan].price > 0 &&
-                v.cost >= plans[s.plan].price * 0.1 && (
-                  <p role="alert">Estimated costs reached the 10% threshold.</p>
-                )}
-            </section>
-            <section className="box">
-              <h2>Invoices &amp; credits</h2>
-              {!v.invoices.length && <p>No payments recorded.</p>}
-              {v.invoices.map((i) => (
-                <div className="billrow" key={i.number}>
-                  <strong>
-                    {i.number} / {usd(i.amount)}
-                  </strong>
-                  <p>
-                    {date(i.at)} &middot; {i.description}
-                  </p>
-                  <a
-                    href={
-                      "data:text/plain;charset=utf-8," +
-                      encodeURIComponent(
-                        [
-                          "Sandbox invoice",
-                          i.number,
-                          date(i.at),
-                          i.description,
-                          usd(i.amount),
-                        ].join("\n"),
-                      )
-                    }
-                    download={i.number + ".txt"}
-                  >
-                    Download {i.number}
-                  </a>
-                </div>
-              ))}
-            </section>
-            <section className="box">
-              <h2>Workspace data</h2>
-              <p>
-                Export billing records, campaigns, Studio content, reviews and
-                facts as JSON.
-              </p>
-              <a href={path + "/export"} download>
-                Export workspace
-              </a>
-              <details>
-                <summary>Request deletion</summary>
-                {v.deletion ? (
-                  <p>Deletion requested {v.deletion.slice(0, 10)}</p>
-                ) : (
-                  <>
-                    <p>
-                      Record a request for review. No data will be erased now.
-                    </p>
-                    <Button variant="outline" onClick={() => act("delete")}>
-                      Confirm deletion request
-                    </Button>
-                  </>
-                )}
-              </details>
-            </section>
-          </div>
-          <div>
-            <section className="box">
-              <h2>Plans</h2>
-              <p>
-                14-day trial with 12 credits. Paid plans use 30-day sandbox
-                cycles.
-              </p>
+            {sandbox && !readonly && ["active", "grace"].includes(s.status) && (
+              <Button
+                variant="danger"
+                className="justify-self-start"
+                onClick={() => act("cancel")}
+              >
+                Cancel at term end
+              </Button>
+            )}
+          </section>
+          <section className="card stack">
+            <h2>Plans</h2>
+            <p>
+              14-day trial with 12 credits. Paid plans run for{" "}
+              {sandbox ? "30-day sandbox cycles" : "the period on the invoice"}.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
               {(["solo", "agency"] as const).map((plan) => (
-                <div className="week" key={plan}>
-                  <h3>
-                    {plan === "solo" ? "Solo" : "Agency"} &middot;{" "}
-                    {usd(plans[plan].price)} USD
-                  </h3>
-                  <p>{plans[plan].credits} credits per cycle</p>
+                <div className="inset stack tight" key={plan}>
+                  <h3>{title(plan)}</h3>
+                  <span className="price my-0!">
+                    {usd(plans[plan].price)}{" "}
+                    <small className="block">USD per cycle</small>
+                  </span>
+                  <p className="flex items-center gap-1.5">
+                    <Check size={15} aria-hidden />
+                    {plans[plan].credits} credits per cycle
+                  </p>
+                  {s.plan === plan && !readonly && (
+                    <span>
+                      <Pill tone="good">Your plan</Pill>
+                    </span>
+                  )}
                   {sandbox &&
                     (readonly ||
                       s.plan === "trial" ||
                       (s.plan === "solo" &&
                         plan === "agency" &&
                         s.status === "active")) && (
-                      <Button onClick={() => act("checkout", { plan })}>
+                      <Button
+                        variant={checkout ? "outline" : "default"}
+                        onClick={() => act("checkout", { plan })}
+                      >
                         Preview {plan}
                       </Button>
                     )}
+                  {!sandbox && contact && (
+                    <a
+                      className="btn-link"
+                      href={
+                        "mailto:" +
+                        contact +
+                        "?subject=" +
+                        encodeURIComponent(title(plan) + " plan") +
+                        "&body=" +
+                        encodeURIComponent("Workspace: " + id)
+                      }
+                    >
+                      {s.plan === plan ? "Ask to renew" : "Ask for " + plan}
+                    </a>
+                  )}
                   {sandbox &&
                     !readonly &&
                     s.status === "active" &&
@@ -222,104 +236,248 @@ export function BillingScreen({ id }: { id: string }) {
                     )}
                 </div>
               ))}
-              {checkout && sandbox && (
-                <section className="checkout">
-                  <h3>Sandbox checkout</h3>
+            </div>
+            {!sandbox && (
+              <p className="hint">
+                {contact
+                  ? "Write to us, pay the invoice and the plan starts."
+                  : "Ask the company that gave you access to change the plan."}
+              </p>
+            )}
+            {checkout && sandbox && (
+              <section
+                className="stack tight rounded-xl border border-[#a5d5bd] bg-[#edf7f1] p-4"
+                aria-label="Sandbox checkout"
+              >
+                <h3>
+                  {title(checkout.plan)}, {usd(checkout.amount)} due now
+                </h3>
+                <p>
+                  {!readonly && s.plan === "solo"
+                    ? "Prorated upgrade. Current usage carries over."
+                    : "Starts a new cycle."}{" "}
+                  Quote valid for ten minutes.
+                </p>
+                <Button
+                  className="justify-self-start"
+                  onClick={() => act("confirm", { checkout: checkout.id })}
+                >
+                  Confirm sandbox checkout
+                </Button>
+              </section>
+            )}
+          </section>
+        </div>
+        <div className="cols halves">
+          <section className="card stack">
+            <h2>Invoices and credits</h2>
+            {!v.invoices.length && <p>No payments recorded.</p>}
+            {!!v.invoices.length && (
+              <div className="divided">
+                {v.invoices.map((i) => (
+                  <div className="row between" key={i.number}>
+                    <div className="min-w-0">
+                      <strong className="block text-sm">
+                        {usd(i.amount)}, {invoiceName(i.description)}
+                      </strong>
+                      <small className="meta">
+                        {i.number}, {when(date(i.at))}
+                      </small>
+                    </div>
+                    <a
+                      className="link text-sm"
+                      aria-label={"Download " + i.number}
+                      href={
+                        "data:text/plain;charset=utf-8," +
+                        encodeURIComponent(
+                          [
+                            sandbox ? "Sandbox invoice" : "Payment record",
+                            i.number,
+                            date(i.at),
+                            i.description,
+                            usd(i.amount),
+                          ].join("\n"),
+                        )
+                      }
+                      download={i.number + ".txt"}
+                    >
+                      Download
+                    </a>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+          <section className="card stack">
+            <h2>Workspace data</h2>
+            <p>
+              Export billing records, campaigns, Studio content, reviews and
+              facts as JSON.
+            </p>
+            <a
+              className="btn-link justify-self-start"
+              href={path + "/export"}
+              download
+            >
+              <Download size={16} aria-hidden />
+              Export workspace
+            </a>
+            <details className="more">
+              <summary>Download sales and strategy data</summary>
+              <div className="stack">
+                <p>
+                  Includes monthly results, customers, sales, receipts,
+                  workflows, goals, tests, decisions, tasks, ad costs and client
+                  reports. The file holds customer names and addresses, so store
+                  it securely. Logos and report links are left out.
+                </p>
+                <a
+                  className="btn-link justify-self-start"
+                  href={path + "/growth-export"}
+                  download
+                >
+                  <Download size={16} aria-hidden />
+                  Export sales and strategy data
+                </a>
+              </div>
+            </details>
+            {v.automationExport && (
+              <details className="more">
+                <summary>Download automation data</summary>
+                <div className="stack">
                   <p>
-                    {checkout.plan.toUpperCase()} / Due now{" "}
-                    {usd(checkout.amount)}
+                    Includes rules, email sequences, confirmed contacts who have
+                    not withdrawn, CRM delivery status, weekly reports and inbox
+                    messages. Store this private file securely. Pilot notes and
+                    connection credentials are excluded.
                   </p>
+                  <a
+                    className="btn-link justify-self-start"
+                    href={path + "/automation-export"}
+                    download
+                  >
+                    <Download size={16} aria-hidden />
+                    Export automation data
+                  </a>
+                </div>
+              </details>
+            )}
+            <details className="more">
+              <summary>Request deletion</summary>
+              {v.deletion ? (
+                <div className="stack">
                   <p>
-                    {!readonly && s.plan === "solo"
-                      ? "Prorated upgrade. Current usage carries over."
-                      : "Starts a new cycle."}{" "}
-                    Quote valid for ten minutes.
+                    Deletion requested {when(v.deletion.slice(0, 10))}.{" "}
+                    {v.erases
+                      ? "Everything in this workspace is erased after " +
+                        when(v.erases.slice(0, 10)) +
+                        "."
+                      : "This older request has no date. Withdraw it and ask again to delete the workspace."}
                   </p>
                   <Button
-                    onClick={() => act("confirm", { checkout: checkout.id })}
+                    variant="outline"
+                    className="justify-self-start"
+                    onClick={() => act("keep")}
                   >
-                    Confirm sandbox checkout
-                  </Button>
-                </section>
-              )}
-              {sandbox &&
-                !readonly &&
-                ["active", "grace"].includes(s.status) && (
-                  <div className="tools">
-                    <Button variant="outline" onClick={() => act("cancel")}>
-                      Cancel at term end
-                    </Button>
-                  </div>
-                )}
-            </section>
-            {sandbox && (
-              <section className="box">
-                <h2>Sandbox controls</h2>
-                <p>
-                  Advance this workspace only. These actions never charge a
-                  card.
-                </p>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={delay}
-                    onChange={(e) => hold(e.target.checked)}
-                  />{" "}
-                  Delay next billing event
-                </label>
-                <div className="tools">
-                  {["active", "grace"].includes(s.status) && (
-                    <Button onClick={() => act("renew")}>
-                      Simulate renewal
-                    </Button>
-                  )}
-                  {s.status === "active" && (
-                    <Button variant="outline" onClick={() => act("fail")}>
-                      Fail renewal
-                    </Button>
-                  )}
-                  {!readonly &&
-                    ["trial", "cancelled", "grace"].includes(s.status) && (
-                      <Button onClick={() => act("expire")}>
-                        Advance to term end
-                      </Button>
-                    )}
-                  {s.plan !== "trial" && s.status !== "refunded" && (
-                    <Button variant="outline" onClick={() => act("refund")}>
-                      Refund last payment
-                    </Button>
-                  )}
-                  <Button variant="outline" onClick={() => act("reconcile")}>
-                    Reconcile
+                    Withdraw request
                   </Button>
                 </div>
-                <details>
-                  <summary>Webhook inbox ({v.events.length})</summary>
+              ) : (
+                <div className="stack">
+                  <p>
+                    Publishing stops now. After {eraseDays} days the workspace,
+                    its content and its connections are erased for good. Until
+                    then you can withdraw the request. Export your data first.
+                  </p>
+                  <Button
+                    variant="danger"
+                    className="justify-self-start"
+                    onClick={() => act("delete")}
+                  >
+                    Confirm deletion request
+                  </Button>
+                </div>
+              )}
+            </details>
+          </section>
+        </div>
+        <div className="cols halves">
+          {sandbox && (
+            <section className="card stack">
+              <h2>Sandbox controls</h2>
+              <p>
+                For testing only. Move this workspace through its billing cycle.
+              </p>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={delay}
+                  onChange={(e) => hold(e.target.checked)}
+                />
+                Delay next billing event
+              </label>
+              <div className="row">
+                {["active", "grace"].includes(s.status) && (
+                  <Button variant="outline" onClick={() => act("renew")}>
+                    Simulate renewal
+                  </Button>
+                )}
+                {s.status === "active" && (
+                  <Button variant="outline" onClick={() => act("fail")}>
+                    Fail renewal
+                  </Button>
+                )}
+                {!readonly &&
+                  ["trial", "cancelled", "grace"].includes(s.status) && (
+                    <Button variant="outline" onClick={() => act("expire")}>
+                      Advance to term end
+                    </Button>
+                  )}
+                {s.plan !== "trial" && s.status !== "refunded" && (
+                  <Button variant="outline" onClick={() => act("refund")}>
+                    Refund last payment
+                  </Button>
+                )}
+                <Button variant="outline" onClick={() => act("reconcile")}>
+                  Reconcile
+                </Button>
+              </div>
+              <details className="more">
+                <summary>Webhook inbox ({v.events.length})</summary>
+                <div className="divided">
                   {v.events.map((e) => (
-                    <div key={e.id} className="billrow">
+                    <div key={e.id} className="row between">
                       <p>
-                        #{e.sequence} {e.action} / {e.outcome}
+                        {e.sequence}. {stateName(e.action)}{" "}
+                        <span className="pill">{e.outcome}</span>
                       </p>
                       <Button
                         variant="outline"
+                        size="sm"
                         onClick={() => act("replay", { event: e.id })}
                       >
                         Replay event {e.sequence}
                       </Button>
                     </div>
                   ))}
-                </details>
-              </section>
-            )}
-            <section className="box">
-              <h2>Owner support</h2>
-              <p>Access is audited. Identifiers are redacted.</p>
-              <Button variant="outline" onClick={() => act("support")}>
-                Open diagnostics
-              </Button>
-              {support && <pre>{support}</pre>}
+                </div>
+              </details>
             </section>
-          </div>
+          )}
+          <section className="card stack">
+            <h2>Owner support</h2>
+            <p>Access is audited. Identifiers are redacted.</p>
+            <Button
+              variant="outline"
+              className="justify-self-start"
+              onClick={() => act("support")}
+            >
+              Open diagnostics
+            </Button>
+            {support && (
+              <pre className="code whitespace-pre-wrap">{support}</pre>
+            )}
+          </section>
         </div>
       </fieldset>
     </main>

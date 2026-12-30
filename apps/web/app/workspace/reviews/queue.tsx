@@ -1,18 +1,36 @@
 "use client";
 import { useState, useEffect } from "react";
-import { LinkedIn } from "./linkedin";
-import { GoogleBusiness } from "./google";
-import { Threads } from "./threads";
-import { Pinterest } from "./pinterest";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Check,
+  ListChecks,
+  Plug,
+  RefreshCw,
+  Send,
+} from "lucide-react";
 import {
   boundNetwork,
   demoName,
   networkFor,
+  networkIds,
   networks,
   type Network,
 } from "../../../../../packages/contracts/demo";
-import { Instagram } from "./instagram";
 import { Facebook } from "./facebook";
+import { Simulator } from "./simulator";
+import {
+  ChannelIcon,
+  Empty,
+  Loading,
+  PageHead,
+  zone,
+  Pill,
+  progress,
+  reveal,
+  stateName,
+} from "../ui";
+import { useWhen } from "../shell";
 import type { SocialState } from "../../../../../packages/contracts/social";
 import { request } from "../../request";
 import { Button } from "../../../../../packages/ui/components/button";
@@ -26,27 +44,39 @@ import {
   html,
   exportHtml,
 } from "../../../../../packages/contracts/review";
+import { deliveryGuidance } from "../../../../../packages/contracts/preflight";
 import type { Studio } from "../../../../../packages/contracts/studio";
-import "../plan/styles.css";
-import "./styles.css";
+import { WordPressSite } from "./site";
 export function ReviewQueue({
   wid,
   campaign,
   start,
+  first = {},
 }: {
   wid: string;
   campaign?: string;
   start: number;
+  first?: { item?: string; status?: string; channel?: string; view?: string };
 }) {
   const base = "/v1/workspaces/" + wid,
     root = base + "/reviews";
+  const when = useWhen();
   const [destination, setDestination] = useState("");
   const [social, setSocial] = useState<SocialState>();
   const [queue, setQueue] = useState<QueueData>(),
     [studio, setStudio] = useState<Studio>(),
     [slot, pick] = useState(start),
-    [selected, select] = useState(""),
-    [message, notify] = useState(""),
+    [selected, select] = useState(first.item ?? ""),
+    [banner, setNote] = useState({ text: "", good: false }),
+    [view, setView] = useState<"queue" | "channels">(
+      first.view === "channels" ? "channels" : "queue",
+    ),
+    [query, search] = useState(""),
+    [filter, setFilter] = useState(first.status ?? ""),
+    [channel, setChannel] = useState(first.channel ?? ""),
+    [sort, setSort] = useState("recent"),
+    [restored, restore] = useState(false),
+    [limit, extend] = useState(20),
     [busy, wait] = useState(false),
     [reviewer, assign] = useState(""),
     [auth, login] = useState<Auth>({ mode: "demo", user: "", password: "" }),
@@ -56,11 +86,42 @@ export function ReviewQueue({
     [note, comment] = useState(""),
     [thread, reply] = useState(""),
     [linked, link] = useState(false);
+  const message = banner.text,
+    notify = (text: string, good = false) => setNote({ text, good });
+  const store = "reviews:" + wid;
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(store) ?? "{}");
+      if (saved.sort === "planned") setSort("planned");
+      // A link that names a post or a filter wins over the saved choice.
+      if (!first.item && !first.status && !first.channel && !campaign) {
+        if (typeof saved.status === "string") setFilter(saved.status);
+        if (typeof saved.channel === "string") setChannel(saved.channel);
+      }
+    } catch {
+      /* Ignore an unreadable preference. */
+    }
+    restore(true);
+    // The route remounts this screen when its address changes.
+  }, [store]);
+  useEffect(() => {
+    if (restored)
+      localStorage.setItem(
+        store,
+        JSON.stringify({ status: filter, channel, sort }),
+      );
+  }, [restored, store, filter, channel, sort]);
   useEffect(() => {
     let active = true;
     request<QueueData>(root)
       .then((q) => {
-        if (active) setQueue(q);
+        if (!active) return;
+        setQueue(q);
+        if (!q.demo && q.staging) login((v) => ({ ...v, mode: "staging" }));
+        else if (q.wordpress?.ready) {
+          login((v) => ({ ...v, mode: "site" }));
+          connect(q.wordpress.connection?.catalog ?? undefined);
+        }
       })
       .catch((e) => notify(e.message));
     if (campaign)
@@ -76,9 +137,13 @@ export function ReviewQueue({
   useEffect(() => {
     if (queue?.role === "owner")
       request<SocialState>("/v1/facebook/" + wid)
-        .then(setSocial)
+        .then((next) => {
+          setSocial(next);
+          // Facebook returns here to pick a Page.
+          if (!campaign && next?.options.length) setView("channels");
+        })
         .catch((e) => notify(e.message));
-  }, [queue, wid]);
+  }, [queue, wid, campaign]);
   const version = studio?.versions[0],
     item = version?.snapshot.items[slot];
   const owner = queue?.role === "owner";
@@ -88,7 +153,31 @@ export function ReviewQueue({
         -1)
       : -1;
   const rows = queue?.rows ?? [];
-  const row = rows.find((r) => r.id === selected) ?? rows[0];
+  const words = query.trim().toLowerCase();
+  const shown = rows.filter(
+    (r) =>
+      (!filter || progress(r) === filter) &&
+      (!channel || r.snapshot.item.channel === channel) &&
+      (!words ||
+        (r.snapshot.item.title + " " + r.snapshot.item.channel)
+          .toLowerCase()
+          .includes(words)),
+  );
+  if (sort === "planned")
+    shown.sort((a, b) =>
+      a.snapshot.item.date.localeCompare(b.snapshot.item.date),
+    );
+  // Without a choice, open the first listed item that this person can decide.
+  const row =
+    rows.find((r) => r.id === selected) ??
+    shown.find(
+      (r) => r.state === "in_review" && r.reviewer === queue?.membership,
+    ) ??
+    shown[0] ??
+    rows[0];
+  const waitingFor = queue?.reviewers.find(
+    (r) => r.id === row?.reviewer,
+  )?.email;
   const assigned = row && queue?.membership === row.reviewer;
   function choose(id: string) {
     select(id);
@@ -143,7 +232,7 @@ export function ReviewQueue({
       );
       if (action === "connect" || action === "revoke") setDestination("");
       await refresh();
-      notify(result.message);
+      notify(result.message, true);
     });
   function submit() {
     void execute(async () => {
@@ -203,700 +292,1174 @@ export function ReviewQueue({
   const remote = row?.delivery?.remote;
   const target = row?.snapshot.target;
   const demo = target?.site === "https://wordpress-staging.test";
+  const own = auth.mode === "site" ? queue?.wordpress : undefined;
+  const placement = catalog && (
+    <>
+      <p>
+        Author {catalog.author.name}.{" "}
+        {catalog.publish ? "Can publish" : "Cannot publish"} and{" "}
+        {catalog.upload ? "can upload images" : "cannot upload images"}.
+      </p>
+      <div className="fields">
+        <label>
+          Category
+          <select value={cat} onChange={(e) => category(e.target.value)}>
+            <option value="">Site default</option>
+            {catalog.categories.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Tag
+          <select value={tag} onChange={(e) => label(e.target.value)}>
+            <option value="">None</option>
+            {catalog.tags.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+    </>
+  );
+  const post = row?.snapshot.item;
+  const caption = post?.blocks.content
+    .map((p) => p.content[0]?.text)
+    .join("\n\n");
+  const place = !row
+    ? ""
+    : target
+      ? target.site.replace("https://", "")
+      : row.snapshot.facebook
+        ? row.snapshot.facebook.name
+        : (demoName(row.snapshot) ?? "Export only");
+  // A saved filter can name a status that no row has now.
+  const options = (values: string[], now: string) =>
+    [...new Set(now ? [...values, now] : values)].sort();
+  function reset() {
+    search("");
+    setFilter("");
+    setChannel("");
+    extend(20);
+  }
+  const simulator = (key: Network) => {
+    const state = queue?.[key];
+    return state ? (
+      <Simulator
+        key={key}
+        network={key}
+        account={state}
+        run={runChannel(key)}
+      />
+    ) : null;
+  };
+  const facebook = owner && social && (
+    <Facebook
+      wid={wid}
+      campaign={campaign}
+      slot={slot}
+      value={social}
+      run={execute}
+      refresh={refresh}
+    />
+  );
+  const wordpress = owner && queue && own && (
+    <WordPressSite
+      root={root}
+      brand={"/workspace/brand/" + wid}
+      state={own}
+      run={execute}
+      done={async (next) => {
+        disconnect();
+        connect(next);
+        await refresh();
+      }}
+    >
+      {placement}
+    </WordPressSite>
+  );
+  const staging = owner && queue && !own && (
+    <section className="card stack">
+      <h2>
+        <ChannelIcon name="WordPress" />
+        WordPress staging
+      </h2>
+      {!queue.demo && !queue.staging ? (
+        <p>
+          WordPress staging is not configured for this workspace. You can still
+          review articles and export HTML.
+        </p>
+      ) : (
+        <>
+          <label>
+            Connection
+            <select
+              value={auth.mode}
+              onChange={(e) => {
+                disconnect();
+                login({
+                  mode: e.target.value as Auth["mode"],
+                  user: "",
+                  password: "",
+                });
+              }}
+            >
+              <option value="demo" disabled={!queue.demo}>
+                Local simulation
+              </option>
+              <option value="staging" disabled={!queue.staging}>
+                Authorized staging
+              </option>
+            </select>
+          </label>
+          {auth.mode === "staging" ? (
+            <>
+              <p>{queue.staging}</p>
+              <label>
+                Dedicated username
+                <input
+                  autoComplete="off"
+                  value={auth.user}
+                  onChange={(e) => {
+                    disconnect();
+                    login({ ...auth, user: e.target.value });
+                  }}
+                />
+              </label>
+              <label>
+                Application Password
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={auth.password}
+                  onChange={(e) => {
+                    disconnect();
+                    login({ ...auth, password: e.target.value });
+                  }}
+                />
+              </label>
+            </>
+          ) : (
+            <p>Simulated WordPress. No external requests.</p>
+          )}
+          <div className="row">
+            <Button
+              variant={catalog ? "outline" : "default"}
+              disabled={auth.mode === "demo" && !queue.demo}
+              onClick={() =>
+                execute(async () => {
+                  disconnect();
+                  connect(await request<Catalog>(root + "/connect", auth));
+                })
+              }
+            >
+              Check connection
+            </Button>
+            {catalog && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  disconnect();
+                  login({ ...auth, user: "", password: "" });
+                }}
+              >
+                Disconnect
+              </Button>
+            )}
+          </div>
+          {placement}
+        </>
+      )}
+    </section>
+  );
+  // The connection for one channel sits next to the item that needs it.
+  const panel = (channel?: string) => {
+    if (channel === "WordPress") return wordpress || staging;
+    if (channel === "Facebook") return facebook;
+    const key = networkFor(channel);
+    return key ? simulator(key) : null;
+  };
+  const connected =
+    networkIds.filter((n) => queue?.[n]?.connected).length +
+    (social?.page ? 1 : 0) +
+    (catalog ? 1 : 0);
+  const fb = row?.snapshot.facebook;
+  const check =
+    row && owner
+      ? deliveryGuidance({
+          status: row.delivery?.status,
+          overdue: stale(row.delivery, row.updated_at),
+          approved: row.state === "approved",
+          unresolved: open.length,
+          bound: !!(target || bound || fb),
+          simulated: !!(demo || bound || fb?.simulated),
+          connected: target
+            ? target.site === catalog?.site
+            : fb
+              ? fb.id === social?.page?.id &&
+                fb.simulated === social.page.simulated
+              : !!(
+                  account &&
+                  account.connected &&
+                  account.handle === approvedHandle
+                ),
+          enabled: target
+            ? own
+              ? own.live
+              : demo
+                ? !!queue?.demo
+                : !!queue?.staging
+            : fb
+              ? !!(fb.simulated || social?.enabled)
+              : !!bound,
+          draftOnly: !!(target && !own && !demo && !queue?.stagingPublish),
+        })
+      : null;
+  const needsPanel =
+    row?.state === "approved" &&
+    row.snapshot.item.channel !== item?.channel &&
+    !["published", "sending"].includes(row.delivery?.status ?? "") &&
+    ((bound && (!account?.connected || account.handle !== approvedHandle)) ||
+      (target && catalog?.site !== target.site) ||
+      (row.snapshot.facebook && social?.page?.id !== row.snapshot.facebook.id));
   return (
-    <main className="planner reviews">
-      <a href="/workspace">Workspace</a> /{" "}
-      <a href={"/workspace/calendar/" + wid}>Calendar</a>
-      {queue && queue.role !== "editor" && (
-        <>
-          {" "}
-          / <a href={"/workspace/portal/" + wid}>Client portal</a>
-        </>
-      )}
-      {campaign && (
-        <>
-          {" "}
-          /{" "}
-          <a href={"/workspace/studio/" + wid + "/" + campaign}>
-            Back to Studio
-          </a>
-        </>
-      )}
-      <p className="tag">Review &amp; WordPress</p>
-      <h1>Approval queue</h1>
+    <main className="page">
+      <PageHead
+        title="Approval queue"
+        actions={
+          <>
+            {campaign && (
+              <Link
+                className="btn-link"
+                href={"/workspace/studio/" + wid + "/" + campaign}
+              >
+                <ArrowLeft size={16} aria-hidden />
+                Back to Studio
+              </Link>
+            )}
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => execute(refresh)}
+            >
+              <RefreshCw aria-hidden />
+              Refresh queue
+            </Button>
+          </>
+        }
+      >
+        Read the exact version that will be sent, then approve it or ask for
+        changes.
+      </PageHead>
       {message && (
-        <p role="alert" className="notice">
+        <p
+          role={banner.good ? "status" : "alert"}
+          className={"banner pinned" + (banner.good ? "" : " bad")}
+        >
           {message}
         </p>
       )}
-      <fieldset disabled={busy}>
-        <div className="tools">
-          <Button variant="outline" onClick={() => execute(refresh)}>
-            Refresh queue
-          </Button>
-          <span>
-            {rows.filter((r) => r.state === "in_review").length} awaiting review
-          </span>
-        </div>
-        <div className="layout">
-          <div>
-            {queue?.linkedin && (
-              <LinkedIn account={queue.linkedin} run={runChannel("linkedin")} />
-            )}
-            {queue?.google && (
-              <GoogleBusiness
-                account={queue.google}
-                run={runChannel("google")}
-              />
-            )}
-            {queue?.threads && (
-              <Threads account={queue.threads} run={runChannel("threads")} />
-            )}
-            {queue?.pinterest && (
-              <Pinterest
-                account={queue.pinterest}
-                run={runChannel("pinterest")}
-              />
-            )}
-            {queue?.instagram && (
-              <Instagram
-                account={queue.instagram}
-                run={runChannel("instagram")}
-              />
-            )}
-            {owner && social && (
-              <Facebook
-                wid={wid}
-                campaign={campaign}
-                slot={slot}
-                value={social}
-                run={execute}
-                refresh={refresh}
-              />
-            )}
-            {owner && queue && (
-              <section className="box">
-                <h2>WordPress staging</h2>
-                <label>
-                  Connection
-                  <select
-                    value={auth.mode}
-                    onChange={(e) => {
-                      disconnect();
-                      login({
-                        mode: e.target.value as Auth["mode"],
-                        user: "",
-                        password: "",
-                      });
-                    }}
-                  >
-                    <option value="demo" disabled={!queue.demo}>
-                      Local simulation
-                    </option>
-                    <option value="staging" disabled={!queue.staging}>
-                      Authorized staging
-                    </option>
-                  </select>
-                </label>
-                {auth.mode === "staging" ? (
-                  <>
-                    <p>{queue.staging}</p>
-                    <label>
-                      Dedicated username
-                      <input
-                        autoComplete="off"
-                        value={auth.user}
-                        onChange={(e) => {
-                          disconnect();
-                          login({ ...auth, user: e.target.value });
-                        }}
-                      />
-                    </label>
-                    <label>
-                      Application Password
-                      <input
-                        type="password"
-                        autoComplete="new-password"
-                        value={auth.password}
-                        onChange={(e) => {
-                          disconnect();
-                          login({ ...auth, password: e.target.value });
-                        }}
-                      />
-                    </label>
-                  </>
-                ) : (
-                  <p>Simulated WordPress. No external requests.</p>
-                )}
-                <div className="tools">
-                  <Button
-                    disabled={auth.mode === "demo" && !queue.demo}
-                    onClick={() =>
-                      execute(async () => {
-                        disconnect();
-                        connect(
-                          await request<Catalog>(root + "/connect", auth),
-                        );
-                      })
-                    }
-                  >
-                    Check connection
-                  </Button>
-                  {catalog && (
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        disconnect();
-                        login({ ...auth, user: "", password: "" });
-                      }}
-                    >
-                      Disconnect
-                    </Button>
-                  )}
-                </div>
-                {catalog && (
-                  <>
-                    <p>
-                      Author {catalog.author.name} / Publish{" "}
-                      {catalog.publish ? "yes" : "no"} / Upload{" "}
-                      {catalog.upload ? "yes" : "no"}
-                    </p>
-                    <label>
-                      Category
-                      <select
-                        value={cat}
-                        onChange={(e) => category(e.target.value)}
-                      >
-                        <option value="">Site default</option>
-                        {catalog.categories.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Tag
-                      <select
-                        value={tag}
-                        onChange={(e) => label(e.target.value)}
-                      >
-                        <option value="">None</option>
-                        {catalog.tags.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </>
-                )}
-              </section>
-            )}
-            {item && version && (
-              <section className="box">
-                <h2>Submit version {version.revision}</h2>
-                <label>
-                  Selected item
-                  <select
-                    value={slot}
-                    onChange={(e) => pick(Number(e.target.value))}
-                  >
-                    {version.snapshot.items.map((v, i) => (
-                      <option key={i} value={i}>
-                        {v.channel} / {v.date}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {owner && (
-                  <label>
-                    Assign reviewer
-                    <select
-                      value={reviewer}
-                      onChange={(e) => assign(e.target.value)}
-                    >
-                      <option value="">Workspace owner</option>
-                      {queue?.reviewers.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.email}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                <p>
-                  {item.channel === "WordPress" && catalog
-                    ? catalog.site
-                    : item.channel === "Facebook" && social?.page
-                      ? social.page.name + " / " + social.page.id
-                      : owner
-                        ? useDemo
-                          ? "Local simulation @" + destination
-                          : item.channel !== "WordPress"
-                            ? "Caption export only"
-                            : "HTML export only"
-                        : "Goes to the workspace reviewer. A connected Page or earlier destination is kept."}
-                </p>
-                {owner && article >= 0 && (
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={linked}
-                      onChange={(e) => link(e.target.checked)}
-                    />{" "}
-                    Link to the WordPress article once it is published
-                  </label>
-                )}
-                {selectedProfile?.connected && (
-                  <label>
-                    {item.channel} destination
-                    <select
-                      value={useDemo ? destination : ""}
-                      onChange={(e) => setDestination(e.target.value)}
-                    >
-                      <option value="">Export only</option>
-                      <option value={selectedProfile.handle!}>
-                        Simulate @{selectedProfile.handle}
-                      </option>
-                    </select>
-                  </label>
-                )}
-                {problem && <p role="alert">{problem}</p>}
-                <Button disabled={!!problem} onClick={submit}>
-                  Submit selected
-                </Button>
-              </section>
-            )}
-            <section className="box">
-              <h2>Review history</h2>
-              {!rows.length && <p>Submit a saved item from Content Studio.</p>}
-              {rows.map((r) => (
-                <button
-                  key={r.id}
-                  className="entry"
-                  aria-pressed={r.id === row?.id}
-                  onClick={() => choose(r.id)}
-                >
-                  {r.snapshot.item.channel} / v{r.revision} / {r.state}
-                  <br />
-                  {r.snapshot.item.title}
-                </button>
-              ))}
-            </section>
-          </div>
-          {row && (
-            <section className="box">
-              <p className="tag">
-                {row.state} / Version {row.revision} /{" "}
-                {row.snapshot.item.channel}
-              </p>
-              <h2>{row.snapshot.item.title}</h2>
-              <p>
-                {row.snapshot.item.date} {row.snapshot.time}{" "}
-                {row.snapshot.timezone}
-              </p>
-              <p>
-                {target
-                  ? target.site +
-                    " / " +
-                    target.author.name +
-                    " / " +
-                    (target.category?.name ?? "Default category") +
-                    " / " +
-                    (target.tag?.name ?? "No tag")
-                  : row.snapshot.facebook
-                    ? "Facebook / " +
-                      row.snapshot.facebook.name +
-                      " / " +
-                      row.snapshot.facebook.id
-                    : (demoName(row.snapshot) ?? "Export only")}
-              </p>
-              <small>Snapshot {row.hash}</small>
-              {row.snapshot.item.graphic && (
-                <img
-                  src={root + "/" + row.id + "/image"}
-                  alt={row.snapshot.item.graphic.alt}
-                />
-              )}
-              <p>
-                <strong>Slug</strong> {row.snapshot.item.slug}
-              </p>
-              {row.snapshot.item.graphic && (
-                <p>Image alt text: {row.snapshot.item.graphic.alt}</p>
-              )}
-              {!row.snapshot.facebook && (
-                <>
-                  <p>{row.snapshot.item.excerpt}</p>
-                  <div
-                    className="prose"
-                    dangerouslySetInnerHTML={{
-                      __html: html(row.snapshot.item),
-                    }}
-                  />
-                </>
-              )}
-              <a
-                download={row.snapshot.item.slug + ".html"}
-                href={
-                  "data:text/html;charset=utf-8," +
-                  encodeURIComponent(exportHtml(row.snapshot.item))
-                }
+      {!queue ? (
+        !message && <Loading rows={2} />
+      ) : (
+        <fieldset disabled={busy}>
+          {owner && (
+            <div className="segments mb-4">
+              <button
+                aria-pressed={view === "queue"}
+                onClick={() => setView("queue")}
               >
-                Export HTML
-              </a>
-              {row.state === "in_review" && (
-                <>
-                  <h3>Comments</h3>
-                  {row.history
-                    .filter((e) => e.action === "comment" && !e.parent)
-                    .map((e) => (
-                      <article className="week" key={e.id}>
-                        <strong>{e.text}</strong>
-                        {row.history
-                          .filter(
-                            (v) => v.action === "comment" && v.parent === e.id,
-                          )
-                          .map((v) => (
-                            <p key={v.id}>{v.text}</p>
-                          ))}
-                        {open.includes(e) ? (
-                          <div className="tools">
-                            <Button
-                              variant="outline"
-                              onClick={() => reply(e.id)}
-                            >
-                              Reply
-                            </Button>
-                            <Button onClick={() => act(row, "resolve", e.id)}>
-                              Resolve
-                            </Button>
-                          </div>
-                        ) : (
-                          " (resolved)"
-                        )}
-                      </article>
-                    ))}
-                  <label>
-                    {thread ? "Thread reply" : "Review comment"}
-                    <textarea
-                      maxLength={1200}
-                      value={note}
-                      onChange={(e) => comment(e.target.value)}
-                    />
-                  </label>
-                  <Button
-                    disabled={!note.trim()}
-                    onClick={() => act(row, "comment", thread || undefined)}
-                  >
-                    Add comment
-                  </Button>
-                  {assigned && (
-                    <div className="tools">
-                      <Button
-                        disabled={!!open.length}
-                        onClick={() => act(row, "approve")}
-                      >
-                        Approve selected
-                      </Button>
-                      <Button
-                        variant="outline"
-                        onClick={() => act(row, "changes_requested")}
-                      >
-                        Request changes
-                      </Button>
-                      <Button
-                        variant="outline"
-                        onClick={() => act(row, "reject")}
-                      >
-                        Reject
-                      </Button>
-                    </div>
-                  )}
-                </>
-              )}
-              {row.snapshot.item.channel !== "WordPress" && (
-                <a
-                  className="block mt-3"
-                  download={row.snapshot.item.slug + ".txt"}
-                  href={
-                    "data:text/plain;charset=utf-8," +
-                    encodeURIComponent(
-                      (row.snapshot.item.channel === "Pinterest"
-                        ? row.snapshot.item.title + "\n\n"
-                        : "") +
-                        row.snapshot.item.blocks.content
-                          .map((p) => p.content[0]?.text)
-                          .join("\n\n") +
-                        "\n\n" +
-                        row.snapshot.item.cta,
-                    )
+                <ListChecks aria-hidden />
+                Review queue
+              </button>
+              <button
+                aria-pressed={view === "channels"}
+                onClick={() => setView("channels")}
+              >
+                <Plug aria-hidden />
+                Channels
+              </button>
+            </div>
+          )}
+          {view === "channels" ? (
+            <>
+              <p className="lead mb-4">
+                {connected
+                  ? connected + " connected. "
+                  : "Nothing is connected yet. "}
+                Connect a channel here once. Each approved post keeps the
+                account it was approved for.
+              </p>
+              <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+                {facebook}
+                {wordpress || staging}
+                {networkIds.map(simulator)}
+              </div>
+            </>
+          ) : (
+            <>
+              {item && version && (
+                <div
+                  className={
+                    "mb-5 cols" + (panel(item.channel) ? " halves" : "")
                   }
                 >
-                  Export caption
-                </a>
-              )}
-              {bound && approvedHandle && (
-                <div className="week">
-                  <h3>
-                    {channelLabel} demo @{approvedHandle}
-                  </h3>
-                  {bound === "google" && (
-                    <p>
-                      Learn more button opens{" "}
-                      <code className="break-all">{row.snapshot.item.cta}</code>
-                    </p>
-                  )}
-                  {bound === "pinterest" && (
-                    <p>
-                      Pin opens{" "}
-                      <code className="break-all">{row.snapshot.item.cta}</code>
-                    </p>
-                  )}
-                  {receipt && <p>Simulated receipt {receipt.media}</p>}
-                  {account &&
-                    (!account.connected || account.handle !== approvedHandle ? (
-                      <p>Reconnect the approved demo account.</p>
-                    ) : receipt ? (
-                      <Button onClick={() => runChannel(bound)("verify")}>
-                        Verify {channelLabel} receipt
-                      </Button>
-                    ) : (
-                      row.state === "approved" && (
-                        <Button onClick={() => runChannel(bound)("publish")}>
-                          Simulate {channelLabel} post
-                        </Button>
-                      )
-                    ))}
-                </div>
-              )}
-              {row.snapshot.facebook && (
-                <>
-                  <div className="week">
-                    <strong>
-                      {row.snapshot.facebook.simulated
-                        ? "Simulated Facebook"
-                        : "Facebook test Page"}{" "}
-                      /{" "}
-                      {row.snapshot.item.graphic
-                        ? "Single photo"
-                        : "Text and link"}
-                    </strong>
-                    <p style={{ whiteSpace: "pre-wrap" }}>
-                      {row.snapshot.item.blocks.content
-                        .map((p) => p.content[0]?.text)
-                        .join("\n\n")}
-                    </p>
-                    <p>
-                      {row.snapshot.article
-                        ? "Links to the published address of: " +
-                          row.snapshot.article.title
-                        : row.snapshot.item.cta}
-                    </p>
-                  </div>
-                  {owner &&
-                    row.state === "approved" &&
-                    (!row.delivery || row.delivery.status === "paused") &&
-                    (row.snapshot.facebook.simulated || social?.enabled) &&
-                    (social?.page?.id === row.snapshot.facebook.id &&
-                    social.page.simulated ===
-                      row.snapshot.facebook.simulated ? (
-                      <Button
-                        onClick={() =>
-                          execute(async () => {
-                            await request(root + "/facebook", {
-                              id: row.id,
-                              version: row.version,
-                              page: social.page?.id,
-                            });
-                            await refresh();
-                          })
-                        }
+                  <section className="card stack">
+                    <h2>
+                      <Send aria-hidden />
+                      Submit version {version.revision}
+                    </h2>
+                    <label>
+                      Selected item
+                      <select
+                        value={slot}
+                        onChange={(e) => pick(Number(e.target.value))}
                       >
-                        {social.page.simulated
-                          ? "Simulate Facebook send"
-                          : "Send once to test Page"}
-                      </Button>
-                    ) : (
-                      <p>Wrong account. Reconnect the approved Page.</p>
-                    ))}
-                  {row.delivery?.receipt && (
-                    <article className="week">
-                      <h3>
-                        {row.delivery.receipt.simulated
-                          ? "Simulated receipt"
-                          : "Facebook receipt"}
-                      </h3>
-                      <p>
-                        {row.delivery.receipt.remoteId} /{" "}
-                        {row.delivery.receipt.kind} / {row.delivery.receipt.at}
-                      </p>
-                      {row.delivery.receipt.permalink && (
-                        <a
-                          href={row.delivery.receipt.permalink}
-                          target="_blank"
-                          rel="noreferrer"
+                        {version.snapshot.items.map((v, i) => (
+                          <option key={i} value={i}>
+                            {v.channel}, {when(v.date)}: {v.title}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {owner && (
+                      <label>
+                        Assign reviewer
+                        <select
+                          value={reviewer}
+                          onChange={(e) => assign(e.target.value)}
                         >
-                          Verify on Facebook
-                        </a>
-                      )}
-                      <a
-                        download="facebook-receipt.json"
-                        href={
-                          "data:application/json;charset=utf-8," +
-                          encodeURIComponent(
-                            JSON.stringify(row.delivery.receipt, null, 2),
-                          )
-                        }
-                      >
-                        Export receipt
-                      </a>
-                    </article>
-                  )}
-                </>
-              )}
-              {row.delivery && !row.snapshot.facebook && !approvedHandle && (
-                <p role="status">
-                  {demo ? "Simulation" : "Staging"} / {row.delivery.status}{" "}
-                  {row.delivery.reason}
-                </p>
-              )}
-              {row.snapshot.facebook && row.delivery?.reason && (
-                <p role="alert">{row.delivery.reason}</p>
-              )}
-              {row.delivery?.status === "sending" && (
-                <div className="week">
-                  <p role="status">
-                    Delivery in progress. Refresh the queue in a few minutes.
-                  </p>
-                  {owner && stale(row.delivery, row.updated_at) && (
-                    <>
-                      <p>
-                        This delivery stopped responding. Releasing it never
-                        resends.
+                          <option value="">Workspace owner</option>
+                          {queue.reviewers.map((r) => (
+                            <option key={r.id} value={r.id}>
+                              {r.email}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {selectedProfile?.connected && (
+                      <label>
+                        {item.channel} destination
+                        <select
+                          value={useDemo ? destination : ""}
+                          onChange={(e) => setDestination(e.target.value)}
+                        >
+                          <option value="">Export only</option>
+                          <option value={selectedProfile.handle!}>
+                            Simulate @{selectedProfile.handle}
+                          </option>
+                        </select>
+                      </label>
+                    )}
+                    {owner && article >= 0 && (
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={linked}
+                          onChange={(e) => link(e.target.checked)}
+                        />
+                        Link to the WordPress article once it is published
+                      </label>
+                    )}
+                    {problem && (
+                      <p role="alert" className="banner warn">
+                        {problem}
                       </p>
-                      <Button onClick={() => settle(row, "release")}>
-                        Release stuck delivery
+                    )}
+                    <div className="row">
+                      <Button disabled={!!problem} onClick={submit}>
+                        Submit selected
                       </Button>
-                    </>
-                  )}
-                </div>
-              )}
-              {owner &&
-                row.snapshot.facebook &&
-                row.delivery?.status === "uncertain" && (
-                  <div className="week">
-                    <p>
-                      Open {row.snapshot.facebook.name} on Facebook and look for
-                      this post, including recent activity. Then record what you
-                      found.
-                    </p>
-                    <div className="tools">
-                      <Button
-                        variant="outline"
-                        onClick={() => settle(row, "not_sent")}
-                      >
-                        Not on the Page
-                      </Button>
-                      <Button
-                        variant="outline"
-                        onClick={() => settle(row, "sent")}
-                      >
-                        Found on the Page
-                      </Button>
+                      <span className="hint">
+                        {item.channel === "WordPress" && catalog
+                          ? "Goes to " + catalog.site.replace("https://", "")
+                          : item.channel === "Facebook" && social?.page
+                            ? "Goes to " + social.page.name
+                            : owner
+                              ? useDemo
+                                ? "Local simulation @" + destination
+                                : item.channel !== "WordPress"
+                                  ? "Caption export only"
+                                  : "HTML export only"
+                              : "Goes to the workspace reviewer. A connected Page or earlier destination is kept."}
+                      </span>
                     </div>
-                  </div>
-                )}
-              {remote && (
-                <p>
-                  Post #{remote.id} / Revision{" "}
-                  {remote.revisionId ?? remote.revision} / Media #{remote.media}
-                  <br />
-                  {demo ? (
-                    <span>{remote.link} (simulated)</span>
-                  ) : (
-                    <a
-                      href={
-                        target?.site +
-                        "/wp-admin/post.php?post=" +
-                        remote.id +
-                        "&action=edit"
-                      }
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Open staging post
-                    </a>
-                  )}
-                  {!demo && row.delivery?.status === "published" && (
-                    <a href={remote.link}>View permalink</a>
-                  )}
-                </p>
+                  </section>
+                  {panel(item.channel)}
+                </div>
               )}
-              {row.state === "approved" &&
-                !["published", "sending"].includes(
-                  row.delivery?.status ?? "",
-                ) && (
-                  <div className="tools">
-                    {(assigned || owner) && (
-                      <Button
-                        variant="outline"
-                        onClick={() => act(row, "revoke")}
-                      >
-                        Revoke approval
-                      </Button>
-                    )}
-                    {owner &&
-                      target &&
-                      (!row.delivery ||
-                        ["draft", "paused"].includes(row.delivery.status)) &&
-                      (catalog?.site === target.site ? (
-                        <Button
-                          onClick={() => act(row, remote ? "publish" : "draft")}
-                        >
-                          {demo ? "Simulate " : ""}
-                          {remote
-                            ? "Publish on staging"
-                            : "Create staging draft"}
-                        </Button>
-                      ) : (
-                        <p>Check the reviewed connection before delivery.</p>
-                      ))}
-                  </div>
-                )}
-              {demo && remote && (
-                <details>
-                  <summary>Open simulated staging post</summary>
-                  <article>
-                    <h3>{row.snapshot.item.title}</h3>
-                    {row.snapshot.item.graphic && (
-                      <img
-                        src={root + "/" + row.id + "/image"}
-                        alt={row.snapshot.item.graphic.alt}
-                      />
-                    )}
-                    <div
-                      className="prose"
-                      dangerouslySetInnerHTML={{
-                        __html: html(row.snapshot.item),
-                      }}
-                    />
-                  </article>
-                </details>
-              )}
-              <details>
-                <summary>Activity history</summary>
-                {row.history.map((e) => (
-                  <p key={e.id}>
-                    {new Date(e.at).toLocaleString()} / {e.action} / {e.actor}{" "}
-                    {e.text}
+              {!row ? (
+                <Empty title="Nothing to review yet">
+                  <p>
+                    Submit a saved item from Content Studio. It will wait here
+                    until the reviewer decides.
                   </p>
-                ))}
-              </details>
-            </section>
+                  {!campaign && queue.role !== "reviewer" && (
+                    <Link
+                      className="btn-link primary"
+                      href={"/workspace/studio/" + wid}
+                    >
+                      Go to Content Studio
+                    </Link>
+                  )}
+                </Empty>
+              ) : (
+                <div className="cols aside-main">
+                  <section className="card stack sticky" aria-label="Reviews">
+                    <div className="row between">
+                      <h2>Reviews</h2>
+                      <span className="meta">
+                        {rows.filter((r) => r.state === "in_review").length}{" "}
+                        awaiting review
+                      </span>
+                    </div>
+                    {(rows.length > 1 || filter || channel) && (
+                      <div className="filters">
+                        <input
+                          type="search"
+                          aria-label="Search reviews"
+                          placeholder="Search by title"
+                          value={query}
+                          onChange={(e) => search(e.target.value)}
+                        />
+                        <select
+                          aria-label="Filter by status"
+                          value={filter}
+                          onChange={(e) => setFilter(e.target.value)}
+                        >
+                          <option value="">All statuses</option>
+                          {options(rows.map(progress), filter).map((s) => (
+                            <option key={s} value={s}>
+                              {stateName(s)}
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          aria-label="Filter by channel"
+                          value={channel}
+                          onChange={(e) => setChannel(e.target.value)}
+                        >
+                          <option value="">All channels</option>
+                          {options(
+                            rows.map((r) => r.snapshot.item.channel),
+                            channel,
+                          ).map((c) => (
+                            <option key={c}>{c}</option>
+                          ))}
+                        </select>
+                        <select
+                          aria-label="Sort reviews"
+                          value={sort}
+                          onChange={(e) => setSort(e.target.value)}
+                        >
+                          <option value="recent">Newest first</option>
+                          <option value="planned">Planned date</option>
+                        </select>
+                        {(filter || channel || words) && (
+                          <button className="link text-sm" onClick={reset}>
+                            Reset filters
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    <div className="-mx-2">
+                      {shown.slice(0, limit).map((r) => (
+                        <button
+                          key={r.id}
+                          className="item"
+                          aria-pressed={r.id === row.id}
+                          onClick={() => {
+                            choose(r.id);
+                            reveal();
+                          }}
+                        >
+                          <ChannelIcon name={r.snapshot.item.channel} />
+                          <span>
+                            <b>{r.snapshot.item.title}</b>{" "}
+                            <small className="mb-1">
+                              {r.snapshot.item.channel}, version {r.revision}
+                            </small>{" "}
+                            <Pill state={progress(r)} />
+                          </span>
+                        </button>
+                      ))}
+                      {!shown.length && (
+                        <p className="p-3">No post matches these filters.</p>
+                      )}
+                      {shown.length > limit && (
+                        <Button
+                          variant="ghost"
+                          className="w-full"
+                          onClick={() => extend(limit + 20)}
+                        >
+                          Show {Math.min(20, shown.length - limit)} more
+                        </Button>
+                      )}
+                    </div>
+                  </section>
+                  <div id="detail" className="stack">
+                    <section className="card stack">
+                      <div className="row between">
+                        <span className="flex items-center gap-2.5 text-sm font-semibold">
+                          <ChannelIcon name={row.snapshot.item.channel} />
+                          {row.snapshot.item.channel}
+                        </span>
+                        <Pill state={progress(row)} />
+                      </div>
+                      <h2 className="text-xl!">{row.snapshot.item.title}</h2>
+                      <dl className="facts">
+                        <div>
+                          <dt>Planned for</dt>
+                          <dd>
+                            {when(
+                              row.snapshot.item.date + "T" + row.snapshot.time,
+                            )}{" "}
+                            <span className="font-normal">
+                              {zone(row.snapshot.timezone)}
+                            </span>
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Goes to</dt>
+                          <dd>{place}</dd>
+                        </div>
+                        <div>
+                          <dt>Draft version</dt>
+                          <dd>{row.revision}</dd>
+                        </div>
+                      </dl>
+                      {check && (
+                        <section
+                          aria-label="Delivery check"
+                          className="inset stack tight"
+                        >
+                          <div className="row between">
+                            <h3>Delivery check</h3>
+                            <Pill>{check.route}</Pill>
+                          </div>
+                          {(row.delivery?.status !== "sending" ||
+                            stale(row.delivery, row.updated_at)) && (
+                            <p>{check.step}</p>
+                          )}
+                        </section>
+                      )}
+                      {bound && approvedHandle && (
+                        <div className="inset stack tight">
+                          <h3>
+                            {channelLabel} demo @{approvedHandle}
+                          </h3>
+                          {receipt && <p>Simulated receipt {receipt.media}</p>}
+                          {account &&
+                            (!account.connected ||
+                            account.handle !== approvedHandle ? (
+                              <p>Reconnect the approved demo account.</p>
+                            ) : receipt ? (
+                              <Button
+                                className="justify-self-start"
+                                onClick={() => runChannel(bound)("verify")}
+                              >
+                                Verify {channelLabel} receipt
+                              </Button>
+                            ) : (
+                              row.state === "approved" && (
+                                <Button
+                                  className="justify-self-start"
+                                  onClick={() => runChannel(bound)("publish")}
+                                >
+                                  Simulate {channelLabel} post
+                                </Button>
+                              )
+                            ))}
+                          {row.state === "in_review" && (
+                            <p>You can simulate the post after approval.</p>
+                          )}
+                        </div>
+                      )}
+                      {row.snapshot.facebook && (
+                        <>
+                          {owner &&
+                            row.state === "approved" &&
+                            (!row.delivery ||
+                              row.delivery.status === "paused") &&
+                            (row.snapshot.facebook.simulated ||
+                              social?.enabled) &&
+                            (social?.page?.id === row.snapshot.facebook.id &&
+                            social.page.simulated ===
+                              row.snapshot.facebook.simulated ? (
+                              <Button
+                                className="justify-self-start"
+                                onClick={() =>
+                                  execute(async () => {
+                                    await request(root + "/facebook", {
+                                      id: row.id,
+                                      version: row.version,
+                                      page: social.page?.id,
+                                    });
+                                    await refresh();
+                                  })
+                                }
+                              >
+                                {social.page.simulated
+                                  ? "Simulate Facebook send"
+                                  : "Send once to test Page"}
+                              </Button>
+                            ) : (
+                              <p className="banner warn">
+                                Wrong account. Reconnect the approved Page.
+                              </p>
+                            ))}
+                          {row.delivery?.receipt && (
+                            <div className="inset stack tight">
+                              <h3>
+                                {row.delivery.receipt.simulated
+                                  ? "Simulated receipt"
+                                  : "Facebook receipt"}
+                              </h3>
+                              <p>
+                                {row.delivery.receipt.kind === "photo"
+                                  ? "Photo"
+                                  : "Link"}{" "}
+                                post, {when(row.delivery.receipt.at)}. ID{" "}
+                                {row.delivery.receipt.remoteId}
+                              </p>
+                              {row.delivery.receipt.checkedAt && (
+                                <p role="status">
+                                  {row.delivery.receipt.simulated
+                                    ? "Simulation checked"
+                                    : "Post ID verified"}{" "}
+                                  · {when(row.delivery.receipt.checkedAt)}
+                                </p>
+                              )}
+                              <div className="row gap-4!">
+                                {owner && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() =>
+                                      execute(async () => {
+                                        await request(
+                                          root + "/facebook/verify",
+                                          { id: row.id, version: row.version },
+                                        );
+                                        await refresh();
+                                        choose(row.id);
+                                      })
+                                    }
+                                  >
+                                    {row.delivery.receipt.simulated
+                                      ? "Check simulated receipt"
+                                      : "Recheck Facebook receipt"}
+                                  </Button>
+                                )}
+                                {row.delivery.receipt.permalink && (
+                                  <a
+                                    className="link text-sm"
+                                    href={row.delivery.receipt.permalink}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                  >
+                                    Verify on Facebook
+                                  </a>
+                                )}
+                                <a
+                                  className="link text-sm"
+                                  download="facebook-receipt.json"
+                                  href={
+                                    "data:application/json;charset=utf-8," +
+                                    encodeURIComponent(
+                                      JSON.stringify(
+                                        row.delivery.receipt,
+                                        null,
+                                        2,
+                                      ),
+                                    )
+                                  }
+                                >
+                                  Export receipt
+                                </a>
+                              </div>
+                            </div>
+                          )}
+                        </>
+                      )}
+                      {row.delivery &&
+                        !row.snapshot.facebook &&
+                        !approvedHandle && (
+                          <p role="status" className="banner">
+                            {demo ? "Simulated in WordPress" : "WordPress"}:{" "}
+                            {stateName(row.delivery.status)}.{" "}
+                            {row.delivery.reason}
+                          </p>
+                        )}
+                      {row.snapshot.facebook && row.delivery?.reason && (
+                        <p role="alert" className="banner warn">
+                          {row.delivery.reason}
+                        </p>
+                      )}
+                      {row.delivery?.status === "sending" && (
+                        <div className="inset stack tight">
+                          <p role="status">
+                            {stale(row.delivery, row.updated_at)
+                              ? "Delivery confirmation is overdue."
+                              : "Delivery in progress. Wait for the receipt and refresh the queue in a few minutes."}
+                          </p>
+                          {owner && stale(row.delivery, row.updated_at) && (
+                            <>
+                              <p>
+                                This delivery stopped responding. Releasing it
+                                never resends.
+                              </p>
+                              <Button
+                                className="justify-self-start"
+                                onClick={() => settle(row, "release")}
+                              >
+                                Release stuck delivery
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      )}
+                      {owner &&
+                        row.snapshot.facebook &&
+                        row.delivery?.status === "uncertain" && (
+                          <div className="inset stack tight">
+                            <p>
+                              Open {row.snapshot.facebook.name} on Facebook and
+                              look for this post, including recent activity.
+                              Then record what you found.
+                            </p>
+                            <div className="row">
+                              <Button
+                                variant="outline"
+                                onClick={() => settle(row, "not_sent")}
+                              >
+                                Not on the Page
+                              </Button>
+                              <Button
+                                variant="outline"
+                                onClick={() => settle(row, "sent")}
+                              >
+                                Found on the Page
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      {owner &&
+                        target &&
+                        !remote &&
+                        ["uncertain", "conflict"].includes(
+                          row.delivery?.status ?? "",
+                        ) && (
+                          <div className="inset stack tight">
+                            <p>
+                              Look in WordPress under Posts, including Trash.
+                              Move any copy of this draft to Trash, then record
+                              that none is left. You can try again afterwards.
+                            </p>
+                            <Button
+                              variant="outline"
+                              className="justify-self-start"
+                              onClick={() => settle(row, "not_sent")}
+                            >
+                              No draft in WordPress
+                            </Button>
+                          </div>
+                        )}
+                      {remote && (
+                        <div className="inset stack tight">
+                          <h3>WordPress post #{remote.id}</h3>
+                          {owner &&
+                            target &&
+                            ["uncertain", "conflict"].includes(
+                              row.delivery?.status ?? "",
+                            ) && (
+                              <>
+                                <p>
+                                  Compare the saved ID and approved content with
+                                  WordPress. This check only reads the post. A
+                                  recovered draft stays unsent.
+                                </p>
+                                <Button
+                                  variant="outline"
+                                  onClick={() =>
+                                    execute(async () => {
+                                      await request(
+                                        root + "/wordpress/inspect",
+                                        {
+                                          id: row.id,
+                                          version: row.version,
+                                          auth,
+                                        },
+                                      );
+                                      await refresh();
+                                      choose(row.id);
+                                    })
+                                  }
+                                >
+                                  {demo
+                                    ? "Simulate WordPress check"
+                                    : "Verify WordPress post"}
+                                </Button>
+                              </>
+                            )}
+                          <p>
+                            Revision {remote.revisionId ?? remote.revision}
+                            {remote.media
+                              ? ", image #" + remote.media
+                              : ", no image"}
+                          </p>
+                          {demo ? (
+                            <p className="break-all">
+                              {remote.link} (simulated)
+                            </p>
+                          ) : (
+                            <a
+                              className="link text-sm"
+                              href={
+                                target?.site +
+                                "/wp-admin/post.php?post=" +
+                                remote.id +
+                                "&action=edit"
+                              }
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              Open in WordPress
+                            </a>
+                          )}
+                          {!demo && row.delivery?.status === "published" && (
+                            <a className="link text-sm" href={remote.link}>
+                              View permalink
+                            </a>
+                          )}
+                        </div>
+                      )}
+                      {row.state === "approved" &&
+                        !["published", "sending"].includes(
+                          row.delivery?.status ?? "",
+                        ) && (
+                          <div className="row">
+                            {owner &&
+                              target &&
+                              (!row.delivery ||
+                                ["draft", "paused"].includes(
+                                  row.delivery.status,
+                                )) &&
+                              (own && !own.live ? (
+                                <p>Publishing is turned off on this server.</p>
+                              ) : remote &&
+                                !demo &&
+                                !own &&
+                                !queue.stagingPublish ? (
+                                <p>
+                                  Draft only. Review and publish it in WordPress
+                                  yourself.
+                                </p>
+                              ) : catalog?.site === target.site ? (
+                                <Button
+                                  onClick={() =>
+                                    act(row, remote ? "publish" : "draft")
+                                  }
+                                >
+                                  {demo ? "Simulate " : ""}
+                                  {remote
+                                    ? own
+                                      ? "Publish now"
+                                      : "Publish on staging"
+                                    : own
+                                      ? "Create WordPress draft"
+                                      : "Create staging draft"}
+                                </Button>
+                              ) : (
+                                <p>
+                                  Check the reviewed connection before delivery.
+                                </p>
+                              ))}
+                            {(assigned || owner) && (
+                              <Button
+                                variant="outline"
+                                onClick={() => act(row, "revoke")}
+                              >
+                                Revoke approval
+                              </Button>
+                            )}
+                          </div>
+                        )}
+                    </section>
+                    {needsPanel && panel(row.snapshot.item.channel)}
+                    <section className="card stack">
+                      <div className="row between">
+                        <h2>Exact content</h2>
+                        <span className="row gap-4!">
+                          <a
+                            className="link text-sm"
+                            download={row.snapshot.item.slug + ".html"}
+                            href={
+                              "data:text/html;charset=utf-8," +
+                              encodeURIComponent(exportHtml(row.snapshot.item))
+                            }
+                          >
+                            Export HTML
+                          </a>
+                          {row.snapshot.item.channel !== "WordPress" && (
+                            <a
+                              className="link text-sm"
+                              download={row.snapshot.item.slug + ".txt"}
+                              href={
+                                "data:text/plain;charset=utf-8," +
+                                encodeURIComponent(
+                                  (row.snapshot.item.channel === "Pinterest"
+                                    ? row.snapshot.item.title + "\n\n"
+                                    : "") +
+                                    caption +
+                                    "\n\n" +
+                                    row.snapshot.item.cta,
+                                )
+                              }
+                            >
+                              Export caption
+                            </a>
+                          )}
+                        </span>
+                      </div>
+                      {row.snapshot.item.graphic && (
+                        <figure>
+                          <img
+                            className="shot max-w-md"
+                            src={root + "/" + row.id + "/image"}
+                            alt={row.snapshot.item.graphic.alt}
+                          />
+                          <figcaption className="hint mt-1.5">
+                            Image alt text: {row.snapshot.item.graphic.alt}
+                          </figcaption>
+                        </figure>
+                      )}
+                      {row.snapshot.item.channel === "WordPress" ? (
+                        <>
+                          <p>{row.snapshot.item.excerpt}</p>
+                          <div
+                            className="prose"
+                            dangerouslySetInnerHTML={{
+                              __html: html(row.snapshot.item),
+                            }}
+                          />
+                        </>
+                      ) : (
+                        <div className="post max-w-xl">
+                          <header>
+                            <span className="avatar" aria-hidden>
+                              {place.replace("@", "").slice(0, 1)}
+                            </span>
+                            <div>
+                              <b>{place}</b>
+                              <small>
+                                {row.snapshot.item.graphic
+                                  ? "Photo post"
+                                  : "Text and link"}
+                              </small>
+                            </div>
+                          </header>
+                          <p className="copy">{caption}</p>
+                          <footer>
+                            {row.snapshot.article ? (
+                              "Links to the published address of: " +
+                              row.snapshot.article.title
+                            ) : (
+                              <>
+                                {bound === "google"
+                                  ? "Learn more button opens "
+                                  : bound === "pinterest"
+                                    ? "Pin opens "
+                                    : "Link "}
+                                <code className="break-all">
+                                  {row.snapshot.item.cta}
+                                </code>
+                              </>
+                            )}
+                          </footer>
+                        </div>
+                      )}
+                      {demo && remote && (
+                        <details className="more">
+                          <summary>Open simulated staging post</summary>
+                          <article className="stack">
+                            <h3>{row.snapshot.item.title}</h3>
+                            {row.snapshot.item.graphic && (
+                              <img
+                                className="shot"
+                                src={root + "/" + row.id + "/image"}
+                                alt={row.snapshot.item.graphic.alt}
+                              />
+                            )}
+                            <div
+                              className="prose"
+                              dangerouslySetInnerHTML={{
+                                __html: html(row.snapshot.item),
+                              }}
+                            />
+                          </article>
+                        </details>
+                      )}
+                      <details className="more">
+                        <summary>Technical details</summary>
+                        <dl className="facts">
+                          <div>
+                            <dt>Slug</dt>
+                            <dd>{row.snapshot.item.slug}</dd>
+                          </div>
+                          {target && (
+                            <>
+                              <div>
+                                <dt>Author</dt>
+                                <dd>{target.author.name}</dd>
+                              </div>
+                              <div>
+                                <dt>Category and tag</dt>
+                                <dd>
+                                  {target.category?.name ?? "Default category"},{" "}
+                                  {target.tag?.name ?? "no tag"}
+                                </dd>
+                              </div>
+                            </>
+                          )}
+                          <div>
+                            <dt>Snapshot</dt>
+                            <dd className="break-all font-normal!">
+                              {row.hash}
+                            </dd>
+                          </div>
+                        </dl>
+                      </details>
+                      <details className="more">
+                        <summary>Activity history</summary>
+                        <div className="divided">
+                          {row.history.map((e) => (
+                            <p key={e.id}>
+                              <strong>{stateName(e.action)}</strong>{" "}
+                              {when(e.at)}
+                              {e.text && (
+                                <span className="block">{e.text}</span>
+                              )}
+                            </p>
+                          ))}
+                        </div>
+                      </details>
+                    </section>
+                    {row.state === "in_review" && (
+                      <section className="card stack">
+                        <h2>Comments</h2>
+                        {row.history
+                          .filter((e) => e.action === "comment" && !e.parent)
+                          .map((e) => (
+                            <article className="inset stack tight" key={e.id}>
+                              <strong className="text-sm">{e.text}</strong>
+                              {row.history
+                                .filter(
+                                  (v) =>
+                                    v.action === "comment" && v.parent === e.id,
+                                )
+                                .map((v) => (
+                                  <p
+                                    key={v.id}
+                                    className="border-l-2 border-border pl-3"
+                                  >
+                                    {v.text}
+                                  </p>
+                                ))}
+                              {open.includes(e) ? (
+                                <div className="row">
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => reply(e.id)}
+                                  >
+                                    Reply
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => act(row, "resolve", e.id)}
+                                  >
+                                    Resolve
+                                  </Button>
+                                </div>
+                              ) : (
+                                <Pill tone="good">Resolved</Pill>
+                              )}
+                            </article>
+                          ))}
+                        <label>
+                          {thread ? "Thread reply" : "Review comment"}
+                          <textarea
+                            maxLength={1200}
+                            value={note}
+                            onChange={(e) => comment(e.target.value)}
+                          />
+                        </label>
+                        <div className="row">
+                          <Button
+                            variant="outline"
+                            disabled={!note.trim()}
+                            onClick={() =>
+                              act(row, "comment", thread || undefined)
+                            }
+                          >
+                            Add comment
+                          </Button>
+                          {thread && (
+                            <Button variant="ghost" onClick={() => reply("")}>
+                              Stop replying
+                            </Button>
+                          )}
+                        </div>
+                        {assigned ? (
+                          <div className="action-bar">
+                            <Button
+                              disabled={!!open.length}
+                              onClick={() => act(row, "approve")}
+                            >
+                              <Check aria-hidden />
+                              Approve selected
+                            </Button>
+                            <Button
+                              variant="outline"
+                              onClick={() => act(row, "changes_requested")}
+                            >
+                              Request changes
+                            </Button>
+                            <Button
+                              variant="danger"
+                              onClick={() => act(row, "reject")}
+                            >
+                              Reject
+                            </Button>
+                            {!!open.length && (
+                              <span className="hint self-center">
+                                Resolve open comments to approve.
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <p className="hint">
+                            {waitingFor
+                              ? "Waiting for " + waitingFor + " to decide."
+                              : "Only the assigned reviewer can decide."}
+                          </p>
+                        )}
+                      </section>
+                    )}
+                  </div>
+                </div>
+              )}
+            </>
           )}
-        </div>
-      </fieldset>
+        </fieldset>
+      )}
     </main>
   );
 }

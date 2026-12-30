@@ -1,3 +1,4 @@
+import { JsonBody } from "./api-body";
 import {
   BadRequestException,
   Body,
@@ -29,12 +30,14 @@ import {
 import { Held, permalink } from "../../packages/db/delivery";
 import {
   deliverable,
+  isSimulated,
   entry,
   place as schedule,
   planned,
   where,
 } from "../../packages/db/schedule";
 import type { Review } from "../../packages/contracts/review";
+import type { Snapshot } from "../../packages/contracts/planner";
 type Tx = Prisma.TransactionClient;
 const live = (status: string) => (pending as string[]).includes(status);
 async function place(
@@ -97,7 +100,12 @@ export class Calendar {
               { status: { in: attention } },
             ],
           },
-          include: { reviews: true },
+          include: {
+            reviews: true,
+            outbox: {
+              select: { attempts: true, next_attempt: true, state: true },
+            },
+          },
           orderBy: { due_utc: "asc" },
           take: 500,
         }),
@@ -122,6 +130,17 @@ export class Calendar {
           },
         }),
       ];
+      // A reviewer cannot read campaigns, so the default days apply there.
+      const briefs = await tx.campaigns.findMany({
+        where: {
+          workspace_id,
+          id: { in: [...new Set(approved.map((r) => r.campaign_id))] },
+        },
+        select: { id: true, snapshot: true },
+      });
+      const days = new Map(
+        briefs.map((c) => [c.id, (c.snapshot as Snapshot).brief.days]),
+      );
       return {
         role: m.role,
         name: workspace.name,
@@ -141,10 +160,23 @@ export class Calendar {
             due: p.due_utc.toISOString(),
             reason: p.reason,
             receipt: p.receipt as Publication["receipt"],
+            attempts: p.outbox?.attempts ?? 0,
+            nextAttempt:
+              p.status === "scheduled" &&
+              p.outbox?.state === "ready" &&
+              p.outbox.attempts > 0
+                ? p.outbox.next_attempt.toISOString()
+                : null,
+            articlePost:
+              p.status === "confirmed" &&
+              r.delivery?.status === "published" &&
+              r.delivery.remote
+                ? { id: r.delivery.remote.id, link: r.delivery.remote.link }
+                : null,
             channel: r.snapshot.item.channel,
             title: r.snapshot.item.title,
             destination: where(r),
-            simulated: r.snapshot.facebook?.simulated ?? true,
+            simulated: isSimulated(r),
             article: r.snapshot.article?.title ?? null,
             mine: r.reviewer === m.id,
             history: p.history as Publication["history"],
@@ -163,12 +195,16 @@ export class Calendar {
             title: r.snapshot.item.title,
             destination: where(r),
             planned: planned(r),
+            simulated: isSimulated(r),
+            article: r.snapshot.article?.title ?? null,
             timezone: r.snapshot.timezone,
+            days: days.get(r.campaign_id),
           })),
       };
     });
   }
   @Post()
+  @JsonBody(command)
   async change(
     @Req() req: Request,
     @Param("wid") workspace_id: string,

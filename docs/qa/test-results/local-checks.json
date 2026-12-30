@@ -1,0 +1,81 @@
+{
+  "load": {
+    "seconds": 10,
+    "clients": 20,
+    "reads": 200,
+    "errors": 0,
+    "p95Ms": 102.96960000000036
+  },
+  "scale-final": {
+    "campaigns": [
+      10,
+      100
+    ],
+    "versions": 1000,
+    "dailyMetricRows": 10000,
+    "events": 10000,
+    "forms": 1000,
+    "days": 180,
+    "ctr": 0.05,
+    "queries": 20,
+    "p95Ms": 8.39
+  },
+  "drill": {
+    "restoreMs": 2791,
+    "drillMs": 28105,
+    "worker": false,
+    "staleBlocked": true,
+    "failedBootRejected": true,
+    "rollbackReads": true,
+    "queueAndApprovalsUnchanged": true
+  },
+  "ops": {
+    "requests": 1036,
+    "errors": 0,
+    "authFailures": 3,
+    "oldestDueSeconds": 0,
+    "uncertain": 0,
+    "issues": []
+  },
+  "restore": "Restored workspace, source, fact and version rows match",
+  "wp": [
+    "PASS creates a private draft with the approved text",
+    "PASS refuses a second draft with the same slug",
+    "PASS uploads the photo with its alt text",
+    "PASS detects an edit made in WordPress",
+    "PASS publishes only the reviewed draft",
+    "PASS refuses an administrator and a reader",
+    "PASS stops after the password is revoked",
+    "7 checks passed on WordPress 7.2"
+  ],
+  "checks": [
+    "migration 0",
+    "format:check 1",
+    "lint 0",
+    "typecheck 0",
+    "test 0",
+    "test:integration 0",
+    "build 0",
+    "browser 1",
+    "cross 1",
+    "contracts 0",
+    "restore 0",
+    "drill 0",
+    "chrome-new 1",
+    "load 0",
+    "lint-final 0",
+    "types-final 0",
+    "other-new 1",
+    "ia 0",
+    "ib 0",
+    "rebuild 0",
+    "planner 0",
+    "scale-final 0",
+    "verified-lint 0",
+    "verified-types 0",
+    "cross-final 0",
+    "chrome-final 0",
+    "smoke 0",
+    "format-final 0"
+  ]
+}

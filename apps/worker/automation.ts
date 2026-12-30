@@ -1,4 +1,10 @@
 import type { Prisma } from "@prisma/client";
+import { conditionsOf, evaluateRule } from "../../packages/db/rule-conditions";
+import { briefingTask } from "./briefing";
+import { journeyTask } from "./journeys";
+import { reportTask } from "./weekly-reports";
+import { crmTask } from "./crm";
+import { followup } from "./followups";
 import { db } from "../../packages/db";
 import { asOwner, connected, Held } from "../../packages/db/delivery";
 import {
@@ -8,10 +14,12 @@ import {
   reviewData,
 } from "../../packages/db/planner";
 import { place, planned } from "../../packages/db/schedule";
+import { siteTarget } from "../../packages/db/wordpress";
 import {
   defaults,
   emailAt,
   nextWeekly,
+  draftWindow,
   noticeText,
   type Preferences,
 } from "../../packages/contracts/agency";
@@ -29,7 +37,16 @@ type Tx = Prisma.TransactionClient;
 export type Task = {
   id: string;
   workspace: string;
-  kind: "notify" | "rule" | "batch" | "insights";
+  kind:
+    | "notify"
+    | "rule"
+    | "batch"
+    | "insights"
+    | "followup"
+    | "crm"
+    | "report"
+    | "journey"
+    | "briefing";
   subject: string;
   token: string;
 };
@@ -222,12 +239,23 @@ async function runRule(t: Task, now: number) {
         _sum: { created: true },
       });
       const left = rule.monthly_cap - (used._sum.created ?? 0);
-      const facebook =
-        (await connected(tx, workspace_id, owner.id)) ?? undefined;
+      const check = await evaluateRule(
+        tx,
+        workspace_id,
+        rule.reviewer,
+        rule.campaign_id,
+        conditionsOf(rule),
+      );
+      const skipped = check.reasons.length > 0;
+      const eligible = !skipped && left > 0;
+      const facebook = eligible
+        ? ((await connected(tx, workspace_id, owner.id)) ?? undefined)
+        : undefined;
+      const site = eligible ? await siteTarget(tx, workspace_id) : null;
       let campaign_id = rule.campaign_id,
         created = 0,
-        capped = false;
-      for (let turn = 0; turn < 3 && !capped; turn++) {
+        capped = left <= 0;
+      for (let turn = 0; turn < 3 && !skipped && !capped; turn++) {
         const row = await tx.campaigns.findFirstOrThrow({
           where: { workspace_id, id: campaign_id },
         });
@@ -243,13 +271,13 @@ async function runRule(t: Task, now: number) {
             })
           ).map((r) => r.slot),
         );
-        const due = s.plan.weeks
-          .flatMap((w) => w.items)
-          .flatMap((item, slot) =>
-            item.date > today && item.date <= end && !reviewed.has(slot)
-              ? [slot]
-              : [],
-          );
+        const { due, limited } = draftWindow(
+          s.plan.weeks.flatMap((w) => w.items),
+          reviewed,
+          today,
+          left - created,
+        );
+        capped = limited > 0;
         if (due.length) {
           await checkSource(tx, workspace_id, s);
           let version = await tx.studio_versions.findFirst({
@@ -288,10 +316,6 @@ async function runRule(t: Task, now: number) {
             });
           }
           for (const slot of due) {
-            if (created >= left) {
-              capped = true;
-              break;
-            }
             const item = generate(s, slot);
             const page =
               item.channel === "Facebook" &&
@@ -307,7 +331,7 @@ async function runRule(t: Task, now: number) {
                 slot,
                 reviewer: rule.reviewer,
                 ...reviewData(version, slot, s, {
-                  target: null,
+                  target: item.channel === "WordPress" ? site : null,
                   facebook: page,
                 }),
                 history: [
@@ -325,6 +349,7 @@ async function runRule(t: Task, now: number) {
             created++;
           }
         }
+        if (last < end && created >= left) capped = true;
         if (last >= end || capped) break;
         // Continue with the same brief in the next four weeks.
         let start = day(s.brief.start, 28);
@@ -341,11 +366,13 @@ async function runRule(t: Task, now: number) {
           await tx.campaigns.create({ data: { workspace_id, snapshot } })
         ).id;
       }
-      const reason = capped
-        ? "Monthly cap reached. Remaining drafts were not created."
-        : created
-          ? null
-          : "No new items to draft in the next seven days.";
+      const reason = skipped
+        ? "Skipped. " + check.reasons.join(" ")
+        : capped
+          ? "Monthly cap reached. Remaining drafts were not created."
+          : created
+            ? null
+            : "No new items to draft in the next seven days.";
       await tx.rule_runs.create({
         data: {
           workspace_id,
@@ -369,10 +396,15 @@ async function runRule(t: Task, now: number) {
       await later(tx, t, next);
       await tx.access_events.createMany({
         data: [
-          { workspace_id, actor: rule.actor, action: "rule_run", target: id },
+          {
+            workspace_id,
+            actor: rule.actor,
+            action: skipped ? "rule_skipped" : "rule_run",
+            target: id,
+          },
         ],
       });
-      if (capped) await tell(tx, workspace_id, owner.id, reason!);
+      if (capped && !skipped) await tell(tx, workspace_id, owner.id, reason!);
     });
   } catch (e) {
     if (!(
@@ -397,7 +429,12 @@ async function runRule(t: Task, now: number) {
   }
 }
 export async function processTask(t: Task, mail = sendMail, now = Date.now()) {
-  if (t.kind === "notify") await notify(t, mail, now);
+  if (t.kind === "journey") await journeyTask(t, now);
+  else if (t.kind === "briefing") await briefingTask(t, now);
+  else if (t.kind === "report") await reportTask(t, now);
+  else if (t.kind === "crm") await crmTask(t);
+  else if (t.kind === "followup") await followup(t, mail, now);
+  else if (t.kind === "notify") await notify(t, mail, now);
   else if (t.kind === "batch") await scheduleItem(t);
   else if (t.kind === "rule") await runRule(t, now);
   console.info(JSON.stringify({ event: "automation", kind: t.kind, id: t.id }));

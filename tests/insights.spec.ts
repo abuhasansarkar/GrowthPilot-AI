@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { sign } from "../packages/providers/events";
 import { day } from "../packages/contracts/planner";
+import { when } from "../packages/ui/lib/when";
 import {
   button,
   capture,
@@ -87,6 +88,23 @@ test("tracked link, one lead per event, search totals and stale access", async (
       page: "demo-0",
     });
 
+    // The queue tells a delivered post from one that is only approved.
+    await p.goto("/workspace/reviews/" + wid);
+    await expect(
+      p.getByRole("button", { name: /Facebook, version 1 Published/ }),
+    ).toBeVisible();
+
+    const sent = await review();
+    await button(p, "Check simulated receipt").click();
+    await expect(p.getByText(/Simulation checked/).first()).toBeVisible();
+    expect((await review()).delivery.receipt.remoteId).toBe(
+      sent.delivery.receipt.remoteId,
+    );
+    await post(
+      base + "/reviews/facebook/verify",
+      { id, version: sent.version },
+      409,
+    );
     // Nothing is connected yet, so nothing is shown as zero.
     await p.goto("/workspace");
     await p.getByLabel("Active workspace").selectOption(wid);
@@ -165,7 +183,8 @@ test("tracked link, one lead per event, search totals and stale access", async (
     await expect(search).toContainText("5.0%");
     await expect(search).toContainText("Before: 100");
     await expect(search).toContainText("Simulated data.");
-    await expect(search).toContainText("Final data through " + through);
+    await expect(search).toContainText("Keyword opportunities · Simulated");
+    await expect(search).toContainText("Final data through " + when(through));
     await p.getByLabel("To", { exact: true }).fill(day(today, 1));
     await expect(p.getByText("No consent: 1")).toBeVisible();
     await expect(
@@ -281,8 +300,11 @@ test("tracked link, one lead per event, search totals and stale access", async (
     );
     await p.reload();
     await expect(search.getByRole("alert")).toContainText("Stale.");
-    await expect(search).toContainText("saved data through " + through);
+    await expect(search).toContainText("saved data through " + when(through));
     await expect(search).toContainText("5.0%");
+    await expect(search).toContainText(
+      "Refresh Search Console before choosing a keyword.",
+    );
     await capture(p, "insights-stale");
     await button(p, "Reconnect simulated search").click();
     await button(p, "https://harbor-wash.test/").click();

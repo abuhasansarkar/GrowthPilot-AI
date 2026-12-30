@@ -29,3 +29,51 @@ export function alerts(
     ...(uncertain ? ["uncertain_delivery"] : []),
   ];
 }
+const meaning: Record<string, string> = {
+  high_5xx: "More than 2% of requests failed in the last five minutes.",
+  auth_failures: "Many failed sign-ins in the last five minutes.",
+  queue_lag: "A scheduled post is more than two minutes late.",
+  uncertain_delivery: "A delivery has an unknown result. Check the channel.",
+  worker_missing: "The worker is not running. Nothing is sent or scanned.",
+  api_unready: "The API is not ready.",
+  database_down: "The database cannot be reached.",
+  redis_down: "Redis cannot be reached.",
+  backup_late: "The last database backup is too old.",
+  offsite_backup_late: "The last copy outside this server is too old.",
+};
+// Tells once when a problem starts, again every hour, and once when it ends.
+export function news(
+  seen: Map<string, number>,
+  issues: string[],
+  now: number,
+  every = 3600000,
+) {
+  const due = issues.filter((i) => now - (seen.get(i) ?? -Infinity) >= every);
+  const ended = [...seen.keys()].filter((i) => !issues.includes(i));
+  for (const i of ended) seen.delete(i);
+  for (const i of due) seen.set(i, now);
+  if (!due.length && !ended.length) return;
+  const say = (i: string) => i + ": " + (meaning[i] ?? "See the log.");
+  return {
+    subject: issues.length ? issues.length + " open problem(s)" : "recovered",
+    text: [
+      ...(due.length ? ["Needs attention", ...due.map(say)] : []),
+      ...(ended.length ? ["Recovered", ...ended.map(say)] : []),
+      "Time: " + new Date(now).toISOString(),
+    ].join("\n"),
+  };
+}
+
+export async function notifyChanges(
+  seen: Map<string, number>,
+  issues: string[],
+  now: number,
+  send: (subject: string, text: string) => Promise<unknown>,
+) {
+  const next = new Map(seen);
+  const item = news(next, issues, now);
+  if (!item) return;
+  await send("GrowthPilot: " + item.subject, item.text);
+  seen.clear();
+  for (const [issue, time] of next) seen.set(issue, time);
+}

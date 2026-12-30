@@ -1,0 +1,13 @@
+.git
+.github
+.env*
+.local
+*.log
+**/node_modules
+**/.next
+dist
+docs
+tests
+test-results
+playwright-report
+control

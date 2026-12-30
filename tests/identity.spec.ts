@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { Pool } from "pg";
 import {
+  evidencePath,
   root,
   origin,
   headers,
@@ -17,7 +18,10 @@ import {
 } from "./helpers";
 test.beforeEach(() => {
   expect(process.env.APP_ENV).toBe("local");
-  expect(origin).toBe("http://127.0.0.1:3000");
+  if (process.env.COMPOSE_PROJECT_NAME === "gpengineqa") {
+    expect(origin).toBe("http://127.0.0.1:3100");
+    expect(process.env.API_URL).toBe("http://127.0.0.1:4106");
+  } else expect(origin).toBe("http://127.0.0.1:3000");
 });
 test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async ({
   page: p,
@@ -25,7 +29,6 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
   test.setTimeout(170000);
   const password = randomUUID();
   await register(p, email(), password);
-  await enroll(p, password);
   const first = await create(p, "Harbor Wash", "Tampa");
   const second = await create(p, "North Studio", "London");
   await p.getByLabel("Active workspace").selectOption(first);
@@ -110,7 +113,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P13-Pinterest/brand-" + width + ".png",
+      path: evidencePath + "brand-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -160,7 +163,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P13-Pinterest/seo-" + width + ".png",
+      path: evidencePath + "seo-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -210,7 +213,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P13-Pinterest/planner-" + width + ".png",
+      path: evidencePath + "planner-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -235,7 +238,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       )
     ).status(),
   ).toBe(404);
-  const facebook = p.getByRole("button", { name: /Facebook \// }).first();
+  const facebook = p.getByRole("button", { name: /^Facebook, / }).first();
   await facebook.click();
   const draft = p.getByLabel("Draft text");
   const original = await draft.inputValue();
@@ -305,7 +308,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P13-Pinterest/studio-" + width + ".png",
+      path: evidencePath + "studio-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -314,12 +317,12 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
   }
   p.setDefaultTimeout(6500);
   await p.getByRole("link", { name: "Send for review" }).click();
+  await p.getByLabel("Selected item").selectOption("0");
   await button(p, "Check connection").click();
   await p
     .getByRole("combobox", { name: "Category", exact: true })
     .selectOption("1");
   await p.getByRole("combobox", { name: "Tag", exact: true }).selectOption("2");
-  await p.getByLabel("Selected item").selectOption("0");
   await button(p, "Submit selected").click();
   await p.getByLabel("Review comment").fill("Check the link");
   await button(p, "Add comment").click();
@@ -330,7 +333,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
   await button(p, "Resolve").click();
   await button(p, "Approve selected").click();
   await button(p, "Simulate Create staging draft").click();
-  await expect(p.getByText("Simulation / draft")).toBeVisible();
+  await expect(p.getByText("Simulated in WordPress: Draft")).toBeVisible();
   const reviews = async () =>
     (await (await p.request.get(base + "/reviews")).json()).rows;
   const created = (await reviews())[0];
@@ -358,7 +361,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
     ).status(),
   ).toBe(409);
   await button(p, "Simulate Publish on staging").click();
-  await expect(p.getByText("Simulation / published")).toBeVisible();
+  await expect(p.getByText("Simulated in WordPress: Published")).toBeVisible();
   expect((await reviews())[0].delivery.remote.id).toBe(
     created.delivery.remote.id,
   );
@@ -371,7 +374,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P13-Pinterest/review-" + width + ".png",
+      path: evidencePath + "review-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -474,10 +477,13 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
         data: { id, version: (await find(id)).version, outcome },
       })
     ).status();
-  await p.getByRole("button", { name: /^Facebook \/ v5 / }).click();
+  await p.getByRole("button", { name: /Facebook, version 5/ }).click();
   await interrupt(fbReview.id, 1);
   await button(p, "Refresh queue").click();
-  await expect(p.getByText(/Delivery in progress/)).toBeVisible();
+  await expect(p.getByText(/Delivery in progress/)).toHaveCount(1);
+  await expect(
+    p.getByRole("status").filter({ hasText: "Delivery in progress" }),
+  ).toBeVisible();
   await expect(button(p, "Release stuck delivery")).toHaveCount(0);
   expect(await reconcile(fbReview.id, "release")).toBe(409);
   expect(await reconcile(fbReview.id, "not_sent")).toBe(409);
@@ -494,7 +500,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P13-Pinterest/reconcile-" + width + ".png",
+      path: evidencePath + "reconcile-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -528,7 +534,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P13-Pinterest/facebook-" + width + ".png",
+      path: evidencePath + "facebook-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -636,7 +642,11 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
     (await agenda()).find((e: { review: string }) => e.review === review);
   await p.goto("/workspace/calendar/" + first);
   await button(p, "Month").click();
-  await button(p, "Schedule all 3 as planned").click();
+  await button(p, "Review schedule (3)").click();
+  await expect(
+    p.getByText("3 selected · 0 external · 3 simulated"),
+  ).toBeVisible();
+  await button(p, "Confirm schedule (3)").click();
   await expect(p.getByText("3 items scheduled.")).toBeVisible();
   await p.getByLabel("Go to date").fill("2030-01-16");
   await expect(p.locator(".grid-days .chip")).toHaveCount(3);
@@ -747,7 +757,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
         await p.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
       await p.screenshot({
-        path: "docs/evidence/P13-Pinterest/calendar-" + width + ".png",
+        path: evidencePath + "calendar-" + width + ".png",
         fullPage: true,
       });
       expect(
@@ -827,11 +837,27 @@ test("private workspaces, invitations, tenant isolation and ownership", async ({
   await p.goto("/workspace");
   await expect(p).toHaveURL(/account/);
   await register(p, address, password);
+  await expect(p.getByText("Protect your account with 2FA")).toHaveCount(0);
+  const harbor = await create(p, "Harbor Wash", "Tampa");
+  const db = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL });
+  try {
+    await db.query(
+      'UPDATE "user" SET "createdAt"=now()-make_interval(days=>7) WHERE email=$1',
+      [address],
+    );
+  } finally {
+    await db.end();
+  }
+  await p.reload();
+  await expect(p.getByText("Protect your account with 2FA")).toBeVisible();
+  expect((await p.request.get(root + "/" + harbor)).status()).toBe(403);
   expect((await p.request.post(root, { headers, data: {} })).status()).toBe(
     403,
   );
+  await p.setViewportSize({ width: 360, height: 900 });
   const otp = await enroll(p, password);
-  const harbor = await create(p, "Harbor Wash", "Tampa");
+  await expect(p.getByText("Protect your account with 2FA")).toHaveCount(0);
+  await p.setViewportSize({ width: 1440, height: 900 });
   const north = await create(p, "North Studio", "London");
   await p.getByLabel("Active workspace").selectOption(harbor);
   await p.reload();
@@ -845,7 +871,7 @@ test("private workspaces, invitations, tenant isolation and ownership", async ({
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await p.screenshot({
-      path: "docs/evidence/P13-Pinterest/workspace-" + width + ".png",
+      path: evidencePath + "workspace-" + width + ".png",
       fullPage: true,
     });
     expect(
@@ -860,11 +886,10 @@ test("private workspaces, invitations, tenant isolation and ownership", async ({
       })
     ).status(),
   ).toBe(403);
+  await p.goto("/workspace/settings");
   await p.getByLabel("Invite email").fill(other);
   await button(p, "Send invitation").click();
-  await expect(
-    p.getByText("Invitation sent to the local inbox."),
-  ).toBeVisible();
+  await expect(p.getByText("Invitation sent.")).toBeVisible();
   const link = await mail(other, "Join");
   const token = link.split(".").at(-1)!;
   const post = async (page: Page, data: unknown) =>
@@ -968,6 +993,7 @@ test("password reset and session revocation", async ({ page: p, browser }) => {
   await second.goto("/account");
   await signIn(second, address, password);
   await expect(second.getByText("My workspaces")).toBeVisible();
+  await p.goto("/workspace/settings");
   await button(p, "Sign out other sessions").click();
   await expect(p.getByText("Other sessions revoked.")).toBeVisible();
   expect((await second.request.get(root)).status()).toBe(401);
@@ -1064,7 +1090,7 @@ test("Google button starts the redirect and cancellation preserves email sign-in
   await page.goto("/account");
   await expect(button(page, "Continue with Google")).toBeVisible();
   await page.screenshot({
-    path: "docs/evidence/P13-Pinterest/google-button-simulated.png",
+    path: evidencePath + "google-button-simulated.png",
     fullPage: true,
   });
   await button(page, "Continue with Google").click();
@@ -1083,7 +1109,7 @@ for (const width of [360, 768, 1440])
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await page.screenshot({
-      path: "docs/evidence/P13-Pinterest/account-" + width + ".png",
+      path: evidencePath + "account-" + width + ".png",
       fullPage: true,
     });
     expect(

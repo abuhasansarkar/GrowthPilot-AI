@@ -1,3 +1,4 @@
+import { ownerAccess } from "../../packages/contracts/owner-security";
 import { z } from "zod";
 import { transaction } from "../../packages/db";
 import { saveSources, changed, expireRuns } from "../../packages/db/hub";
@@ -6,7 +7,7 @@ import type { Report } from "../../packages/contracts/seo";
 import { crawl } from "../../packages/providers/crawl";
 import {
   reason,
-  verifyFile,
+  verifyOwner,
   validateUrl,
   sourceReader,
 } from "../../packages/providers/website";
@@ -32,10 +33,18 @@ export async function processScan(input: unknown) {
         workspace_id,
         user_id: actor,
         role: "owner",
-        user: { twoFactorEnabled: true, emailVerified: true },
+        user: { emailVerified: true },
+      },
+      include: {
+        user: { select: { createdAt: true, twoFactorEnabled: true } },
       },
     });
-    if (!run.sites?.verified_at || !owner || !run.consent_at) {
+    if (
+      !run.sites?.verified_at ||
+      !owner ||
+      !ownerAccess(owner.user) ||
+      !run.consent_at
+    ) {
       await tx.crawl_runs.update({
         where: { id },
         data: {
@@ -58,7 +67,7 @@ export async function processScan(input: unknown) {
     const url = validateUrl(site.url, fixture);
     const reader = sourceReader(url, site.challenge, fixture, site.repair);
     const signal = AbortSignal.timeout(30000);
-    await verifyFile(url, site.challenge, reader, signal);
+    await verifyOwner(url, site.challenge, reader, signal);
     verified = true;
     const results = await crawl(
       url,
@@ -76,7 +85,10 @@ export async function processScan(input: unknown) {
           workspace_id,
           user_id: actor,
           role: "owner",
-          user: { twoFactorEnabled: true, emailVerified: true },
+          user: { emailVerified: true },
+        },
+        include: {
+          user: { select: { createdAt: true, twoFactorEnabled: true } },
         },
       });
       const current = await tx.sites.findFirst({
@@ -87,7 +99,7 @@ export async function processScan(input: unknown) {
           verified_at: { not: null },
         },
       });
-      if (!owner || !current) {
+      if (!owner || !ownerAccess(owner.user) || !current) {
         await tx.crawl_runs.update({
           where: { id },
           data: {

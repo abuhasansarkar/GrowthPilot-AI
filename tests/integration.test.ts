@@ -1,3 +1,4 @@
+import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import "dotenv/config";
 import { beforeAll, afterAll, it, expect } from "vitest";
 import { NestFactory } from "@nestjs/core";
@@ -17,6 +18,71 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await app.close();
+});
+it("describes and returns the public JSON contracts", async () => {
+  const doc = SwaggerModule.createDocument(app, new DocumentBuilder().build());
+  for (const path of [
+    "/health",
+    "/ready",
+    "/v1/demo/{slug}",
+    "/v1/destinations",
+  ]) {
+    expect(doc.paths[path]?.get?.responses?.["200"]).toHaveProperty(
+      "content.application/json.schema",
+    );
+  }
+  const response = await request(app.getHttpServer())
+    .get("/v1/destinations")
+    .expect(200);
+  expect(response.body).toHaveLength(7);
+  for (const channel of response.body)
+    expect(channel).toEqual({
+      name: expect.any(String),
+      connected: false,
+      mode: "preview only",
+    });
+});
+it("documents every request body, signed input and bodyless command", () => {
+  const { paths } = SwaggerModule.createDocument(
+    app,
+    new DocumentBuilder().build(),
+  );
+  const empty = new Set([
+    "/v1/workspaces/{wid}/sites/{id}/verify",
+    "/v1/workspaces/{wid}/reviews/wordpress/disconnect",
+  ]);
+  for (const [url, path] of Object.entries(paths)) {
+    for (const op of [path.post, path.patch, path.put]) {
+      if (!op) continue;
+      if (empty.delete(url)) {
+        expect(op.requestBody).toBeUndefined();
+        continue;
+      }
+      const media = /\/(assets|logo)$/.test(url)
+        ? "multipart/form-data"
+        : "application/json";
+      expect(op.requestBody, url).toMatchObject({
+        required: true,
+        content: { [media]: { schema: expect.any(Object) } },
+      });
+    }
+  }
+  expect(empty.size).toBe(0);
+  const root = "/v1/workspaces/{wid}/";
+  expect(paths[root + "client-pilot"]?.post?.requestBody).toMatchObject({
+    content: {
+      "application/json": {
+        schema: { properties: { people: { minItems: 5, maxItems: 5 } } },
+      },
+    },
+  });
+  expect(paths[root + "inbox/webhook"]?.post?.parameters).toEqual(
+    expect.arrayContaining(
+      ["x-gp-time", "x-gp-signature"].map((name) =>
+        expect.objectContaining({ in: "header", required: true, name }),
+      ),
+    ),
+  );
 });
 it("reports liveness", async () => {
   await request(app.getHttpServer())

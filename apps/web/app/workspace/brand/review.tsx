@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 import { Button } from "../../../../../packages/ui/components/button";
 import { fieldNames, type Hub } from "../../../../../packages/contracts/hub";
+import { useWhen } from "../shell";
+import { Empty, Pill } from "../ui";
 import type { Mutate } from "./screen";
 type Fact = Hub["facts"][number];
 type Props = { owner: boolean; busy: boolean; mutate: Mutate };
@@ -34,16 +36,17 @@ export function Review({
   );
   if (sort === "field") visible.sort((a, b) => a.field.localeCompare(b.field));
   return (
-    <section className="panel review">
+    <section className="card stack">
       <h2>
-        <NotebookTabs />
+        <NotebookTabs aria-hidden />
         Brand facts
       </h2>
       <p>
-        Suggestions stay unapproved until the owner confirms them. Locked facts
-        survive every scan.
+        {owner
+          ? "Confirm each suggestion before content can use it. Lock a fact to keep it through every scan."
+          : "The owner confirms each suggestion before content can use it."}
       </p>
-      <div className="tabs">
+      <div className="segments justify-self-start">
         {Object.entries({
           all: "All",
           pending: "Review",
@@ -73,7 +76,7 @@ export function Review({
         ))}
       </div>
       {facts.length > 0 && (
-        <div className="tools">
+        <div className="fields">
           <label>
             Search facts
             <input
@@ -90,43 +93,49 @@ export function Review({
               <option value="field">Type</option>
             </select>
           </label>
-          <button
-            className="link"
-            onClick={() => {
-              setQuery("");
-              setFilter("all");
-              setSort("latest");
-              setLimit(10);
-            }}
-          >
-            Reset
-          </button>
+          {(query || filter !== "all" || sort !== "latest") && (
+            <Button
+              variant="ghost"
+              className="justify-self-start"
+              onClick={() => {
+                setQuery("");
+                setFilter("all");
+                setSort("latest");
+                setLimit(10);
+              }}
+            >
+              Reset
+            </Button>
+          )}
         </div>
       )}
       {!visible.length && (
-        <div className="empty">
-          <ShieldCheck size={38} />
-          <h3>
-            {facts.length
+        <Empty
+          icon={ShieldCheck}
+          title={
+            facts.length
               ? "No matching facts"
-              : "Your brand profile starts here"}
-          </h3>
+              : "Your brand profile starts here"
+          }
+        >
           <p>
             {facts.length
               ? "Try another filter."
               : "Scan a verified site or add a manual source. Each suggestion will include its origin and date."}
           </p>
-        </div>
+        </Empty>
       )}
-      {visible.slice(0, limit).map((f) => (
-        <Row
-          key={f.id + "-" + f.revision}
-          fact={f}
-          owner={owner}
-          busy={busy}
-          mutate={mutate}
-        />
-      ))}
+      <div className="divided">
+        {visible.slice(0, limit).map((f) => (
+          <Row
+            key={f.id + "-" + f.revision}
+            fact={f}
+            owner={owner}
+            busy={busy}
+            mutate={mutate}
+          />
+        ))}
+      </div>
       {visible.length > limit && (
         <Button variant="outline" onClick={() => setLimit(limit + 10)}>
           Show more
@@ -136,15 +145,28 @@ export function Review({
   );
 }
 function Row({ fact: f, owner, busy, mutate }: Props & { fact: Fact }) {
+  const when = useWhen();
   const [editing, setEditing] = useState(false);
   const change = (action: string, value?: string) =>
     mutate("/facts/" + f.id, { action, value }, f.revision);
   return (
     <article aria-label={fieldNames[f.field] + " · " + f.value}>
-      <div className="flex flex-wrap items-center gap-2 justify-between">
-        <span className="kicker">{fieldNames[f.field]}</span>
-        <span className={"pill " + f.state}>
-          {f.locked && <LockKeyhole size={13} />}
+      <div className="row between items-start!">
+        <div className="min-w-0 flex-1 basis-60">
+          <span className="meta">{fieldNames[f.field]}</span>
+          {!editing && <h3 className="text-base!">{f.value}</h3>}
+        </div>
+        <Pill
+          tone={
+            f.locked
+              ? "info"
+              : f.state === "pending"
+                ? "warn"
+                : f.state === "approved"
+                  ? "good"
+                  : "plain"
+          }
+        >
           {f.locked
             ? "Locked"
             : f.state === "pending"
@@ -152,11 +174,12 @@ function Row({ fact: f, owner, busy, mutate }: Props & { fact: Fact }) {
               : f.state === "approved"
                 ? "Approved"
                 : "Rejected"}
-        </span>
+        </Pill>
       </div>
-      {editing ? (
+      {editing && (
         <form
           method="post"
+          className="stack tight my-3"
           onSubmit={(e) => {
             e.preventDefault();
             void change(
@@ -186,26 +209,26 @@ function Row({ fact: f, owner, busy, mutate }: Props & { fact: Fact }) {
             </Button>
           </div>
         </form>
-      ) : (
-        <h3>{f.value}</h3>
       )}
-      <small>
-        {f.pages.url} · {new Date(f.pages.created_at).toLocaleString()}
+      <small className="meta wrap-anywhere">
+        From {f.pages.url}, {when(f.pages.created_at)}
       </small>
-      {f.edited && <p>Edited from “{f.original}”</p>}
+      {f.edited && <p className="hint">Edited from “{f.original}”</p>}
       {owner && !editing && (
-        <div className="actions">
+        <div className="row mt-2.5">
           {f.locked ? (
             <Button
+              size="sm"
               disabled={busy}
               variant="outline"
               onClick={() => change("unlock")}
             >
-              <Unlock size={14} />
+              <Unlock aria-hidden />
               Unlock
             </Button>
           ) : f.state === "rejected" ? (
             <Button
+              size="sm"
               disabled={busy}
               variant="outline"
               onClick={() => change("restore")}
@@ -215,30 +238,41 @@ function Row({ fact: f, owner, busy, mutate }: Props & { fact: Fact }) {
           ) : (
             <>
               {f.state === "pending" ? (
-                <Button disabled={busy} onClick={() => change("approve")}>
-                  <Check size={15} />
+                <Button
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => change("approve")}
+                >
+                  <Check aria-hidden />
                   Confirm
                 </Button>
               ) : (
-                <Button disabled={busy} onClick={() => change("lock")}>
-                  <LockKeyhole size={14} />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => change("lock")}
+                >
+                  <LockKeyhole aria-hidden />
                   Lock
                 </Button>
               )}
               <Button
+                size="sm"
                 disabled={busy}
                 variant="outline"
                 onClick={() => setEditing(true)}
               >
-                <PenLine size={14} />
+                <PenLine aria-hidden />
                 Edit
               </Button>
               <Button
+                size="sm"
                 disabled={busy}
-                variant="outline"
+                variant="danger"
                 onClick={() => change("reject")}
               >
-                <X size={15} />
+                <X aria-hidden />
                 Reject
               </Button>
             </>

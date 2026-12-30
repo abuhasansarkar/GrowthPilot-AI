@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Receipt } from "./social";
+import { defaultDays } from "./planner";
 export const deliveryQueue = "scheduled-deliveries";
 export const statuses = [
   "waiting_approval",
@@ -60,6 +61,9 @@ export type Publication = {
   due: string;
   reason: string | null;
   receipt: Receipt | null;
+  attempts?: number;
+  nextAttempt?: string | null;
+  articlePost?: { id: number; link: string } | null;
   channel: string;
   title: string;
   destination: string;
@@ -75,7 +79,10 @@ export type Ready = {
   title: string;
   destination: string;
   planned: string;
+  simulated: boolean;
+  article: string | null;
   timezone: string;
+  days?: number[];
 };
 export type CalendarData = {
   role: string;
@@ -129,19 +136,20 @@ export function resolve(
     );
   return found[fold === "later" ? found.length - 1 : 0]!;
 }
-// Tuesday and Thursday match the planner's queue slots.
+// The days come from the campaign that planned the post.
 export function nextSlot(
   taken: string[],
   hour: string,
   timezone: string,
   now = Date.now(),
+  days = defaultDays,
 ) {
   const today = wall(now, timezone).slice(0, 10);
   for (let i = 0; i < 366; i++) {
     const date = new Date(Date.parse(today) + i * 86400000);
     const value = date.toISOString().slice(0, 10) + "T" + hour;
     if (
-      [2, 4].includes(date.getUTCDay()) &&
+      days.includes(date.getUTCDay()) &&
       !taken.some((t) => t.slice(0, 10) === value.slice(0, 10)) &&
       (instants(value, timezone)[0] ?? 0) > now + 60000
     )

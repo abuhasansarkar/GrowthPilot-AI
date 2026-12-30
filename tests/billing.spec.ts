@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { randomUUID } from "node:crypto";
 import {
@@ -11,6 +11,13 @@ import {
   root,
   headers,
 } from "./helpers";
+const plan = async (p: Page, name: string, state: string) => {
+  const card = p.getByRole("region", { name: "Current plan" });
+  await expect(
+    card.getByRole("heading", { name: name + " plan", exact: true }),
+  ).toBeVisible();
+  await expect(card.getByText(state, { exact: true })).toBeVisible();
+};
 test("owner sandbox billing, expiry, data export and audited support", async ({
   page: p,
 }) => {
@@ -22,20 +29,20 @@ test("owner sandbox billing, expiry, data export and audited support", async ({
   const id = await create(p, "Billing demo", "Tampa");
   await p.getByRole("link", { name: "Billing", exact: true }).click();
   await button(p, "Preview solo").click();
-  await expect(p.getByText("TRIAL / trial")).toBeVisible();
+  await plan(p, "Trial", "Trial");
   await button(p, "Confirm sandbox checkout").click();
-  await expect(p.getByText("SOLO / active")).toBeVisible();
+  await plan(p, "Solo", "Active");
   await button(p, "Preview agency").click();
   await button(p, "Confirm sandbox checkout").click();
   await button(p, "Downgrade next cycle").click();
-  await expect(p.getByText("Next cycle: SOLO")).toBeVisible();
+  await expect(p.getByText("Next cycle: Solo")).toBeVisible();
   await capture(p, "billing");
   await button(p, "Simulate renewal").click();
-  await expect(p.getByText("SOLO / active")).toBeVisible();
+  await plan(p, "Solo", "Active");
   await button(p, "Cancel at term end").click();
-  await expect(p.getByText("SOLO / cancelled")).toBeVisible();
+  await plan(p, "Solo", "Cancelled");
   await button(p, "Advance to term end").click();
-  await expect(p.getByText("SOLO / Read only")).toBeVisible();
+  await plan(p, "Solo", "Read only");
   expect(
     (
       await p.request.post(root + "/" + id + "/campaigns", {
@@ -44,6 +51,16 @@ test("owner sandbox billing, expiry, data export and audited support", async ({
       })
     ).status(),
   ).toBe(403);
+  await p.getByText("Download automation data", { exact: true }).click();
+  const archive = p.waitForEvent("download");
+  await p.getByRole("link", { name: "Export automation data" }).click();
+  expect((await archive).suggestedFilename()).toBe("automation.json");
+  const growth = p.waitForEvent("download");
+  await p
+    .getByText("Download sales and strategy data", { exact: true })
+    .click();
+  await p.getByRole("link", { name: "Export sales and strategy data" }).click();
+  expect((await growth).suggestedFilename()).toBe("sales-strategy.json");
   const download = p.waitForEvent("download");
   await p.getByRole("link", { name: "Export workspace" }).click();
   expect((await download).suggestedFilename()).toBe("workspace.json");
@@ -65,7 +82,7 @@ test("checkout redirect has no authority, delayed activation and audited replay"
   await enroll(p, password);
   const id = await create(p, "Reconciliation demo", "Tampa");
   await p.goto("/workspace/billing/" + id + "?success=true&plan=agency");
-  await expect(p.getByText("TRIAL / trial")).toBeVisible();
+  await plan(p, "Trial", "Trial");
   const forged = await p.request.post("/v1/billing/sandbox/webhook", {
     headers: { "x-signature": "0".repeat(64) },
     data: { workspace: id },
@@ -75,9 +92,9 @@ test("checkout redirect has no authority, delayed activation and audited replay"
   await p.getByLabel("Delay next billing event").check();
   await button(p, "Confirm sandbox checkout").click();
   await expect(p.getByText(/Provider event delayed/)).toBeVisible();
-  await expect(p.getByText("TRIAL / trial")).toBeVisible();
+  await plan(p, "Trial", "Trial");
   await button(p, "Reconcile").click();
-  await expect(p.getByText("SOLO / active")).toBeVisible();
+  await plan(p, "Solo", "Active");
   await p.getByText(/Webhook inbox/).click();
   await button(p, "Replay event 1").click();
   await expect(p.getByText("duplicate", { exact: true })).toBeVisible();

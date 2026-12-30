@@ -1,3 +1,4 @@
+import { ownerAccess } from "../packages/contracts/owner-security";
 import { parsePage } from "../packages/providers/crawl";
 import { it, expect } from "vitest";
 import { settings, demoDestinations } from "../packages/providers";
@@ -225,6 +226,7 @@ import {
   catalog,
   deliver,
   demoSite,
+  inspectPost,
   simulated,
   WpError,
   type Transport,
@@ -292,6 +294,60 @@ it("never overwrites an existing slug, remote edit or Elementor layout", async (
     ).rejects.toMatchObject({ status: "conflict" });
   }
 });
+it("recovers only an identical WordPress draft or published post without writing", async () => {
+  const remote = await deliver(simulated(article, target), target, article);
+  const api = simulated(article, target, remote);
+  const read: Transport = async (path, data) => {
+    expect(data).toBeUndefined();
+    return api(path);
+  };
+  expect((await inspectPost(read, target, article, remote)).status).toBe(
+    "draft",
+  );
+  await api("posts/" + remote.id + "?context=edit", { status: "publish" });
+  expect((await inspectPost(read, target, article, remote)).status).toBe(
+    "published",
+  );
+  for (const delta of [
+    { id: 77 },
+    { slug: "different" },
+    { status: "private" },
+    { link: "https://other.example/post" },
+    { title: { raw: "changed" } },
+  ]) {
+    await expect(
+      inspectPost(
+        async (path) => {
+          const data = await read(path);
+          return path.startsWith("posts/")
+            ? { ...(data as object), ...delta }
+            : data;
+        },
+        target,
+        article,
+        remote,
+      ),
+    ).rejects.toMatchObject({ status: "conflict" });
+  }
+});
+it("holds a publish when the verification read loses access", async () => {
+  const created = await deliver(simulated(article, target), target, article);
+  const api = simulated(article, target, created);
+  let writes = 0;
+  await expect(
+    deliver(
+      async (path, data) => {
+        if (data) writes++;
+        else if (writes) throw new WpError("paused", "Permission changed");
+        return api(path, data);
+      },
+      target,
+      article,
+      created,
+    ),
+  ).rejects.toMatchObject({ status: "uncertain" });
+  expect(writes).toBe(1);
+});
 it("does not retry a timed out post creation", async () => {
   let writes = 0;
   const api = simulated(article, target);
@@ -350,6 +406,8 @@ import { vi } from "vitest";
 import { randomBytes } from "node:crypto";
 import {
   checkPage,
+  recheckReceipt,
+  retrySeconds,
   fixtures,
   post,
   seal,
@@ -401,6 +459,13 @@ it("distinguishes denied grants, expired credentials, account mismatch, invalid 
     /Unsupported/,
   );
 });
+it("respects Retry-After seconds and HTTP dates", () => {
+  const now = Date.parse("2030-01-01T00:00:00Z");
+  expect(retrySeconds("180", now)).toBe(180);
+  expect(retrySeconds("Tue, 01 Jan 2030 00:02:00 GMT", now)).toBe(120);
+  expect(retrySeconds("bad", now)).toBe(0);
+  expect(retrySeconds("86401")).toBeGreaterThan(86400);
+});
 it("normalizes the Graph link-post contract without contacting Meta", async () => {
   const fetcher = vi.fn(async (url: string, init: RequestInit) => {
     const path = new URL(url).pathname.split("/").slice(2).join("/");
@@ -420,7 +485,10 @@ it("normalizes the Graph link-post contract without contacting Meta", async () =
       },
       me: { id: "123" },
       "123/feed": { id: "123_45" },
-      "123_45": { permalink_url: "https://www.facebook.com/123/posts/45" },
+      "123_45": {
+        id: "123_45",
+        permalink_url: "https://www.facebook.com/123/posts/45",
+      },
     };
     if (init.method === "POST")
       expect((init.body as URLSearchParams).get("link")).toBe(
@@ -438,6 +506,17 @@ it("normalizes the Graph link-post contract without contacting Meta", async () =
     );
     expect(receipt.remoteId).toBe("123_45");
     expect(receipt.permalink).toContain("/posts/45");
+    const acc = { ...fixtures()[0]!, ...page };
+    const checked = await recheckReceipt(acc, page, receipt);
+    expect(checked.checkedAt).toBeTruthy();
+    expect(checked.remoteId).toBe(receipt.remoteId);
+    await expect(
+      recheckReceipt(acc, page, { ...receipt, remoteId: "456_45" }),
+    ).rejects.toThrow(/Wrong account/);
+    fetcher.mockImplementation(async () =>
+      Response.json({ error: { code: 190 } }, { status: 401 }),
+    );
+    await expect(recheckReceipt(acc, page, receipt)).rejects.toThrow(/Expired/);
     expect(
       fetcher.mock.calls.filter(([, init]) => init.method === "POST"),
     ).toHaveLength(1);
@@ -461,6 +540,9 @@ it("does not let a late provider result replace an owner decision", () => {
   );
   expect(accepts({ version: 5, delivery: { status: "uncertain" } }, 4)).toBe(
     true,
+  );
+  expect(accepts({ version: 8, delivery: { status: "uncertain" } }, 4)).toBe(
+    false,
   );
   for (const status of ["paused", "published", "sending"] as const)
     expect(accepts({ version: 6, delivery: { status } }, 4)).toBe(false);
@@ -880,4 +962,89 @@ it("keeps the title, link and tall photo of a Pin", async () => {
   expect(demoName({ pinterest: "driveway_ideas" })).toBe(
     "Pinterest demo @driveway_ideas",
   );
+});
+
+import { explain, stagingBlock } from "../packages/providers/wordpress";
+import { ScanError } from "../packages/providers/website";
+it("allows staging drafts without allowing publishing", () => {
+  const writes = { WP_STAGING_WRITES: "true" };
+  expect(stagingBlock("draft", {})).toMatch(/off/);
+  expect(stagingBlock("publish", { WP_STAGING_PUBLISH: "true" })).toMatch(
+    /off/,
+  );
+  expect(stagingBlock("draft", writes)).toBeUndefined();
+  expect(stagingBlock("publish", writes)).toMatch(/in WordPress/);
+  expect(
+    stagingBlock("publish", { ...writes, WP_STAGING_PUBLISH: "true" }),
+  ).toBeUndefined();
+});
+it("accepts an ampersand the way WordPress stores it", async () => {
+  const item = { ...article, title: "Edges & paths", excerpt: "Ask & check" };
+  let sent: object | undefined;
+  const api = simulated(item, target);
+  await deliver(
+    async (path, data) => {
+      if (path.startsWith("posts?") && data) sent = data;
+      return api(path, data);
+    },
+    target,
+    item,
+  );
+  expect(sent).toMatchObject({
+    title: "Edges &amp; paths",
+    excerpt: "Ask &amp; check",
+    status: "draft",
+  });
+});
+it("explains a failed staging connection without leaking details", () => {
+  const failure = (code: string) =>
+    Object.assign(Error("secret.host failed"), { code });
+  expect(explain(new WpError("paused", "Reconnect."))).toBe("Reconnect.");
+  expect(explain(new ScanError("Blocked"))).toBe("Blocked");
+  expect(explain(failure("DEPTH_ZERO_SELF_SIGNED_CERT"))).toMatch(
+    /certificate/,
+  );
+  expect(explain(failure("ENOTFOUND"))).toMatch(/IPv4/);
+  expect(explain(failure("ETIMEDOUT"))).toMatch(/in time/);
+  expect(explain(Error("Invalid response"))).toMatch(/REST API/);
+  expect(explain(failure("ECONNRESET"))).not.toContain("secret.host");
+});
+it("keeps a draft retryable when the connection fails before writing", async () => {
+  const api = simulated(article, target);
+  for (const stop of ["users/me", "posts?"])
+    for (const error of [
+      Object.assign(Error("lookup"), { code: "ENOTFOUND" }),
+      new WpError("uncertain", "WordPress HTTP 503."),
+    ])
+      await expect(
+        deliver(
+          async (path, data) => {
+            if (data) throw Error("Unexpected write");
+            if (path.startsWith(stop)) throw error;
+            return api(path);
+          },
+          target,
+          article,
+        ),
+      ).rejects.toMatchObject({ status: "paused" });
+});
+
+it("blocks WordPress staging writes and publishing while demos are enabled", () => {
+  const mixed = {
+    DEMO_ENABLED: "true",
+    WP_STAGING_WRITES: "true",
+    WP_STAGING_PUBLISH: "true",
+  };
+  for (const op of ["draft", "publish"] as const)
+    expect(stagingBlock(op, mixed)).toMatch(/demo/i);
+});
+
+it("grants unenrolled owners exactly seven days from account creation", () => {
+  const week = 7 * 86400000;
+  const user = { createdAt: new Date(0), twoFactorEnabled: null };
+  expect(ownerAccess(user, -1)).toBe(false);
+  expect(ownerAccess(user, 0)).toBe(true);
+  expect(ownerAccess(user, week - 1)).toBe(true);
+  expect(ownerAccess(user, week)).toBe(false);
+  expect(ownerAccess({ ...user, twoFactorEnabled: true }, week)).toBe(true);
 });

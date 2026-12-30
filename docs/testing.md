@@ -8,8 +8,10 @@ For a manual check open the home page, switch to North Studio with Enter, End, E
 
 ## P01 manual recipe
 
+The identity browser test ages only its own fixture to seven days, checks the owner block, decodes the QR in memory at mobile width and verifies access after enrollment. Never save screenshots of enrollment data.
+
 1. Open http://127.0.0.1:3000/account and create a fictional test account. Use the local test inbox at http://127.0.0.1:58025 to verify. Use the same browser session for the account flow.
-2. Sign in, set up a time-based authenticator and save recovery codes privately. Enter the current code. Create Harbor Wash and North Studio. Select Harbor Wash and refresh.
+2. Sign in and create Harbor Wash without MFA. Choose Set up 2FA. Scan the QR or enter the manual key, save recovery codes privately and confirm the current code. Create North Studio. Select Harbor Wash and refresh.
 3. Invite an editor only to Harbor Wash. In a separate browser profile register that email and verify it. Open the invite link there and accept. Confirm North Studio is missing. If verification opened another tab, reopen the invitation after login.
 4. Change the role and remove access as owner. Refresh the editor's page. For transfer, the recipient must enable MFA first. The former owner becomes an editor. Use Account security to revoke other sessions.
 5. Sign out, request a password reset, use the local reset link and sign in with the new password.
@@ -163,3 +165,42 @@ Stop preview workers before pnpm verify. The suite stops and restarts local Redi
 5. Choose Connect @home_care_tips. The approved Pin cannot be sent to this board. Reconnect @driveway_ideas, then Simulate Pinterest post and Verify Pinterest receipt.
 6. Choose Revoke Pinterest demo, reconnect and verify the same receipt.
 7. Open Insights and choose Pinterest under Channel. Open the tracked link in the demo website, allow measurement and send one request. One lead appears for this channel.
+
+## WordPress staging owner check
+
+Follow [Send a live draft to WordPress staging](wordpress-staging.md). Expect one private draft with the approved title, text, links and photo, and no publish button in the app.
+
+### WordPress isolation and recovery
+
+Run pnpm wordpress:check for the disposable loopback test. The script creates and removes its own WordPress and MariaDB containers, including a local-only publication test. No owner credentials or external site are needed. Test mixed flags in tests/unit.test.ts, unavailable connection UI in tests/wordpress-mode.spec.ts and draft recovery in tests/wordpress.spec.ts. The unavailable connection case mocks the review API and never needs a real site.
+
+## QA audit · 2026-12-27
+
+See [regression commands and evidence](qa/REGRESSION-REPORT.md) and [manual walkthrough](qa/MANUAL-TESTING-GUIDE.md). Use a disposable local database for the scale fixture.
+
+## Interface refresh check
+
+Follow the click path in [the report](evidence/UI-Refresh/report.md). tests/shell.spec.ts covers the menu, the phone menu, Home counts, the unsaved-change question and wrong addresses. tests/layout.spec.ts and tests/access.spec.ts now include Settings and the Studio list.
+
+In a second copy of the repository, set COMPOSE_PROJECT_NAME to a different name before pnpm test:e2e, pnpm restore:check or any docker compose command.
+
+## Demo data check
+
+Run `pnpm demo:data` with the app running. Sign in with the owner from .local/demo-accounts.json. Harbor Wash shows two scheduled items, two in review, one returned, two simulated receipts, four leads and simulated search data. North Studio has two items for the owner to decide. Green Leaf Gardens starts empty.
+
+## Production server check
+
+tests/production.test.ts covers settings, keys, alerts, the public texts and the page policy. tests/server.test.ts covers deletion, invited sign-up, SMTP mail, the operator commands and the stored WordPress login with a real database. tests/site.spec.ts covers the connection screen, account deletion and script nonces in the browser. The first test of a real server follows step 5 of [the deployment guide](deployment.md).
+
+## 2026-12-29 · Campaign assistant
+
+[Assistant tests](qa/ENGINE.md) include 7 new unit cases, 3 service integration cases and one focused Chrome journey. Mailpit verification links must match the configured local origin, including the port.
+
+## Sales, strategy and agency features
+
+Owner click path: CMO desk → accept a recommendation with a task → Tasks → mark it as done → Decisions → record the result. Then Insights → Ad costs → import a file → Ad previews → approve and export. Then Client reports → create, publish and create a link → open the link in a private window → turn the link off and reload.
+
+- tests/strategy.test.ts, tests/economics.test.ts, tests/sales.test.ts and tests/journeys.test.ts cover the rules without a database.
+- tests/office.test.ts covers roles, tenants, signed imports, approvals, links, the weekly brief, the model gate and the download with a real database.
+- tests/cmo.spec.ts, tests/growth.spec.ts, tests/journeys.spec.ts and tests/sales.spec.ts cover the browser paths at 360, 768 and 1440 px with accessibility scans.
+- `pnpm release:scale` measures a large workspace and proves its deletion. Run it on a disposable local database.

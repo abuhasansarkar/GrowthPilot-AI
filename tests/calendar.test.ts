@@ -42,6 +42,8 @@ it("suggests the next free Tuesday or Thursday", () => {
   expect(nextSlot(["2030-01-08T09:00"], "10:00", "UTC", now)).toBe(
     "2030-01-10T10:00",
   );
+  // A campaign with its own posting days keeps them.
+  expect(nextSlot([], "10:00", "UTC", now, [1, 5])).toBe("2030-01-11T10:00");
 });
 it("backs off with jitter and respects Retry-After", () => {
   expect(backoff(1, 0, 0)).toBe(15);

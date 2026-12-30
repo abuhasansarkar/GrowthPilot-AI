@@ -1,6 +1,9 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { Plug } from "lucide-react";
 import { request } from "../../request";
+import { useWhen } from "../shell";
+import { Pill } from "../ui";
 import { Button } from "../../../../../packages/ui/components/button";
 import type { SearchState } from "../../../../../packages/contracts/insights";
 export function Setup({
@@ -12,6 +15,7 @@ export function Setup({
 }) {
   const google = "/v1/google-search/" + wid,
     keys = "/v1/workspaces/" + wid + "/insights/key";
+  const when = useWhen();
   const [state, setState] = useState<SearchState>(),
     [secret, reveal] = useState<{ key: string; url: string }>(),
     [replacing, replace] = useState(false),
@@ -68,140 +72,188 @@ export function Setup({
     );
   const c = state?.connection;
   return (
-    <section className="box" id="setup" aria-label="Data sources">
-      <h2>Data sources</h2>
+    <section className="card stack" id="setup" aria-label="Data sources">
+      <h2>
+        <Plug aria-hidden />
+        Data sources
+      </h2>
       {message && (
-        <p role="alert" className="notice">
+        <p role="alert" className="banner bad">
           {message}
         </p>
       )}
-      {info && <p role="status">{info}</p>}
-      <fieldset disabled={busy}>
-        <h3>Search Console, read only</h3>
-        {state?.notice && <p role="alert">{state.notice}</p>}
-        {c && (
-          <p>
-            {c.property}
-            {c.simulated && " (simulated)"} /{" "}
-            {
-              {
-                connected: "Connected",
-                revoked: "Access ended",
-                disconnected: "Disconnected",
-              }[c.status]
-            }
-            {c.lastSync &&
-              " / Last sync " + new Date(c.lastSync).toLocaleString()}
-          </p>
-        )}
-        {state && !state.demo && !state.configured && (
-          <p>Search Console is not set up on this server yet.</p>
-        )}
-        <div className="tools">
-          {state?.demo && (
-            <Button onClick={() => start(true)}>
-              {c ? "Reconnect simulated search" : "Connect simulated search"}
-            </Button>
+      {info && (
+        <p role="status" className="banner">
+          {info}
+        </p>
+      )}
+      <fieldset disabled={busy} className="cols halves">
+        <div className="inset stack">
+          <h3>Search Console, read only</h3>
+          {state?.notice && (
+            <p role="alert" className="banner warn">
+              {state.notice}
+            </p>
           )}
-          {state?.configured && (
-            <Button onClick={() => start(false)}>Connect Search Console</Button>
+          {c && (
+            <div className="stack tight">
+              <p className="break-all">
+                <strong>{c.property}</strong>
+                {c.simulated && " (simulated)"}
+              </p>
+              <div className="row">
+                <Pill
+                  tone={
+                    c.status === "connected"
+                      ? "good"
+                      : c.status === "revoked"
+                        ? "bad"
+                        : "plain"
+                  }
+                >
+                  {
+                    {
+                      connected: "Connected",
+                      revoked: "Access ended",
+                      disconnected: "Disconnected",
+                    }[c.status]
+                  }
+                </Pill>
+                {c.lastSync && (
+                  <span className="meta">Last sync {when(c.lastSync)}</span>
+                )}
+              </div>
+            </div>
           )}
-          {c?.status === "connected" && (
-            <Button
-              variant="outline"
-              onClick={() =>
-                act({ action: "disconnect" }, "Disconnected. Saved data stays.")
-              }
-            >
-              Disconnect search
-            </Button>
+          {state && !state.demo && !state.configured && (
+            <p>Search Console is not set up on this server yet.</p>
           )}
-        </div>
-        {!!state?.options.length && (
-          <div className="week">
-            <h3>Choose a property</h3>
-            {state.options.map((property) => (
+          <div className="row">
+            {state?.demo && (
               <Button
-                key={property}
+                variant={c?.status === "connected" ? "outline" : "default"}
+                onClick={() => start(true)}
+              >
+                {c ? "Reconnect simulated search" : "Connect simulated search"}
+              </Button>
+            )}
+            {state?.configured && (
+              <Button onClick={() => start(false)}>
+                Connect Search Console
+              </Button>
+            )}
+            {c?.status === "connected" && (
+              <Button
+                variant="outline"
                 onClick={() =>
                   act(
-                    { action: "select", property },
-                    "Connected. The first import has started.",
+                    { action: "disconnect" },
+                    "Disconnected. Saved data stays.",
                   )
                 }
               >
-                {property}
+                Disconnect search
               </Button>
-            ))}
+            )}
           </div>
-        )}
-        {c?.status === "connected" && !c.importing && (
-          <details>
-            <summary>Import older days</summary>
-            <div className="tools">
-              <label>
-                First day
-                <input
-                  type="date"
-                  value={from}
-                  onChange={(e) => setFrom(e.target.value)}
-                />
-              </label>
-              <label>
-                Last day
-                <input
-                  type="date"
-                  value={to}
-                  onChange={(e) => setTo(e.target.value)}
-                />
-              </label>
+          {!!state?.options.length && (
+            <div className="stack tight">
+              <h3>Choose a property</h3>
+              {state.options.map((property) => (
+                <Button
+                  key={property}
+                  variant="outline"
+                  className="justify-self-start break-all"
+                  onClick={() =>
+                    act(
+                      { action: "select", property },
+                      "Connected. The first import has started.",
+                    )
+                  }
+                >
+                  {property}
+                </Button>
+              ))}
+            </div>
+          )}
+          {c?.status === "connected" && !c.importing && (
+            <details className="more">
+              <summary>Import older days</summary>
+              <div className="fields">
+                <label>
+                  First day
+                  <input
+                    type="date"
+                    value={from}
+                    onChange={(e) => setFrom(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Last day
+                  <input
+                    type="date"
+                    value={to}
+                    onChange={(e) => setTo(e.target.value)}
+                  />
+                </label>
+                <Button
+                  variant="outline"
+                  disabled={!from || !to}
+                  onClick={() =>
+                    act({ action: "import", from, to }, "Import started.")
+                  }
+                >
+                  Import up to 90 days
+                </Button>
+              </div>
+            </details>
+          )}
+        </div>
+        <div className="inset stack">
+          <h3>Website form events</h3>
+          <p>
+            The website server signs each event with this key. Never put the key
+            in browser code.
+          </p>
+          <div className="row">
+            <Button variant="outline" onClick={() => show(false)}>
+              Show signing key
+            </Button>
+            {replacing ? (
+              <Button variant="danger" onClick={() => show(true)}>
+                Confirm new key
+              </Button>
+            ) : (
+              <Button variant="outline" onClick={() => replace(true)}>
+                Replace key
+              </Button>
+            )}
+          </div>
+          {secret && (
+            <div className="stack tight">
+              <p>Address</p>
+              <code className="code">{secret.url}</code>
+              <p>Key</p>
+              <code className="code">{secret.key}</code>
               <Button
                 variant="outline"
-                disabled={!from || !to}
-                onClick={() =>
-                  act({ action: "import", from, to }, "Import started.")
-                }
+                size="sm"
+                className="justify-self-start"
+                onClick={() => reveal(undefined)}
               >
-                Import up to 90 days
+                Hide key
               </Button>
             </div>
-          </details>
-        )}
-        <h3>Website form events</h3>
-        <p>
-          The website server signs each event with this key. Never put the key
-          in browser code.
-        </p>
-        <div className="tools">
-          <Button variant="outline" onClick={() => show(false)}>
-            Show signing key
-          </Button>
-          {replacing ? (
-            <Button onClick={() => show(true)}>Confirm new key</Button>
-          ) : (
-            <Button variant="outline" onClick={() => replace(true)}>
-              Replace key
-            </Button>
           )}
           {state?.demo && (
-            <a href={"/workspace/insights/" + wid + "/demo"}>
+            <a
+              className="link text-sm"
+              href={"/workspace/insights/" + wid + "/demo"}
+            >
               Open demo website without a link
             </a>
           )}
         </div>
-        {secret && (
-          <div className="week">
-            <p>
-              Address <code>{secret.url}</code>
-            </p>
-            <p>
-              Key <code>{secret.key}</code>
-            </p>
-            <Button variant="outline" onClick={() => reveal(undefined)}>
-              Hide key
-            </Button>
-          </div>
-        )}
       </fieldset>
     </section>
   );

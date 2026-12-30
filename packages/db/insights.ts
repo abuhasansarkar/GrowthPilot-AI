@@ -310,7 +310,7 @@ export async function report(
         earlier.to,
       )
     : [];
-  const top = async (grain: string, limit: number) =>
+  const top = async (grain: string, limit: number, byExposure = false) =>
     covered
       ? (
           await tx.$queryRaw<
@@ -324,7 +324,7 @@ export async function report(
             coalesce(sum(position*impressions)/nullif(sum(impressions),0),0)::float AS position
            FROM metric_daily WHERE workspace_id=${workspace_id}::uuid AND property=${connection!.property} AND grain=${grain}
             AND date>=${covered.from}::date AND date<=${covered.to}::date
-           GROUP BY key_hash ORDER BY 2 DESC,3 DESC,1 LIMIT ${limit}`
+           GROUP BY key_hash ORDER BY CASE WHEN ${byExposure} THEN sum(impressions) ELSE sum(clicks) END DESC,3 DESC,1 LIMIT ${limit}`
         ).map((r) => ({ key: r.key, ...totals([r]) }))
       : [];
   const pages = await top("page", 25);
@@ -369,6 +369,7 @@ export async function report(
       previous: past.length ? totals(past) : null,
       pages,
       queries: await top("query", 25),
+      byImpressions: await top("query", 100, true),
     },
     site: {
       since,

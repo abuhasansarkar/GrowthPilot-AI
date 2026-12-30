@@ -6,5 +6,11 @@
     "module": "commonjs",
     "moduleResolution": "node"
   },
-  "include": ["apps/api/**/*.ts", "apps/worker/**/*.ts"]
+  "include": [
+    "apps/api/**/*.ts",
+    "apps/worker/**/*.ts",
+    "infra/monitor.ts",
+    "infra/operator.ts",
+    "infra/environment.ts"
+  ]
 }

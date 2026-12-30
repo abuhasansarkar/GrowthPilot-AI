@@ -1,8 +1,11 @@
+import { JsonBody, Creates, Returns } from "./api-body";
+import { ownerAccess } from "../../packages/contracts/owner-security";
 import {
   Body,
   Controller,
   Get,
   Post,
+  Put,
   Req,
   Param,
   Query,
@@ -17,8 +20,14 @@ import {
 import type { Request } from "express";
 import { randomUUID, createHash, randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
+import * as shape from "../../packages/contracts/responses";
 import { z } from "zod";
-import { brand, change, type Change } from "../../packages/contracts/access";
+import {
+  brand,
+  change,
+  profile,
+  type Change,
+} from "../../packages/contracts/access";
 import { writable } from "../../packages/db/billing";
 import { transaction } from "../../packages/db";
 import { auth, sendLink, principal, origin, type Actor } from "./identity";
@@ -56,9 +65,22 @@ export async function member(tx: Tx, actor: Actor, id: string) {
     where: { workspace_id_user_id: { workspace_id: id, user_id: actor.id } },
   });
   if (!row) throw new NotFoundException("Workspace unavailable");
-  if (row.role === "owner" && !actor.twoFactorEnabled)
+  if (row.role === "owner" && !ownerAccess(actor))
     throw new ForbiddenException("Enable MFA first");
   return row;
+}
+// Money, customers and strategy stay with the owner.
+export async function owned<T>(
+  req: Request,
+  id: string,
+  run: (tx: Tx, actor: Actor) => Promise<T>,
+) {
+  const actor = await principal(req);
+  return scoped(actor, id, async (tx) => {
+    if ((await member(tx, actor, id)).role !== "owner")
+      throw new ForbiddenException();
+    return run(tx, actor);
+  });
 }
 export async function audit(
   tx: Tx,
@@ -103,6 +125,18 @@ async function applyChange(
       data: { used_at: now },
     });
     await audit(tx, actor, workspace_id, "accept", invitation.id);
+    return;
+  }
+  if (input.action === "leave") {
+    // Leaving needs no MFA, so read the role without the owner check.
+    const own = await tx.memberships.findUnique({
+      where: { workspace_id_user_id: { workspace_id, user_id: actor.id } },
+    });
+    if (!own) throw new NotFoundException("Workspace unavailable");
+    if (own.role === "owner")
+      throw new ConflictException("Transfer ownership before you leave.");
+    await audit(tx, actor, workspace_id, "leave", own.id);
+    await tx.memberships.delete({ where: { id: own.id } });
     return;
   }
   const self = await member(tx, actor, workspace_id);
@@ -186,9 +220,52 @@ async function applyChange(
     input.id,
   );
 }
+// A Google account has no password here, so it confirms with its authenticator.
+async function confirmSelf(actor: Actor, secret: string) {
+  await limits(actor.id);
+  try {
+    if (actor.google)
+      await auth.api.verifyTOTP({
+        headers: actor.headers,
+        body: { code: secret },
+      });
+    else
+      await auth.api.verifyPassword({
+        headers: actor.headers,
+        body: { password: secret },
+      });
+  } catch {
+    throw new UnauthorizedException("Reauthentication failed");
+  }
+}
+const closeRequest = z.strictObject({ password: z.string().max(128) });
+@Controller("v1/account")
+export class Accounts {
+  @Post("close")
+  @Creates(shape.done)
+  @JsonBody(closeRequest)
+  async close(@Req() req: Request, @Body() body: unknown) {
+    const actor = await principal(req);
+    const { password } = parse(closeRequest, body);
+    // Without a password or an authenticator, the fresh Google session is the proof.
+    if (!actor.google || actor.twoFactorEnabled)
+      await confirmSelf(actor, password);
+    const [row] = await transaction(
+      actor.id,
+      "",
+      (tx) => tx.$queryRaw<{ ok: boolean }[]>`SELECT close_account() AS ok`,
+    );
+    if (!row?.ok)
+      throw new ConflictException(
+        "You still own a workspace. Transfer it, or delete it in Billing and wait until it is gone.",
+      );
+    return { ok: true };
+  }
+}
 @Controller("v1/workspaces")
 export class Workspaces {
   @Get()
+  @Returns(shape.workspaceList)
   @Header("Cache-Control", "private, no-store")
   async list(@Req() req: Request, @Query("q") query?: string) {
     const actor = await principal(req);
@@ -209,9 +286,11 @@ export class Workspaces {
     });
   }
   @Post()
+  @Creates(shape.created)
+  @JsonBody(brand)
   async create(@Req() req: Request, @Body() body: unknown) {
     const actor = await principal(req);
-    if (!actor.twoFactorEnabled)
+    if (!ownerAccess(actor))
       throw new ForbiddenException("Enable MFA before creating a workspace");
     const data = parse(brand, body),
       id = randomUUID();
@@ -232,12 +311,13 @@ export class Workspaces {
     });
   }
   @Get(":id")
+  @Returns(shape.workspaceDetail)
   @Header("Cache-Control", "private, no-store")
   async detail(@Req() req: Request, @Param("id") id: string) {
     const actor = await principal(req);
     return scoped(actor, id, async (tx) => {
       const { role } = await member(tx, actor, id);
-      const profile = await tx.workspace.findUniqueOrThrow({
+      const business = await tx.workspace.findUniqueOrThrow({
         where: { id },
         select: {
           id: true,
@@ -247,6 +327,7 @@ export class Workspaces {
           city: true,
           service: true,
           cta: true,
+          revision: true,
         },
       });
       const members =
@@ -269,7 +350,7 @@ export class Workspaces {
             })
           : [];
       return {
-        ...profile,
+        ...business,
         role,
         members: members.map((m) => ({
           id: m.id,
@@ -284,7 +365,34 @@ export class Workspaces {
       };
     });
   }
+  @Put(":id")
+  @Returns(shape.done)
+  @JsonBody(profile)
+  async edit(
+    @Req() req: Request,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    const actor = await principal(req);
+    const { revision, ...data } = parse(profile, body);
+    return scoped(actor, id, async (tx) => {
+      if ((await member(tx, actor, id)).role !== "owner")
+        throw new ForbiddenException();
+      const { count } = await tx.workspace.updateMany({
+        where: { id, revision },
+        data: { ...data, revision: { increment: 1 } },
+      });
+      if (!count)
+        throw new ConflictException(
+          "Someone changed this profile. Reload to see the newest version.",
+        );
+      await audit(tx, actor, id, "profile");
+      return { ok: true };
+    });
+  }
   @Post(":id/access")
+  @Creates(shape.done)
+  @JsonBody(change)
   async access(
     @Req() req: Request,
     @Param("id") id: string,
@@ -292,23 +400,7 @@ export class Workspaces {
   ) {
     const actor = await principal(req);
     const input = parse(change, body);
-    if (input.action === "transfer") {
-      await limits(actor.id);
-      try {
-        if (actor.google)
-          await auth.api.verifyTOTP({
-            headers: actor.headers,
-            body: { code: input.password },
-          });
-        else
-          await auth.api.verifyPassword({
-            headers: actor.headers,
-            body: { password: input.password },
-          });
-      } catch {
-        throw new UnauthorizedException("Reauthentication failed");
-      }
-    }
+    if (input.action === "transfer") await confirmSelf(actor, input.password);
     const mail = await scoped(actor, id, (tx) =>
       applyChange(tx, actor, id, input),
     );

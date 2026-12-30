@@ -10,17 +10,23 @@ import type { Review } from "../contracts/review";
 import { settings } from "../providers";
 import { demoSite } from "../providers/wordpress";
 import { currentApproval, Held, permalink } from "./delivery";
+import { siteReady } from "./wordpress";
 type Tx = Prisma.TransactionClient;
 export const planned = (r: Review) =>
   r.snapshot.item.date + "T" + r.snapshot.time;
 export const where = (r: Review) =>
   r.snapshot.facebook?.name ?? r.snapshot.target?.site ?? "";
-// Credentials for staging WordPress are never stored, so only the simulation can run unattended.
-export const deliverable = (r: Review) =>
-  !!r.snapshot.facebook ||
-  (r.snapshot.target?.site === demoSite &&
-    settings().DEMO_ENABLED &&
-    !!r.delivery?.remote);
+// The login for the shared staging site is never stored, so it cannot run unattended.
+export const deliverable = (r: Review) => {
+  const { facebook, target } = r.snapshot;
+  if (facebook) return true;
+  if (!target || !r.delivery?.remote) return false;
+  return target.site === demoSite
+    ? settings().DEMO_ENABLED
+    : siteReady() && target.site !== process.env.WP_STAGING_ORIGIN;
+};
+export const isSimulated = (r: Review) =>
+  r.snapshot.facebook?.simulated ?? r.snapshot.target?.site === demoSite;
 export const entry = (action: string, text = "") => ({
   at: new Date().toISOString(),
   action,
@@ -38,7 +44,7 @@ export async function place(
 ) {
   if (!deliverable(r))
     throw new Held(
-      "Only an approved Facebook post or a simulated WordPress draft can be scheduled.",
+      "Schedule an approved Facebook post, or a WordPress article after its draft exists.",
     );
   if (r.delivery && !["paused", "draft"].includes(r.delivery.status))
     throw new Held("Already attempted. Check the review.");

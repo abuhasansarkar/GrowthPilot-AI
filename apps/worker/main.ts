@@ -8,7 +8,11 @@ import { processScan } from "./scan";
 import { claim, processDelivery, unclaim } from "./delivery";
 import { claimTasks, processTask, type Task } from "./automation";
 import { runInsights } from "./insights";
+import { maintainHourly } from "./maintain";
+import { assertReady } from "../../packages/providers/environment";
+import { report } from "../../packages/providers/errors";
 import { db } from "../../packages/db";
+assertReady("worker");
 const connection = new Redis(settings().REDIS_URL, {
   maxRetriesPerRequest: null,
 });
@@ -43,7 +47,7 @@ const sender = new Worker(
 );
 sender.on("error", reportQueueError);
 // The lease expires and the database decides what happens next.
-sender.on("failed", () => console.warn("Delivery could not be processed"));
+sender.on("failed", (_, e) => report(e, "delivery"));
 let dispatching = false;
 async function dispatch() {
   if (dispatching || connection.status !== "ready") return;
@@ -78,9 +82,7 @@ function poll(imports: boolean, run: (task: Task) => Promise<unknown>) {
     busy = true;
     try {
       for (const task of await claimTasks(undefined, imports))
-        await run(task).catch(() =>
-          console.warn("Automation task failed. Its lease will expire."),
-        );
+        await run(task).catch((e: unknown) => report(e, "task " + task.kind));
     } catch {
       if (Date.now() - lastWarning > 10000) {
         console.warn("Automation unavailable");
@@ -93,7 +95,8 @@ function poll(imports: boolean, run: (task: Task) => Promise<unknown>) {
 }
 const helper = poll(false, (task) => processTask(task));
 const importer = poll(true, (task) => runInsights(task));
-scanner.on("failed", () => console.warn("Scan could not be processed"));
+scanner.on("failed", (_, e) => report(e, "scan"));
+const rest = maintainHourly();
 worker.on("error", reportQueueError);
 function reportQueueError() {
   if (Date.now() - lastWarning > 10000) {
@@ -115,6 +118,7 @@ async function stop() {
   clearInterval(ticker);
   clearInterval(helper);
   clearInterval(importer);
+  rest();
   await Promise.all([worker.close(), scanner.close(), sender.close()]);
   await deliveries.close();
   await db.$disconnect();

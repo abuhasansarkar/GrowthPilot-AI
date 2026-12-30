@@ -98,3 +98,35 @@ Apply pnpm migrate and pnpm generate. On Windows stop the preview first. For rol
 pinterest_demo_accounts and pinterest_demo_posts match the LinkedIn tables, with title and url columns on posts. A Pin cannot be stored without an image. Forced RLS limits both to the owner. Runtime can insert Pins but not change them. No existing row changes.
 
 Apply pnpm migrate and pnpm generate. On Windows stop the preview first. For rollback freeze writes, keep a verified dump and return to da5bd26 while keeping the tables. Older code cannot read Pinterest briefs and reviews, or a tall graphic on any channel, so isolate those workspaces until forward recovery.
+
+## Migration 0021_workspace_tools
+
+Adds ideas with forced RLS for owners and editors. The author, source and creation time cannot be changed by the runtime role. Adds an UPDATE policy on workspaces for the owner, limited to the profile columns. Grants SELECT on access_events with a restrictive policy, so only the owner of a workspace can read its log. Adds one index on access_events. No existing row changes.
+
+Take a dump, then run pnpm migrate and pnpm generate with the app stopped. For rollback keep the table and policies and return to the earlier code, which ignores them.
+
+## Migration 0022_production
+
+- wordpress_connections holds one site login for each workspace, encrypted by the app, with forced RLS for the owner.
+- subscriptions.erase_after holds the date of a requested deletion. Older requests keep no date and are never erased automatically.
+- erasures records the workspace ID, the dates and the invoice numbers and amounts of an erased workspace. The runtime role cannot read it.
+- maintain() runs every hour from the worker. It erases workspaces whose date has passed and removes expired invitations, sessions and verification rows.
+- repeat_erasures() removes erased workspaces again after a restore. close_account() removes personal data of the current user. invited() and ops_snapshot() answer single questions without exposing rows.
+- require_owner() now allows the last owner to go only together with the workspace.
+
+The role that runs migrations must be a superuser or have BYPASSRLS, because the functions act across workspaces. Take a dump, then run pnpm migrate and pnpm generate with the app stopped. For rollback keep the tables and functions and return to the earlier code, which ignores them. An erased workspace returns only from a backup taken before its date.
+
+## Migrations 0032_journeys to 0035_client_reports
+
+| Migration           | Tables                                                                            | Access                                                  |
+| ------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| 0032_journeys       | journeys, journey_runs                                                            | Owner                                                   |
+| 0033_strategy       | audiences, goals, experiments, decisions, briefing_plans, briefings, office_tasks | Owner. An assigned editor reads and completes own tasks |
+| 0034_economics      | ad_costs, ad_previews                                                             | Owner                                                   |
+| 0035_client_reports | report_brands, client_reports, report_shares                                      | Owner. Members read published reports                   |
+
+All tables force row security and are removed with their workspace. The migrations only add tables, policies, indexes and two values in the automation_queue kind check. No existing row changes.
+
+Take a dump, stop the app, then run pnpm migrate and pnpm generate. On Windows a running preview locks the generated client. For rollback keep the tables and return to the earlier code. First turn off weekly briefs and pause workflows, or run `DELETE FROM automation_queue WHERE kind IN ('journey','briefing')` as the migration role, because an older worker does not know these jobs.
+
+infra/migration-check.mjs upgrades an older database with data and checks 28 tenant tables for the owner, a reviewer, another workspace and a stranger. `pnpm release:scale` fills one fictional workspace, times the owner screens, erases it and checks every tenant table for leftovers.

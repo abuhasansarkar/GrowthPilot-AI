@@ -1,5 +1,7 @@
 # Release and support runbook
 
+On a production server follow [the deployment guide](deployment.md) for commands. The sections below describe the local rehearsal and the rules that apply everywhere. On a server the pause marker is `control/outbound.pause`, the monitor runs by itself every minute, and it reports by email or webhook. It also reports a late backup. It cannot report that the whole server is down, so an outside uptime check of `/api/ready` is needed.
+
 ## First response
 
 1. Record UTC time, version, impact and a private incident reference. Ask for a redacted event reference and action. Never request tokens, recovery codes, customer exports or screenshots with credentials.
@@ -27,3 +29,10 @@ Run pnpm ops:check every minute under an authorized local operator. Exit 0 means
 - For future hosted staging use a reviewed immutable image digest. Start with egress off, verify reads, tenant isolation and approvals, then exercise a synthetic campaign. After separate approval set OUTBOUND_CANARY to the single approved workspace UUID, retain provider allowlists and confirm one receipt before considering expansion. Empty canary removes that restriction. Do not remove the pause marker until authorized.
 - Roll back on unavailable readiness, stale migration, unexplained costs, wrong tenant, lost approvals or duplicate delivery. Stop writers, restore the previous compatible artifact, compare queue state, reapply deletion records and reconcile remote effects before starting workers. Run smoke and monitoring again. Record timestamps, evidence and a regression test.
 - Managed PITR, a 15-minute recovery point and four-hour recovery target require a hosted exercise. Local dump timing does not establish these guarantees.
+
+## Workflow, brief and report links
+
+- A workflow or brief stops by itself when the owner changes, the assignee leaves or the workspace is read-only. The page names the reason. The new owner turns it on again.
+- If a report link reached the wrong person, turn the link off or withdraw the report. Both take effect at the next request.
+- Before going back to a build without these features, empty the two job kinds as described in [the database guide](database.md#migrations-0032_journeys-to-0035_client_reports).
+- After a restore the existing step that repeats erasures also covers the new tables.

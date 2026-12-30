@@ -2,7 +2,7 @@
 
 P01 adds private workspaces to the local foundation. [Sign in or register](http://127.0.0.1:3000/account) with a fictional address and a unique test password of at least 12 characters. Use [Mailpit](http://127.0.0.1:58025) for verification, reset and invite links. This inbox is shared by local users. Never use live credentials. Stay on 127.0.0.1 for all account pages.
 
-After verification, sign in and set up time-based MFA with an authenticator app. Store the recovery codes privately before confirming. Create a workspace or open a matching invitation. The public home page still shows P00 samples without login. Do not expose these services to the internet.
+After verification, sign in and choose New workspace or open a matching invitation. For the first seven days after registration you can create and use your workspace without MFA. Before the week ends, choose Account security, Set up MFA. Scan the QR with your authenticator, save recovery codes privately and confirm the six-digit code to keep owner access. The public home page still shows P00 samples without login. Do not expose these services to the internet.
 
 ## Windows PowerShell and Linux
 
@@ -18,9 +18,17 @@ pnpm dev
 
 Use **pnpm run setup** because bare pnpm setup invokes pnpm's own environment installer. Setup generates a private .env once, starts containers, applies migrations and inserts missing fixtures. Do not copy blank examples over it. On Windows the browser suite uses installed Chrome. On Linux run `pnpm exec playwright install --with-deps chromium` before verification. Stop any existing preview before rebuilding. Verification deliberately stops and recovers this project's Redis.
 
-Open [workspace](http://127.0.0.1:3000), [liveness](http://127.0.0.1:4000/health), [readiness](http://127.0.0.1:4000/ready) and [Swagger](http://127.0.0.1:4000/docs). Run `pnpm smoke` in another terminal. For a compiled preview use `node infra/start.mjs --preview` after build. Stop the foreground processes with Ctrl+C. `docker compose stop` keeps both volumes. Restart with `docker compose up -d --wait`.
+Open [workspace](http://127.0.0.1:3000), [liveness](http://127.0.0.1:4000/health), [readiness](http://127.0.0.1:4000/ready) and [Swagger](http://127.0.0.1:4000/docs). Run `pnpm smoke` in another terminal. For a compiled preview use `node infra/start.mjs --preview` after build. Run one copy at a time: the start command stops when port 3000 or 4000 is already in use. Stop the foreground processes with Ctrl+C. `docker compose stop` keeps both volumes. Restart with `docker compose up -d --wait`.
 
 See [status](docs/status.md), [testing](docs/testing.md), [provider limits](docs/providers.md), [architecture](docs/architecture.md), [database](docs/database.md) and [API](docs/api.md).
+
+## Production
+
+[docs/deployment.md](docs/deployment.md) explains in Bangla how to put GrowthPilot on a server. `infra/production/setup.sh` creates the settings, `pnpm prod:check` names what is missing and `infra/production/deploy.sh` builds, backs up, migrates and starts. Use compose.yaml for local work only and compose.production.yaml on a server only.
+
+## Demo businesses
+
+With the app running, `pnpm demo:data` in another terminal adds three fictional businesses through the app's own API: one with work in every stage, one with new drafts and one that is empty. It creates an owner, an editor and a client reviewer with random passwords and saves them in .local/demo-accounts.json, which Git ignores. While that file exists, a second run only fills an empty Ideas board and an empty CMO desk. It refuses to run outside APP_ENV=local with DEMO_ENABLED=true. Demo owners need 2FA after seven days, like every owner.
 
 ## Google sign-in
 
@@ -91,3 +99,18 @@ Run pnpm migrate and pnpm generate before building. Follow the [Threads owner ch
 ## P13 local Pinterest rehearsal
 
 Run pnpm migrate and pnpm generate before building. Follow the [Pinterest owner check](docs/testing.md#p13-pinterest-owner-check). Boards are fictional. No Pinterest credentials or public Pins are needed.
+
+## WordPress staging draft
+
+Follow [Send a live draft to WordPress staging](docs/wordpress-staging.md). Run pnpm wordpress:check to test the adapter against a real WordPress in temporary Docker containers. It downloads the official WordPress and MariaDB images the first time and contacts no other site.
+
+## CMO desk, sales, ad costs and client reports
+
+Run pnpm migrate and pnpm generate before building. `pnpm demo:data` fills Harbor Wash with fictional customers, sales, ad costs, goals and a report. On a workspace that already has demo data, a second run adds them once.
+
+- [CMO desk and tasks](docs/qa/CMO-DESK.md): risks, recommendations with evidence, goals, tests, decisions and a weekly brief
+- [Sales CRM](docs/qa/SALES.md) and [workflow builder](docs/qa/JOURNEYS.md)
+- [Ad costs and ad previews](docs/qa/AD-COSTS.md)
+- [Client reports, links and portfolio](docs/qa/CLIENT-REPORTS.md)
+
+Nothing in these screens sends a message, publishes an ad or spends money. See [the plan](docs/B2B-B2C-PLAN.md) for what a live launch still needs.

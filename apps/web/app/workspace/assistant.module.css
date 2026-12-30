@@ -1,0 +1,151 @@
+.thread {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.thread summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--brand-dark);
+}
+.thread p {
+  margin: 8px 0;
+  white-space: pre-line;
+}
+.body textarea {
+  width: 100%;
+  min-width: 0;
+  display: block;
+  resize: vertical;
+  font-size: 16px;
+}
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  background: var(--mint);
+  border-radius: 8px;
+  width: fit-content;
+}
+.assist {
+  scroll-margin-block: 100px 90px;
+  min-width: 0;
+  border: 1px solid #b5d5c6;
+  background: linear-gradient(116deg, #f0fbf6, #fff 65%);
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.assist > summary {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  cursor: pointer;
+  list-style: none;
+}
+.assist > summary::-webkit-details-marker {
+  display: none;
+}
+.assist[open] > summary > svg {
+  transform: rotate(180deg);
+}
+.assist > summary small {
+  display: block;
+  font-weight: 450;
+  font-size: 13px;
+  color: var(--ink-soft);
+  line-height: 1.4;
+}
+.mark {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  color: var(--mint-ink);
+  background: var(--mint);
+}
+.body,
+.result {
+  padding: 0 16px 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 10px;
+}
+.choices label,
+.choices select {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}
+.note {
+  font-size: 13px;
+  color: var(--ink-soft);
+  line-height: 1.55;
+}
+.result {
+  border-top: 1px solid var(--line);
+  padding: 14px 0 0;
+}
+.meta,
+.result li span {
+  color: var(--brand-dark);
+  font-weight: 700;
+  font-size: 13px;
+}
+.result li {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  padding: 10px 0;
+  gap: 8px;
+}
+.result li + li {
+  border-top: 1px solid var(--line);
+}
+.insight {
+  padding: 12px;
+  background: var(--soft);
+  border-radius: 10px;
+  display: flex;
+  gap: 10px;
+  font-size: 14px;
+}
+.insight svg {
+  flex: none;
+  color: var(--brand);
+  margin-top: 2px;
+}
+.assist button {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 36px;
+}
+@media (max-width: 480px) {
+  .assist > summary {
+    grid-template-columns: 32px minmax(0, 1fr) 16px;
+    padding: 12px;
+    gap: 8px;
+  }
+  .body {
+    padding: 0 12px 14px;
+  }
+  .result li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+  .choices select {
+    font-size: 16px;
+  }
+}

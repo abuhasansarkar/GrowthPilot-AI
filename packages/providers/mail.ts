@@ -1,7 +1,16 @@
-// Local inbox only. Production needs a verified transactional sender.
+import { createTransport, type Transporter } from "nodemailer";
+let smtp: Transporter | undefined;
+// Any provider with SMTP works. Local development uses the Mailpit inbox instead.
+async function send(to: string, subject: string, text: string) {
+  if (!process.env.SMTP_URL || !process.env.MAIL_FROM)
+    throw Error("Configure SMTP_URL and MAIL_FROM first");
+  smtp ??= createTransport(process.env.SMTP_URL, {
+    from: process.env.MAIL_FROM,
+  });
+  await smtp.sendMail({ to, subject, text, disableUrlAccess: true });
+}
 export async function sendMail(to: string, subject: string, text: string) {
-  if (process.env.APP_ENV !== "local")
-    throw Error("Configure a verified mail provider first");
+  if (process.env.APP_ENV !== "local") return send(to, subject, text);
   const response = await fetch("http://127.0.0.1:58025/api/v1/send", {
     method: "POST",
     redirect: "error",

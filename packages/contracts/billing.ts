@@ -6,6 +6,7 @@ export const plans = {
 };
 export type Plan = keyof typeof plans;
 export const dayMs = 86400000;
+export const eraseDays = 7;
 export const usd = (cents: number) => "$" + (cents / 100).toFixed(2);
 export type State = {
   plan: Plan;
@@ -51,6 +52,7 @@ export const operation = z.strictObject({
     "replay",
     "reconcile",
     "delete",
+    "keep",
     "support",
   ]),
   plan: z.enum(["solo", "agency"]).optional(),
@@ -66,6 +68,8 @@ export type View = {
   readonly: boolean;
   invoices: Invoice[];
   deletion: string | null;
+  // Older requests were only recorded, so they have no date.
+  erases: string | null;
   events: { id: string; action: string; outcome: string; sequence: number }[];
   cost: number;
 };

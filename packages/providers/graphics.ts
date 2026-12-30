@@ -16,6 +16,18 @@ export async function normalizeImage(data: Buffer) {
     .png()
     .toBuffer();
 }
+// A small logo for a report header. The original file is not kept.
+export async function normalizeLogo(data: Buffer) {
+  return sharp(await normalizeImage(data))
+    .resize({
+      width: 360,
+      height: 120,
+      fit: "inside",
+      withoutEnlargement: true,
+    })
+    .png({ palette: true })
+    .toBuffer();
+}
 export async function renderGraphic(
   g: Graphic,
   photo: Uint8Array,

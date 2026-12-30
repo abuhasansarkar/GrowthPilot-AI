@@ -18,7 +18,7 @@ test("each role gets a clear page, with a way back when access is denied", async
   page: p,
   browser,
 }) => {
-  test.setTimeout(150000);
+  test.setTimeout(240000);
   expect(process.env.APP_ENV).toBe("local");
   expect((await p.request.get("/icon.svg")).status()).toBe(200);
   await p.goto("/");
@@ -37,12 +37,26 @@ test("each role gets a clear page, with a way back when access is denied", async
     await expect(
       p.getByText(/1500 characters, link not counted/),
     ).toBeVisible();
+    const ownerOnly = ["cmo", "sales", "performance", "economics", "ads"];
+    const nested = ["sales", "performance", "economics", "ads"];
     const denied = {
-      editor: ["portal", "automation", "billing"],
-      reviewer: ["plan", "studio", "automation", "insights", "billing"],
-      viewer: [
+      editor: ["portal", "automation", "billing", ...ownerOnly],
+      reviewer: [
+        "tasks",
+        ...ownerOnly,
         "plan",
         "studio",
+        "library",
+        "automation",
+        "insights",
+        "billing",
+      ],
+      viewer: [
+        "tasks",
+        ...ownerOnly,
+        "plan",
+        "studio",
+        "library",
         "reviews",
         "calendar",
         "portal",
@@ -60,6 +74,12 @@ test("each role gets a clear page, with a way back when access is denied", async
       "automation",
       "insights",
       "billing",
+      "library",
+      "settings",
+      "tasks",
+      "client-reports",
+      "portfolio",
+      ...ownerOnly,
     ];
     for (const role of ["editor", "reviewer", "viewer"] as const) {
       const { page: q, address } = await person(browser);
@@ -77,11 +97,15 @@ test("each role gets a clear page, with a way back when access is denied", async
       for (const name of all)
         await test.step(role + " " + name, async () => {
           await q.goto(
-            "/workspace/" +
-              name +
-              "/" +
-              wid +
-              (name === "studio" ? "/" + campaign : ""),
+            ["settings", "portfolio"].includes(name)
+              ? "/workspace/" + name
+              : nested.includes(name)
+                ? "/workspace/insights/" + wid + "/" + name
+                : "/workspace/" +
+                  (name === "library" ? "studio" : name) +
+                  "/" +
+                  wid +
+                  (name === "studio" ? "/" + campaign : ""),
           );
           const refused = q.getByText(/You do not have access/).first();
           if (denied[role].includes(name)) await expect(refused).toBeVisible();

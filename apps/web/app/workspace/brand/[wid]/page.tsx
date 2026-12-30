@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { HubScreen } from "../screen";
 import type { Detail } from "../../../../../../packages/contracts/access";
+export const metadata = { title: "Brand Hub" };
 export default async function BrandPage({
   params,
 }: {

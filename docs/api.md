@@ -16,7 +16,7 @@ Unknown demo slugs and disabled demo endpoints return 404 at Nest. The proxy rej
 Better Auth is mounted at /api/auth. Allowed flows include sign-up/email, verify-email, sign-in/email, get-session, sign-out, request-password-reset, reset-password, revoke-other-sessions and two-factor enrollment, TOTP and recovery verification. Writes require the configured Origin and browser cookies. Mail is captured locally.
 
 - GET /v1/workspaces?q= returns the caller's memberships filtered by business name.
-- POST /v1/workspaces creates an owner membership and brand under the caller's payer organization. Requires MFA.
+- POST /v1/workspaces creates an owner membership and brand under the caller's payer organization. Requires verified email and either an account under 168 hours old or active MFA. GET /api/auth/status returns user.mfaReminder when the grace period has ended without enrollment.
 - GET /v1/workspaces/{id} returns a profile. Only owners receive the team and invitation lists.
 - POST /v1/workspaces/{id}/access accepts invite, accept, cancel, role, remove or transfer. Use the strict schemas in packages/contracts/access.ts. Invite lifetime is 48 hours. Transfer requires a current password and a member with MFA.
 
@@ -47,7 +47,7 @@ GET /v1/workspaces/:wid/brand includes each site's seo and seo_version. Owner PO
 
 ## Campaigns
 
-Owner/editor GET /v1/workspaces/:wid/campaigns returns workspace briefs, typed drafts, source choices and approved CTA paths. POST there accepts save, compile, edit, regenerate (zero-based index), undo, duplicate or cancel. Existing records require id and revision. 409 indicates stale, cancelled or locked state. 400 indicates invalid fields or constraints. POST /interpret below the same route requires an enabled provider and owner MFA. It returns proposed fields only.
+Owner/editor GET /v1/workspaces/:wid/campaigns returns workspace briefs, typed drafts, source choices and approved CTA paths. POST there accepts save, compile, edit, regenerate (zero-based index), undo, duplicate or cancel. Existing records require id and revision. 409 indicates stale, cancelled or locked state. 400 indicates invalid fields or constraints. POST /interpret below the same route requires an enabled provider and the owner access check. It returns proposed fields only.
 
 ## Content Studio
 
@@ -168,3 +168,103 @@ GET /v1/workspaces/:wid/reviews exposes pinterest state to demo workspace owners
 POST /v1/workspaces/:wid/reviews/pinterest takes the same connect, publish, verify and revoke commands as LinkedIn. Use /pinterest/revoke for revocation during read-only access. A board other than the approved one, a stale revision or a full quota returns 409. Another workspace returns 404. Only the owner can call it.
 
 Studio graphics accept a third layout, tall, at 1000 by 1500 pixels.
+
+## WordPress staging
+
+WP_STAGING_WRITES allows drafts and WP_STAGING_PUBLISH also allows publishing. Both are off by default, and a blocked action returns 403. GET /v1/workspaces/:wid/reviews returns stagingPublish.
+
+POST /v1/workspaces/:wid/reviews/connect returns 400 with the cause, such as a certificate, address or permission problem.
+
+POST /v1/workspaces/:wid/reviews/reconcile accepts not_sent for a WordPress item with an uncertain or conflict result and no recorded post. Only the owner can use it. The item can then be sent again.
+
+In demo mode the review queue returns an empty staging origin and stagingPublish is false. External WordPress requests are rejected even with staging flags present. When both connection options are unavailable, review and HTML export continue to work.
+
+## QA audit · 2026-12-27
+
+The health and destination responses now include OpenAPI content schemas. See the [operation inventory](qa/evidence/api.csv) and [contract test](../tests/integration.test.ts).
+
+## Workspace tools · 2026-12-27
+
+Every route needs a session and membership. Another workspace returns 404.
+
+| Route                                           | Role          | Purpose                                                                                                          |
+| ----------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------- |
+| GET /v1/workspaces/:wid/overview                | Member        | Credits and runs (owner, editor), leads (not reviewer), items to decide, last delivery and channel state (owner) |
+| GET /v1/workspaces/:wid/search?q=               | Member        | Campaigns, posts and ideas the role may read. Two to 80 characters. A viewer gets an empty list                  |
+| GET /v1/workspaces/:wid/activity?group=&cursor= | Owner         | Ten entries for each page, with nextCursor                                                                       |
+| GET and POST /v1/workspaces/:wid/ideas          | Owner, editor | List, create, edit, move and delete. A change needs the current revision, or it returns 409                      |
+| PUT /v1/workspaces/:wid                         | Owner         | Business profile with its revision. A stale revision returns 409                                                 |
+
+POST /v1/workspaces/:wid/access accepts leave from any member except the owner, who gets 409. POST /v1/workspaces/:wid/billing accepts keep to withdraw a deletion request. Campaign briefs accept days, a list of weekdays from Sunday 0. Without it Tuesday and Thursday apply.
+
+## Production server · 2026-12-27
+
+- POST /v1/workspaces/:wid/reviews/connect also takes mode site with site, user and password. The site must be an address that the workspace has verified. The password is stored encrypted and never returned. Only the owner can call it.
+- POST /v1/workspaces/:wid/reviews/wordpress/disconnect deletes the stored login.
+- GET /v1/workspaces/:wid/reviews returns wordpress with ready, live, sites and connection for the owner. Draft and publish commands with auth mode site use the stored login and need no password.
+- POST /v1/account/close takes the password, or the authenticator code for a Google account. An owner of a workspace gets 409.
+- Billing returns erases, the date on which a requested deletion happens, and contact, the support address.
+- An unexpected error returns 500 with a trace code. The same code is in the server log.
+- Outside local mode the API documentation at /docs is off, demo routes return an error and sign-up needs a listed address or an open invitation unless SIGNUP_MODE is open.
+
+## Weekly draft eligibility preview
+
+Owner only. Send `POST /v1/workspaces/:wid/automation` with action `rule_preview`, campaign and reviewer UUIDs, weekday 0–6 (Sunday first), time `HH:mm` and cap 1–100. Returns `next`, `timezone`, `drafts` (channel and date), `reviewed`, `limited` and `continues`. No draft text is generated. Uses the same validation as creating a rule. An existing active or paused rule for the selected campaign returns 409. See [decision 0025](adr/0025-workspace-and-rule-preview.md).
+
+## Conditional weekly drafts
+
+Owner-only `POST /v1/workspaces/:wid/automation` now supports optional `conditions` on `rule` and `rule_preview`. Supply the complete object with `reviewLimit` (null or an integer from 1 through 100), `waitForChanges` and `respectPause` (booleans). Preview returns a `check` with counts and reasons. For existing rules send `rule_check` or `rule_conditions` with id, revision and conditions. The first only reads. The second saves the new settings, increments the revision and writes an audit event. Stale and revoked rules return 409. See [decision 0026](adr/0026-conditional-weekly-rules.md).
+
+## Local quote email follow-up
+
+Owner-only `GET /v1/workspaces/:wid/followups` returns a sequence and the most recent 100 test contacts. POST actions are `save`, `pause`, `stop` and `stage`. Mutations check the current revision. Steps contain a plain-text subject, body and a delay in minutes. The owner demo form accepts either the original site event or a wrapper with `event` and `signup` containing `email` and `optIn: true`. Only a new simulated form success may enroll. The signed website endpoint still accepts only the original event. `POST /v1/email-choice` accepts workspace, id, action and the purpose-specific token from the email. Follow-up endpoints are restricted to local demos. See [decision 0027](adr/0027-local-followup.md).
+
+## Custom webhook and private reports
+
+Owner-only GET and POST under `/v1/workspaces/:wid/crm` read the latest 40 delivery events and accept configure, test, sync or retry with a revision. A test has no contact data. Sync requires a confirmed, staged contact ID. Retry uses the failed event ID. No client-supplied URL or key is accepted. The internal POST `/v1/crm-receiver` requires the original signed body and a matching queued event. See [the event contract](adr/0028-crm-reports.md).
+
+GET and POST `/v1/workspaces/:wid/weekly-reports` return the owner preview, schedule and 12 recent snapshots or replace the schedule with active, revision, weekday (Sunday is zero) and clock (24-hour HH:mm). The timezone is read from the workspace. Stale changes return 409.
+
+## Inbox automation and launch preparation
+
+Local owner and assigned editor access is available at GET and POST `/v1/workspaces/:wid/inbox`. Actions are receive, settings, assign, draft, status and simulate. Editors can write drafts for assigned threads only. The optional signed POST `/v1/workspaces/:wid/inbox/webhook` is off by default. See [request details](adr/0029-inbox.md).
+
+## Supervised client rehearsal
+
+GET and POST /v1/workspaces/:wid/client-pilot require a local demo owner. POST takes revision, action (save, start, pause, resume, close), checks, blocker and people as in packages/contracts/client-pilot.ts. GET returns revision 0 before creation. Responses are private and uncached. Invalid inputs return 400, unauthorized roles 403, unavailable workspaces 404 and stale or illegal transitions 409. Reload and reconcile before retrying.
+
+## Local release review
+
+[Operation inventory](qa/evidence/api.csv) covers 117 operations at 91 paths. 49 of them document their answer. The others are typed in the code but show no response shape yet. JSON request schemas use input validation contracts where available. The Studio image form accepts multipart image and rights. The five simulated channel families share a set of possible actions in Swagger. Only the matching channel action applies, and revoke routes require revoke. The sandbox billing event documents its envelope. Runtime validation, signing, role checks and revision rules still apply.
+
+GET /v1/workspaces/:wid/billing/automation-export returns automation.json to a local demo owner including during read-only expiry. The regular workspace download remains separate. This archive contains confirmed, non-withdrawn contacts, inbox content, workflow rules, CRM event status, email sequences, report settings and history. It excludes connection credentials, CRM endpoints, contact secrets and pilot notes. Treat user-authored content as private.
+
+## B2B and B2C performance
+
+GET and POST /v1/workspaces/:wid/outcomes require an owner. GET accepts month (YYYY-MM) and segment (B2B or B2C). POST requires the same fields plus revision and the full set of nullable integer figures defined in packages/contracts/outcomes.ts. All amounts are USD cents. Reads return current and previous, each nullable. Create with revision 0, then use the latest revision. Invalid submissions return 400 and conflicts 409. Responses are private and uncached. Exports are generated in the owner browser from the saved month only.
+
+## Sales CRM
+
+`/v1/workspaces/:wid/sales` requires an authenticated workspace owner. GET returns the private profile, sale, campaign-choice and entry lists. GET `/monthly?segment=B2B&month=2026-01` returns only gross sales, refunds, first-time customers and an activity flag. POST commands are `create`, `edit`, `erase`, `open`, `advance`, `record` and `import`. POST `/preview` accepts a normalized array of 1–100 transactions and returns rows, added count, expiry and signature. Submit rows, expires and signature with the import action. Duplicate references with identical details are safe to replay. Changed references or invalid transitions return 409. Amounts are positive integer USD cents. See [examples](qa/SALES.md) and [contracts](../packages/contracts/sales.ts).
+
+## Workflow builder
+
+GET and POST /v1/workspaces/:wid/journeys require an owner. POST actions are `preview`, `save`, `enable`, `pause`, `approve`, `cancel`, `complete` and `retry`. `preview` returns the dry run and saves nothing. Every other action returns the workflow list with its tasks. GET /journeys/mine and POST /journeys/mine serve assigned tasks to owners and editors. A stale revision or a changed eligibility returns 409. See [ADR 0034](adr/0034-journeys.md).
+
+## CMO desk and tasks
+
+GET /v1/workspaces/:wid/strategy returns the owner desk: scorecards, open recommendations, goals, audiences, tests, decisions, ratings and brief history. POST takes one of `audience`, `audience_archive`, `goal`, `goal_close`, `experiment`, `experiment_close`, `decide`, `outcome`, `score` and `briefing`, and returns the new desk. POST /strategy/advise returns a short AI explanation, or 403 while the quality gate, the model switch or the daily budget is closed.
+
+GET and POST /v1/workspaces/:wid/tasks serve owners and editors. An owner uses `create`, `move`, `finish` and `reopen`. An editor may finish or reopen assigned tasks only.
+
+## Ad costs and ad previews
+
+GET /v1/workspaces/:wid/economics?from=2026-12-01&to=2026-12-30 returns spend, leads, recorded sales, channel credit and the monthly comparison for up to 185 days. POST /economics/preview takes 1–300 normalized rows and returns new, unchanged and corrected rows with an expiry and a signature. POST /economics saves exactly those rows. GET and POST /v1/workspaces/:wid/ads hold previews with the actions `save`, `approve`, `withdraw` and `archive`. All routes are owner-only. Money is in USD cents.
+
+## Client reports, links and portfolio
+
+GET /v1/workspaces/:wid/client-reports returns published reports to members and everything to the owner. POST takes `brand`, `create`, `publish`, `withdraw` and `share`. The link of a new share appears in that one response only. POST /client-reports/logo takes a multipart image. POST /client-reports/revoke turns off a link and works in a read-only workspace. GET /v1/portfolio lists the first 20 owned workspaces.
+
+POST /v1/shared-reports is public. It takes workspace, id and token, and returns the report or 404. The limit is 60 requests a minute for each address.
+
+GET /v1/workspaces/:wid/billing/growth-export returns sales-strategy.json to the owner, also during read-only expiry. The response contract lists every field.

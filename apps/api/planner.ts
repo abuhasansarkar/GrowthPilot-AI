@@ -1,3 +1,6 @@
+import { JsonBody } from "./api-body";
+import { assist } from "../../packages/contracts/engine";
+import { assistCampaign, modelEnabled } from "./engine";
 import { dailyCap, reserveExtraction } from "./budget";
 import {
   Controller,
@@ -37,6 +40,9 @@ async function authorize(tx: Tx, a: Actor, id: string) {
   if (!["owner", "editor"].includes((await member(tx, a, id)).role))
     throw new ForbiddenException();
 }
+const interpretRequest = z.strictObject({
+  command: z.string().trim().min(1).max(3000),
+});
 @Controller("v1/workspaces/:wid/campaigns")
 export class Planner {
   @Get()
@@ -44,8 +50,15 @@ export class Planner {
     const a = await principal(req);
     return scoped(a, id, async (tx) => {
       await authorize(tx, a, id);
+      const labels = await tx.$queryRaw<
+        { id: string; folder: string; tags: string }[]
+      >`SELECT DISTINCT ON (campaign_id) campaign_id::text AS id, snapshot->>'folder' AS folder, snapshot->>'tags' AS tags
+        FROM studio_versions WHERE workspace_id=${id}::uuid ORDER BY campaign_id, revision DESC`;
       return {
         ...(await context(tx, id)),
+        labels: Object.fromEntries(labels.map(({ id, ...rest }) => [id, rest])),
+        marketingAI:
+          modelEnabled(id) && (await member(tx, a, id)).role === "owner",
         live:
           !frozen(id) && live() && (await member(tx, a, id)).role === "owner",
         campaigns: await tx.campaigns.findMany({
@@ -56,17 +69,25 @@ export class Planner {
       };
     });
   }
+  @Post(":cid/assist")
+  @JsonBody(assist)
+  assist(
+    @Req() req: Request,
+    @Param("wid") wid: string,
+    @Param("cid") cid: string,
+    @Body() body: unknown,
+  ) {
+    return assistCampaign(req, wid, cid, body);
+  }
   @Post("interpret")
+  @JsonBody(interpretRequest)
   async interpret(
     @Req() req: Request,
     @Param("wid") id: string,
     @Body() body: unknown,
   ) {
     const a = await principal(req);
-    const { command } = parse(
-      z.strictObject({ command: z.string().trim().min(1).max(3000) }),
-      body,
-    );
+    const { command } = parse(interpretRequest, body);
     await scoped(a, id, async (tx) => {
       if (frozen(id) || !live() || (await member(tx, a, id)).role !== "owner")
         throw new ForbiddenException();
@@ -121,6 +142,7 @@ export class Planner {
     }
   }
   @Post()
+  @JsonBody(action)
   async change(
     @Req() req: Request,
     @Param("wid") workspace_id: string,
