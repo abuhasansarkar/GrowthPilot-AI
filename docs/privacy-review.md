@@ -29,3 +29,12 @@ This section replaces the statements above about deletion and retention. Qualifi
 - **Downloads.** sales-strategy.json contains customer names and addresses. Logos, link digests and account ids are left out. Store the file securely and delete it after use.
 - **Deletion.** Erasing a workspace removes all new tables. `pnpm release:scale` checked 75 tenant tables for leftovers. Erasing one customer keeps the payments under opaque references.
 - **Open.** Legal review of shared reports and of the retention period for sales records.
+
+## Live connections - 2026-12-30
+
+- **Tokens.** Logins of websites and networks are encrypted with `TOKEN_KEY` and bound to their workspace. Only the owner can use them. Disconnecting deletes the token here and also asks Google and Pinterest to end it. For the other networks the customer removes the app in the network's settings.
+- **Form link.** The server reads a form message only to compute a keyed digest and keeps no field of it. The workspace address and key are part of the link, so a leaked link can add false leads. The owner can replace it.
+- **Images.** An approved image has a sealed public address for 45 minutes, so that a network can load it.
+- **Payments.** Polar receives the email address of the owner, the workspace ID and the plan. Card data never reaches this server.
+- **Processors to add to the privacy text.** Polar, and each network or website platform that a customer connects. The published text names them and is still a draft.
+- **Open.** Legal review, and a data processing agreement with Polar.

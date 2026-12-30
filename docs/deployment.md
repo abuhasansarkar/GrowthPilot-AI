@@ -29,26 +29,31 @@ sh infra/production/setup.sh app.example.com
 
 `.env.production` খুলে লিখুন। লেখা যাচাই করতে `deploy.sh` আগে নিজেই পরীক্ষা চালায়, আর কী বাকি তা নাম ধরে বলে।
 
-| Setting                                       | আবশ্যক | কী লিখবেন                                                   |
-| --------------------------------------------- | ----- | ----------------------------------------------------------- |
-| `SMTP_URL`                                    | হ্যাঁ   | `smtps://USER:PASSWORD@HOST:465`। User নামে `@` থাকলে `%40` |
-| `MAIL_FROM`                                   | হ্যাঁ   | যে ঠিকানা provider-এ verify করেছেন                          |
-| `SIGNUP_EMAILS`                               | হ্যাঁ   | আপনার নিজের email। একাধিক হলে comma                         |
-| `SUPPORT_EMAIL`                               | উচিত  | Customer কোথায় লিখবে। Plan চাওয়ার button-ও এখানে লেখে       |
-| `LEGAL_NAME`, `LEGAL_ADDRESS`                 | উচিত  | Terms ও Privacy-তে কোম্পানির নাম ও ঠিকানা                    |
-| `LEGAL_REVIEWED`                              | পরে   | আইনজীবী দেখার পর `true`। তার আগে পাতায় "Draft" লেখা থাকে    |
-| `ALERT_EMAIL` বা `ALERT_WEBHOOK_URL`          | উচিত  | সমস্যা হলে কাকে জানাবে                                       |
-| `OFFSITE_BUCKET` ও বাকি `OFFSITE_*`           | উচিত  | Backup-এর দ্বিতীয় copy                                       |
-| `LIVE_PUBLISH_ENABLED`                        | পরে   | সব পরীক্ষার পর `true`। তার আগে কিছুই publish হয় না            |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`    | ইচ্ছা  | Google sign-in ও Search Console                             |
-| `GSC_LIVE`                                    | পরে   | Google app verify করার পর `true`                            |
-| `META_APP_ID`, `META_APP_SECRET`, `META_LIVE` | পরে   | Meta app review পাসের পর                                    |
+| Setting                                                                            | আবশ্যক | কী লিখবেন                                                           |
+| ---------------------------------------------------------------------------------- | ----- | ------------------------------------------------------------------- |
+| `SMTP_URL`                                                                         | হ্যাঁ   | `smtps://USER:PASSWORD@HOST:465`। User নামে `@` থাকলে `%40`         |
+| `MAIL_FROM`                                                                        | হ্যাঁ   | যে ঠিকানা provider-এ verify করেছেন                                  |
+| `SIGNUP_EMAILS`                                                                    | হ্যাঁ   | আপনার নিজের email। একাধিক হলে comma                                 |
+| `SUPPORT_EMAIL`                                                                    | উচিত  | Customer কোথায় লিখবে। Plan চাওয়ার button-ও এখানে লেখে               |
+| `LEGAL_NAME`, `LEGAL_ADDRESS`                                                      | উচিত  | Terms ও Privacy-তে কোম্পানির নাম ও ঠিকানা                            |
+| `LEGAL_REVIEWED`                                                                   | পরে   | আইনজীবী দেখার পর `true`। তার আগে পাতায় "Draft" লেখা থাকে            |
+| `ALERT_EMAIL` বা `ALERT_WEBHOOK_URL`                                               | উচিত  | সমস্যা হলে কাকে জানাবে                                               |
+| `OFFSITE_BUCKET` ও বাকি `OFFSITE_*`                                                | উচিত  | Backup-এর দ্বিতীয় copy                                               |
+| `LIVE_PUBLISH_ENABLED`                                                             | পরে   | সব পরীক্ষার পর `true`। তার আগে কিছুই publish হয় না                    |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                         | ইচ্ছা  | Google sign-in ও Search Console                                     |
+| `GSC_LIVE`                                                                         | পরে   | Google app verify করার পর `true`                                    |
+| `META_APP_ID`, `META_APP_SECRET`, `META_LIVE`                                      | পরে   | Meta app review পাসের পর                                            |
+| `INSTAGRAM_LIVE`, `LINKEDIN_*`, `GOOGLE_BUSINESS_LIVE`, `THREADS_*`, `PINTEREST_*` | পরে   | প্রতিটির অনুমোদনের পর। বিস্তারিত [মালিকের তালিকায়](OWNER-CHECKLIST.md) |
+| `CHANNEL_TEST_WORKSPACE`                                                           | ইচ্ছা  | অনুমোদনের আগে নিজের একটি workspace-এর ID                             |
+| `BILLING_LIVE`, `POLAR_*`                                                          | পরে   | Polar-এর review ও sandbox পরীক্ষার পর                                |
 
 Google ও Meta-তে এই ঠিকানাগুলো বসাবেন:
 
 - Google sign-in: `https://DOMAIN/api/auth/callback/google`
 - Search Console: `https://DOMAIN/v1/google-search/callback`
 - Facebook: `https://DOMAIN/v1/facebook/callback`
+- Instagram, LinkedIn, Google Business, Threads ও Pinterest: `https://DOMAIN/v1/channels/callback`
+- Polar webhook: `https://DOMAIN/v1/billing/webhook`
 - Meta-র Data deletion instructions: `https://DOMAIN/deletion`
 
 ## ৪. চালু করা
@@ -79,7 +84,7 @@ gp logs --tail 50 api worker
 
 ## ৬. Customer ও টাকা
 
-Card payment নেই। Invoice পাঠান, টাকা এলে plan চালু করুন:
+`BILLING_LIVE=true` থাকলে customer নিজেই Polar-এর পাতায় card দিয়ে plan নেয়, আর Billing পাতা থেকে বদলায় বা বাতিল করে। এটি বন্ধ থাকলে, বা কেউ invoice চাইলে, টাকা এলে নিজে plan চালু করুন:
 
 ```sh
 gp run --rm operator list

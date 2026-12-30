@@ -1,4 +1,5 @@
 "use client";
+import { channelName } from "../../../../../packages/contracts/website";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -26,7 +27,7 @@ import {
   type Publication,
   type Ready,
 } from "../../../../../packages/contracts/calendar";
-import { day } from "../../../../../packages/contracts/planner";
+import { channels, day } from "../../../../../packages/contracts/planner";
 import {
   ChannelIcon,
   Empty,
@@ -40,7 +41,6 @@ import {
 } from "../ui";
 type View = "month" | "week" | "list";
 type Fold = "earlier" | "later" | "";
-const channels = ["WordPress", "Facebook"];
 const views = [
   ["month", "Month", CalendarDays],
   ["week", "Week", Columns3],
@@ -194,7 +194,7 @@ function BatchSchedule({
                 <span className="grid min-w-0 gap-1 [overflow-wrap:anywhere]">
                   <span className="row">
                     <ChannelIcon name={r.channel} />
-                    {r.channel}
+                    {channelName(r.channel)}
                     <Pill tone={r.simulated ? "plain" : "warn"}>
                       {r.simulated ? "Simulation" : "External"}
                     </Pill>
@@ -234,11 +234,13 @@ function BatchSchedule({
 function ReadyPanel({
   wid,
   ready,
+  demo,
   taken,
   schedule,
 }: {
   wid: string;
   ready: Ready[];
+  demo: boolean;
   taken: string[];
   schedule: (items: Ready[], local?: string, fold?: Fold) => void;
 }) {
@@ -250,12 +252,13 @@ function ReadyPanel({
   if (!chosen)
     return (
       <p className="hint mb-4">
-        Nothing is ready to schedule. Approve a Facebook or WordPress post in{" "}
+        Nothing is ready to schedule. Approve a post for a connected channel in{" "}
         <Link className="link" href={"/workspace/reviews/" + wid}>
           Approvals
         </Link>{" "}
-        first. Instagram, LinkedIn, Google Business, Threads and Pinterest
-        cannot be scheduled yet.
+        first. A website article also needs its draft.
+        {demo &&
+          " Demo posts for Instagram, LinkedIn, Google Business, Threads and Pinterest cannot be scheduled."}
       </p>
     );
   return (
@@ -286,7 +289,7 @@ function ReadyPanel({
           >
             {ready.map((r) => (
               <option key={r.id} value={r.id}>
-                {r.channel}, {when(r.planned)}: {r.title}
+                {channelName(r.channel)}, {when(r.planned)}: {r.title}
               </option>
             ))}
           </select>
@@ -528,7 +531,7 @@ export function CalendarScreen({
     >
       <span>
         <ChannelIcon name={p.channel} small />
-        {p.local.slice(11)} {p.channel}
+        {p.local.slice(11)} {channelName(p.channel)}
       </span>
       <em>{p.title}</em>
       <small>{stateName(p.status)}</small>
@@ -607,6 +610,7 @@ export function CalendarScreen({
             <ReadyPanel
               wid={wid}
               ready={ready}
+              demo={data.demo}
               taken={taken}
               schedule={schedule}
             />
@@ -691,7 +695,9 @@ export function CalendarScreen({
                 >
                   <option value="">All channels</option>
                   {channels.map((c) => (
-                    <option key={c}>{c}</option>
+                    <option key={c} value={c}>
+                      {channelName(c)}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -850,7 +856,12 @@ export function CalendarScreen({
                           {owner && cancellable.includes(p) && (
                             <input
                               type="checkbox"
-                              aria-label={"Select " + p.channel + " " + p.local}
+                              aria-label={
+                                "Select " +
+                                channelName(p.channel) +
+                                " " +
+                                p.local
+                              }
                               checked={checked.includes(p.id)}
                               onChange={(e) =>
                                 check(
@@ -898,7 +909,7 @@ export function CalendarScreen({
               <div className="row between">
                 <span className="flex items-center gap-2.5 text-sm font-semibold">
                   <ChannelIcon name={current.channel} />
-                  {current.channel}
+                  {channelName(current.channel)}
                 </span>
                 <Button
                   variant="ghost"
@@ -950,7 +961,7 @@ export function CalendarScreen({
                 )}
                 {current.articlePost && (
                   <div>
-                    <dt>WordPress post</dt>
+                    <dt>Website article</dt>
                     <dd>
                       {current.simulated ? (
                         "Simulated #" + current.articlePost.id
@@ -961,7 +972,7 @@ export function CalendarScreen({
                           target="_blank"
                           rel="noreferrer"
                         >
-                          Open post #{current.articlePost.id}
+                          Open article
                         </a>
                       )}
                     </dd>

@@ -30,6 +30,8 @@ export type Event = {
   state: State;
   invoice: Invoice | null;
   action: string;
+  // The subscription at the payment service that this state came from.
+  polar?: { subscription: string; at: number };
 };
 export type Checkout = {
   id: string;
@@ -61,11 +63,19 @@ export const operation = z.strictObject({
   sequence: z.int().nonnegative(),
 });
 export type Action = z.infer<typeof operation>;
+// What an owner may still do after the plan has ended.
+export const openAfterEnd = (path: string) =>
+  /\/(billing(\/checkout|\/portal)?|access|render|disconnect|revoke|pause|cancel|close)$/.test(
+    path,
+  );
+export const purchase = z.strictObject({ plan: z.enum(["solo", "agency"]) });
 export type View = {
   state: State;
   used: number;
   checkout: Checkout | null;
   readonly: boolean;
+  // The plan renews by itself through the payment service.
+  subscribed: boolean;
   invoices: Invoice[];
   deletion: string | null;
   // Older requests were only recorded, so they have no date.

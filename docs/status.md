@@ -161,8 +161,16 @@ Owner-only B2B opportunity and B2C order tracking, USD receipts, batch review, o
 
 ## Workflow builder, CMO desk and agency features
 
-Steps 4 to 6 of [the plan](B2B-B2C-PLAN.md) and most of step 7 are implemented and checked locally on 2026-12-30. Migrations 0033 to 0035 are applied to the QA database `growthpilot`, after a backup in `.local/backups`, and the preview at http://127.0.0.1:3100 runs this build. Results are in [CMO desk evidence](evidence/CMO/README.md) and [agency evidence](evidence/Growth/README.md).
+Steps 4 to 6 of [the plan](B2B-B2C-PLAN.md) and most of step 7 are implemented and checked locally on 2026-12-30. Migrations 0033 to 0035 are applied to the QA database `growthpilot`, after a backup in `.local/backups`. Results are in [CMO desk evidence](evidence/CMO/README.md) and [agency evidence](evidence/Growth/README.md).
 
 - Guides: [workflows](qa/JOURNEYS.md), [CMO desk](qa/CMO-DESK.md), [ad costs](qa/AD-COSTS.md), [client reports](qa/CLIENT-REPORTS.md).
 - Local gate: passed. Owner acceptance: open.
 - Live gate: BLOCKED. It needs hosting, a domain, mail, secrets, legal copy, provider approvals, a billing provider, backups and invited users from the owner. No message, post, ad or payment left this computer.
+
+## Live connections
+
+Local PASS on phase/ui-refresh. The code for Shopify, Webflow, Ghost, Wix, Instagram, LinkedIn, Google Business Profile, Threads, Pinterest and Polar payments is ready and closed by its switches. 231 unit, 102 integration and 62 browser tests passed, together with the production build, migration check, restore, scale check, dependency audit and secret scan. [Evidence](evidence/Live-Connections/README.md).
+
+Migration 0036 is applied to the QA database `growthpilot`, after a backup in `.local/backups` that was restored and compared. The preview at http://127.0.0.1:3100 runs this build in demo mode, so Channels shows the local simulators there and not the new sign-in cards.
+
+**Live gate BLOCKED:** no provider account has been connected, so nothing was sent, charged or published. Next steps for the owner are in [the owner list](OWNER-CHECKLIST.md). [Interview messages and questions](INTERVIEWS.md) are ready to send.

@@ -187,3 +187,13 @@ The initial performance comparison used its reload counter before declaration. M
 - The workflow builder had buttons whose spoken name did not contain the visible text, and the results table of a test could not be scrolled with the keyboard. Both were found by the accessibility scan and fixed.
 - A saved form left its message on the next tab of the CMO desk. Changing the tab now clears it. The browser test also typed into the form of the previous tab and now waits for the new heading first.
 - The Search Console flag test failed when the shell had APP_ENV=local, because it assumed no value. It now sets the value itself and also checks that a local copy stays closed. The code was correct. Covered in tests/production.test.ts.
+
+## Live connections
+
+- `pnpm audit` failed in GitHub Actions because of minimatch 11.0.23 (GHSA-p9q2-3w37-w9wr), a development dependency of the linter. An override pins 11.0.25 and the audit is clean.
+- A failed sign-in at a network stored its reason, but the Channels view never showed it. The queue now carries the reason. Covered in tests/live.test.ts and tests/live.spec.ts.
+- The LinkedIn card named content admins, but only pages of super admins are found. The text now says so.
+- The client portal, the calendar filter, the plan and the insights filter knew only some channels or showed the internal name of the website channel. They now use the same list and names.
+- New unit tests compared error texts with a pattern inside `toMatchObject`. That check passes for any text in the installed Vitest version. They now use `expect.stringMatching`. No older test had this mistake.
+- After a plan ended the workspace became read-only, which also refused the payment that would reopen it and the removal of a channel. Both now stay open to the owner. Covered in tests/live.test.ts.
+- A refund of an older invoice closed the month that the customer had already paid. Only a refund of the current month closes it now, and such a refund stays closed when an older one follows. Found by reading the code before any real payment. Covered in tests/polar.test.ts.

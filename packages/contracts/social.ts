@@ -7,6 +7,8 @@ export type Receipt = {
   at: string;
   kind: "photo" | "link";
   simulated: boolean;
+  // Networks that check a post after they accept it report this.
+  state?: import("./channels").PostState;
 };
 export type SocialState = {
   revision: number;

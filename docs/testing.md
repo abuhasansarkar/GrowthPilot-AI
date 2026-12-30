@@ -204,3 +204,15 @@ Owner click path: CMO desk → accept a recommendation with a task → Tasks →
 - tests/office.test.ts covers roles, tenants, signed imports, approvals, links, the weekly brief, the model gate and the download with a real database.
 - tests/cmo.spec.ts, tests/growth.spec.ts, tests/journeys.spec.ts and tests/sales.spec.ts cover the browser paths at 360, 768 and 1440 px with accessibility scans.
 - `pnpm release:scale` measures a large workspace and proves its deletion. Run it on a disposable local database.
+
+## Live connections
+
+These tests use recorded answers. No request leaves the computer.
+
+- tests/cms.test.ts drives a small copy of Shopify, Webflow, Ghost and Wix through draft, comparison, publication and refusal.
+- tests/channels.test.ts covers sign-in, posting, renewal and failure of the five networks, the image address, the form digest and the connection report.
+- tests/polar.test.ts covers signatures, a subscription from first payment to refund, and late messages.
+- tests/live.test.ts runs the API and the worker with live settings and a real database: isolation, sign-in, approval, sending, a lost answer, renewal, a paid plan and the form link.
+- tests/live.spec.ts checks the Channels and Billing screens of a live server in the browser with an accessibility scan and at 320 px.
+
+A first test with real accounts follows part চ of [the owner list](OWNER-CHECKLIST.md).

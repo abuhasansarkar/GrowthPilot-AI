@@ -117,3 +117,12 @@ See [ADR 0022](adr/0022-production.md) and [the deployment guide](deployment.md)
 - apps/web/app/workspace/resource.tsx loads, saves and reports errors for the new screens. shared-report is the only public page that reads workspace data.
 
 See decisions [0034](adr/0034-journeys.md), [0035](adr/0035-cmo-desk.md), [0036](adr/0036-economics.md) and [0037](adr/0037-client-reports.md).
+
+## Live connections
+
+- `packages/providers/cms` holds one file for each website platform and the shared flow. `packages/providers/channels` holds one file for each network. Both turn every failure into retry, blocked, failed or uncertain, and the worker decides what happens next.
+- `packages/db/channels.ts` stores, reads and renews grants. `packages/db/wordpress.ts` does the same for every website platform. The name is historical.
+- `packages/providers/connections.ts` lists every outside service with its keys, its switch and its addresses. `pnpm launch:check` prints the list, and the production check stops when a switch is on without its keys.
+- `packages/contracts/coming.ts` is the only list of planned work. It has no links or buttons.
+
+See decisions [0038](adr/0038-website-platforms.md), [0039](adr/0039-live-channels.md) and [0040](adr/0040-payments.md).

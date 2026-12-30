@@ -130,6 +130,8 @@ const site: Install = {
   live: true,
   invite: true,
   facebook: false,
+  publishes: ["WordPress"],
+  checkout: false,
   support: "help@growth.test",
   company: "Growth Ltd",
   address: "Dhaka",

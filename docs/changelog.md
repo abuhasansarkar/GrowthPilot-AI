@@ -206,3 +206,15 @@ Added ad cost import with a signed preview, three channel credit models, budget 
 ## Data and checks
 
 Added a sales and strategy download, response contracts for more API operations (49 of 117 now show their answer), example data for all new screens in `pnpm demo:data`, isolation checks for 12 more tables and `pnpm release:scale`.
+
+## Live connections, 2026-12-30
+
+- Websites on Shopify, Webflow, Ghost and Wix can receive approved articles next to WordPress. The channel is now called Website.
+- Real adapters for Instagram, LinkedIn Pages, Google Business Profile, Threads and Pinterest, each behind its own switch.
+- Card payments through Polar behind `BILLING_LIVE`. Invoices still work without it.
+- A form link counts leads from website builders and form tools without storing what the visitor wrote.
+- A social post waits until its article opens for visitors.
+- `pnpm launch:check` lists every connection, what is missing and which address to enter at the provider.
+- Website scans read pages up to 2 MB.
+- Planned work is listed as "Coming soon" on the landing page and under Channels.
+- Pinned minimatch 11.0.25 because of GHSA-p9q2-3w37-w9wr. It is a development tool and not part of the product.

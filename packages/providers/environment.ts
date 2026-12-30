@@ -1,3 +1,4 @@
+import { brokenConnections } from "./connections";
 // Names what is missing before a server starts. It never prints a value.
 type Env = Record<string, string | undefined>;
 const placeholder = /change.?me|replace|example|your[-_]|<|>/i;
@@ -71,6 +72,7 @@ export function advice(env: Env) {
   return found;
 }
 // Compose supplies domain, DB and Redis URLs. Validate file-only settings before starting containers.
+const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export function deploymentChecks(env: Env): Finding[] {
   const findings: Finding[] = [];
   const requireFix = (name: string, problem: string) =>
@@ -109,6 +111,12 @@ export function deploymentChecks(env: Env): Finding[] {
     if (v && (!/^[1-9]\d*$/.test(v) || Number(v) > 1000000))
       requireFix(name, "must be a positive interval within range");
   }
+  findings.push(...brokenConnections(env));
+  if (env.BILLING_LIVE === "true" && env.POLAR_SANDBOX === "true")
+    if (env.APP_ENV === "production")
+      requireFix("POLAR_SANDBOX", "is true, so nobody really pays");
+  if (env.CHANNEL_TEST_WORKSPACE && !uuid.test(env.CHANNEL_TEST_WORKSPACE))
+    requireFix("CHANNEL_TEST_WORKSPACE", "must be one workspace ID");
   if (env.OFFSITE_BUCKET) {
     for (const name of [
       "BACKUP_KEY",

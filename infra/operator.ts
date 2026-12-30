@@ -51,7 +51,9 @@ async function apply(pg: PoolClient, event: Event) {
     [event.workspace, event.id, event.state.sequence, event],
   );
   await pg.query(
-    "UPDATE subscriptions SET entitlement=$2,provider_state=$3,sequence=$4,checkout=NULL,updated_at=now() WHERE workspace_id=$1",
+    // A subscription at the payment service stays known, so that deletion can stop it.
+    `UPDATE subscriptions SET entitlement=$2,provider_state=$3::jsonb||CASE WHEN provider_state ? 'polar'
+     THEN jsonb_build_object('polar',provider_state->'polar') ELSE '{}' END,sequence=$4,checkout=NULL,updated_at=now() WHERE workspace_id=$1`,
     [event.workspace, event.state, event, event.state.sequence],
   );
 }
@@ -172,12 +174,18 @@ async function rotate(pg: PoolClient) {
       "'gsc:'||workspace_id||':'||actor",
       "NOT simulated",
     ],
+    [
+      "channel_connections",
+      "TOKEN_KEY",
+      "'channel:'||network||':'||workspace_id",
+      "true",
+    ],
   ] as const;
   for (const [table, name, context, where] of jobs) {
     const keys = tokenKeys(name);
     if (!keys.length) throw Error("TOKEN_KEY is not valid.");
     const { rows } = await pg.query(
-      `SELECT workspace_id,secret,${context} AS context FROM ${table} WHERE secret IS NOT NULL AND ${where} FOR UPDATE`,
+      `SELECT ctid::text AS row,workspace_id,secret,${context} AS context FROM ${table} WHERE secret IS NOT NULL AND ${where} FOR UPDATE`,
     );
     for (const r of rows) {
       let value: unknown;
@@ -187,8 +195,8 @@ async function rotate(pg: PoolClient) {
         lost.push(r.workspace_id + " " + table);
         continue;
       }
-      await pg.query(`UPDATE ${table} SET secret=$2 WHERE workspace_id=$1`, [
-        r.workspace_id,
+      await pg.query(`UPDATE ${table} SET secret=$2 WHERE ctid=$1::tid`, [
+        r.row,
         lock(value, r.context, keys),
       ]);
       count++;

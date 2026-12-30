@@ -7,6 +7,7 @@ import { Journeys } from "./journeys";
 import { Sales } from "./sales";
 import { Outcomes } from "./outcomes";
 import { Social } from "./social";
+import { Channels, Media } from "./channels";
 import { Calendar } from "./calendar";
 import { InboxHook } from "./inbox-hook";
 import { InboxApi } from "./inbox";
@@ -15,7 +16,7 @@ import { WeeklyReports } from "./weekly-reports";
 import { Crm } from "./crm";
 import { Followups } from "./followups";
 import { Agency } from "./agency";
-import { GoogleSearch, Insights, SiteEvents } from "./insights";
+import { FormLink, GoogleSearch, Insights, SiteEvents } from "./insights";
 import { Reviews } from "./reviews";
 import { Billing } from "./billing";
 import { StudioApi } from "./studio";
@@ -123,6 +124,8 @@ class Api {
     StudioApi,
     Reviews,
     Social,
+    Channels,
+    Media,
     Calendar,
     Agency,
     Followups,
@@ -143,6 +146,7 @@ class Api {
     Insights,
     Billing,
     SiteEvents,
+    FormLink,
     GoogleSearch,
   ],
 })

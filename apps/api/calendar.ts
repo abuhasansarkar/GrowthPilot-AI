@@ -28,6 +28,7 @@ import {
   type Status,
 } from "../../packages/contracts/calendar";
 import { Held, permalink } from "../../packages/db/delivery";
+import { settings } from "../../packages/providers";
 import {
   deliverable,
   isSimulated,
@@ -148,6 +149,7 @@ export class Calendar {
         paused: controls?.paused ?? false,
         pauseReason: controls?.reason ?? null,
         overdue,
+        demo: settings().DEMO_ENABLED,
         items: rows.map((p) => {
           const r = p.reviews as unknown as Review;
           return {
@@ -301,7 +303,7 @@ export class Calendar {
             );
           const link = await permalink(tx, workspace_id, r);
           status = link ? "scheduled" : "waiting_dependency";
-          reason = link ? null : "Waiting for the linked WordPress article.";
+          reason = link ? null : "Waiting for the linked website article.";
           state = "ready";
         }
         await tx.publications.update({

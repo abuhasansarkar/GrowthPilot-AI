@@ -13,8 +13,10 @@ import {
   saveSite,
   siteState,
   siteTarget,
-  siteTransport,
+  siteCms,
 } from "../packages/db/wordpress";
+import { readGrant, saveGrant } from "../packages/db/channels";
+import type { Grant } from "../packages/providers/channels";
 import { sendMail } from "../packages/providers/mail";
 import type { Catalog, Target } from "../packages/contracts/review";
 const admin = new Pool({
@@ -117,13 +119,14 @@ it("keeps an encrypted WordPress login that only its owner can read", async () =
     expect(await as(who, where, (tx) => tx.wordpress_connections.count())).toBe(
       0,
     );
-  const call = await as(owner, w, (tx) => siteTransport(tx, w, owner, target));
-  expect(call).toBeTypeOf("function");
+  const cms = await as(owner, w, (tx) => siteCms(tx, w, owner, target));
+  expect(cms.deliver).toBeTypeOf("function");
   const refuse = (t: Target, text: RegExp) =>
-    expect(
-      as(owner, w, (tx) => siteTransport(tx, w, owner, t)),
-    ).rejects.toThrow(text);
+    expect(as(owner, w, (tx) => siteCms(tx, w, owner, t))).rejects.toThrow(
+      text,
+    );
   await refuse({ ...target, site: "https://other.com" }, /differs/);
+  await refuse({ ...target, platform: "ghost" }, /differs/);
   vi.stubEnv("LIVE_PUBLISH_ENABLED", "false");
   await refuse(target, /turned off/);
   vi.stubEnv("LIVE_PUBLISH_ENABLED", "true");
@@ -339,9 +342,23 @@ it("records a plan by invoice once, ends it and rotates stored logins", async ()
     "INSERT INTO sites(workspace_id,url,locale,challenge,verified_at) VALUES($1,$2,'en-US','x',now())",
     [w, site + "/"],
   );
+  const grant: Grant = {
+    access: "kept",
+    expires: null,
+    renew: null,
+    accounts: [{ id: "1", name: "Page" }],
+  };
+  const networks = ["threads", "linkedin"] as const;
+  for (const n of networks)
+    await transaction(owner, w, (tx) => saveGrant(tx, w, n, owner, grant));
   await ops(["rotate-keys"], { TOKEN_KEY: after + "," + before });
   vi.stubEnv("TOKEN_KEY", after);
+  for (const n of networks)
+    expect(
+      (await transaction(owner, w, (tx) => readGrant(tx, w, n, owner)))!.grant,
+    ).toEqual(grant);
   expect(
-    await transaction(owner, w, (tx) => siteTransport(tx, w, owner, target)),
+    (await transaction(owner, w, (tx) => siteCms(tx, w, owner, target)))
+      .deliver,
   ).toBeTypeOf("function");
 }, 60000);

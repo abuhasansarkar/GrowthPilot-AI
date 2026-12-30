@@ -14,6 +14,8 @@ import {
   reviewData,
 } from "../../packages/db/planner";
 import { place, planned } from "../../packages/db/schedule";
+import { channelAccounts } from "../../packages/db/channels";
+import { networkFor } from "../../packages/contracts/demo";
 import { siteTarget } from "../../packages/db/wordpress";
 import {
   defaults,
@@ -252,6 +254,9 @@ async function runRule(t: Task, now: number) {
         ? ((await connected(tx, workspace_id, owner.id)) ?? undefined)
         : undefined;
       const site = eligible ? await siteTarget(tx, workspace_id) : null;
+      const accounts = eligible
+        ? await channelAccounts(tx, workspace_id, owner.id)
+        : {};
       let campaign_id = rule.campaign_id,
         created = 0,
         capped = left <= 0;
@@ -323,6 +328,7 @@ async function runRule(t: Task, now: number) {
                 !new URL(item.cta).hostname.endsWith(".test"))
                 ? facebook
                 : undefined;
+            const network = networkFor(item.channel);
             await tx.reviews.create({
               data: {
                 workspace_id,
@@ -333,6 +339,7 @@ async function runRule(t: Task, now: number) {
                 ...reviewData(version, slot, s, {
                   target: item.channel === "WordPress" ? site : null,
                   facebook: page,
+                  channel: network && accounts[network],
                 }),
                 history: [
                   {

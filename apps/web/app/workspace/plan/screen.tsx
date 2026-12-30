@@ -1,4 +1,5 @@
 "use client";
+import { channelName } from "../../../../../packages/contracts/website";
 import { useState, useEffect, type ComponentProps } from "react";
 import Link from "next/link";
 import { ArrowRight, Copy, RefreshCw, Sparkles, Undo2 } from "lucide-react";
@@ -425,7 +426,7 @@ export function PlanScreen({
               {channels.map((c) => (
                 <label key={c}>
                   <ChannelIcon name={c} small />
-                  {c}
+                  {channelName(c)}
                   <input
                     type="number"
                     min={0}
@@ -587,7 +588,7 @@ export function PlanScreen({
                       <div key={j} className="week-item">
                         <ChannelIcon name={item.channel} />
                         <label>
-                          {item.channel} date
+                          {channelName(item.channel)} date
                           <input
                             type="date"
                             disabled={item.locked}

@@ -317,6 +317,7 @@ model Workspace {
   sites                    sites[]
   social_connections       social_connections?
   wordpress_connections    wordpress_connections?
+  channel_connections      channel_connections[]
   subscriptions            subscriptions?
   tracking_links           tracking_links[]
   usage_ledger             usage_ledger[]
@@ -458,6 +459,7 @@ model user {
   session                  session[]
   social_connections       social_connections[]
   wordpress_connections    wordpress_connections[]
+  channel_connections      channel_connections[]
   studio_assets            studio_assets[]
   studio_versions          studio_versions[]
   twoFactor                twoFactor[]
@@ -1302,4 +1304,25 @@ model inbox_settings {
  suggestions Boolean @default(true)
  workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
  seat memberships? @relation(fields:[auto_assign],references:[id],onDelete:SetNull,onUpdate:NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model channel_connections {
+  workspace_id String    @db.Uuid
+  network      String
+  actor        String
+  account_id   String?
+  account_name String?
+  options      Json      @default("[]")
+  secret       String?
+  health       String
+  expires_at   DateTime? @db.Timestamptz(6)
+  renew_at     DateTime? @db.Timestamptz(6)
+  revision     Int       @default(1)
+  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
+  user         user      @relation(fields: [actor], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  workspaces   Workspace @relation(fields: [workspace_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([workspace_id, network])
 }

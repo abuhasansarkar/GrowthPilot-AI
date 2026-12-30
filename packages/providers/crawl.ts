@@ -3,7 +3,13 @@ import robotsParser from "robots-parser";
 import { createHash } from "node:crypto";
 import { setTimeout as pause } from "node:timers/promises";
 import type { Candidate, Field } from "../contracts/hub";
-import { validateUrl, ScanError, reason, type Reader } from "./website";
+import {
+  pageBytes,
+  validateUrl,
+  ScanError,
+  reason,
+  type Reader,
+} from "./website";
 export type PageResult = {
   url: string;
   depth: number;
@@ -128,7 +134,7 @@ export function parsePage(body: string, url: URL) {
   };
   let headingText: string | null = null;
   function walk(node: DefaultTreeAdapterMap["node"], depth: number) {
-    if (++count > 12000 || depth > 80)
+    if (++count > 40000 || depth > 80)
       throw new ScanError("HTML complexity limit reached");
     if (node.nodeName === "#text" && "value" in node) {
       buffer += node.value;
@@ -269,8 +275,8 @@ export async function crawl(
         throw new ScanError("HTTP " + resource.status);
       if (resource.type !== "text/html")
         throw new ScanError("Not an HTML page");
-      if (Buffer.byteLength(resource.body) > 262144)
-        throw new ScanError("Response exceeds 256 KiB");
+      if (Buffer.byteLength(resource.body) > pageBytes)
+        throw new ScanError("Response exceeds 2 MB");
       const result = parsePage(resource.body, url);
       page.meta = result.meta;
       page.facts = result.facts;

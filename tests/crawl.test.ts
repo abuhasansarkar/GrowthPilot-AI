@@ -143,11 +143,11 @@ it("fails closed on unavailable robots policy and oversized responses", async ()
   ).rejects.toThrow(/robots/);
   const result = await crawl(
     root,
-    mock(() => "x".repeat(262145)),
+    mock(() => "x".repeat(2 * 1024 * 1024 + 1)),
     signal(),
     true,
   );
-  expect(result[0]?.reason).toContain("256 KiB");
+  expect(result[0]?.reason).toContain("2 MB");
 });
 it("never runs scripts and keeps only labeled or recognizable text", () => {
   expect(() => parsePage("<script>Service: fake</script>", root)).toThrow(

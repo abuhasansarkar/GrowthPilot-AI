@@ -9,8 +9,12 @@ export function policies(s: Install): Policies {
     : "Ask the company that gave you access.";
   const disconnect: Part[] = [
     [
-      "WordPress",
-      "In Approvals, open Channels and choose Disconnect. The saved login is deleted here. Also remove the Application Password in your WordPress profile.",
+      "Website",
+      "In Approvals, open Channels and choose Disconnect. The saved login is deleted here. Also remove the Application Password, app, token or key in WordPress, Shopify, Webflow, Ghost or Wix.",
+    ],
+    [
+      "Instagram, LinkedIn, Google Business, Threads and Pinterest",
+      "In Approvals, open Channels and choose Disconnect on the card of the channel. The encrypted access is deleted here. You can also remove the app in the settings of that network.",
     ],
     [
       "Facebook",
@@ -114,7 +118,11 @@ export function policies(s: Install): Policies {
       ],
       [
         "Plans and payment",
-        "A trial lasts 14 days. Paid plans are billed by invoice for the period named on it. When a plan ends the workspace becomes read-only and can still be exported.",
+        "A trial lasts 14 days. " +
+          (s.checkout
+            ? "Paid plans are sold by Polar, our payment partner. They renew each month until you cancel under Manage subscription."
+            : "Paid plans are billed by invoice for the period named on it.") +
+          " When a plan ends the workspace becomes read-only and can still be exported.",
       ],
       [
         "Ending",
@@ -139,7 +147,7 @@ export function policies(s: Install): Policies {
       ],
       [
         "Connections",
-        "Logins and tokens for WordPress, Facebook and Google are encrypted. Search Console access is read-only, and only daily totals are kept.",
+        "Logins and tokens for your website, social accounts and Google are encrypted. For each account we keep its ID and name, and for each post its ID and address. Search Console access is read-only, and only daily totals are kept.",
       ],
       [
         "Visitors of your website",
@@ -147,7 +155,11 @@ export function policies(s: Install): Policies {
       ],
       [
         "Who receives data",
-        "Our hosting, email and backup providers process data for us. A post goes to a channel only after approval. We do not sell data or use it for advertising.",
+        "Our hosting, email and backup providers process data for us. " +
+          (s.checkout
+            ? "Polar receives your email and workspace ID when you buy a plan and handles the payment. "
+            : "") +
+          "A post goes to a channel only after approval. We do not sell data or use it for advertising.",
       ],
       [
         "How long",

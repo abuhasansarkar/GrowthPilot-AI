@@ -17,7 +17,7 @@ export function Setup({
     keys = "/v1/workspaces/" + wid + "/insights/key";
   const when = useWhen();
   const [state, setState] = useState<SearchState>(),
-    [secret, reveal] = useState<{ key: string; url: string }>(),
+    [secret, reveal] = useState<{ key: string; url: string; form: string }>(),
     [replacing, replace] = useState(false),
     [from, setFrom] = useState(""),
     [to, setTo] = useState(""),
@@ -212,12 +212,14 @@ export function Setup({
         <div className="inset stack">
           <h3>Website form events</h3>
           <p>
-            The website server signs each event with this key. Never put the key
-            in browser code.
+            Webflow, Wix, Shopify Flow and Zapier can send each new form to the
+            form link. The form answers are not stored. A website with its own
+            server signs its events with the key instead, and can also match a
+            lead to a post.
           </p>
           <div className="row">
             <Button variant="outline" onClick={() => show(false)}>
-              Show signing key
+              Show form link and key
             </Button>
             {replacing ? (
               <Button variant="danger" onClick={() => show(true)}>
@@ -231,9 +233,11 @@ export function Setup({
           </div>
           {secret && (
             <div className="stack tight">
-              <p>Address</p>
+              <p>Form link. Keep it secret and never put it in a page.</p>
+              <code className="code">{secret.form}</code>
+              <p>Address for signed events</p>
               <code className="code">{secret.url}</code>
-              <p>Key</p>
+              <p>Signing key</p>
               <code className="code">{secret.key}</code>
               <Button
                 variant="outline"

@@ -195,7 +195,7 @@ async function main() {
     };
     await step("uploads the photo with its alt text", async () => {
       const remote = await deliver(api, target, pictured, undefined, png);
-      assert.ok(remote.media > 0);
+      assert.ok(Number(remote.media) > 0);
     });
     await step("detects an edit made in WordPress", async () => {
       const edited = { ...item, slug: "edited-draft" };

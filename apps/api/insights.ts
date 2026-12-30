@@ -10,6 +10,7 @@ import {
   Header,
   HttpCode,
   HttpException,
+  NotFoundException,
   Param,
   Post,
   Query,
@@ -20,13 +21,13 @@ import {
   type RawBodyRequest,
 } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { signup } from "../../packages/contracts/followups";
 import { enroll } from "../../packages/db/followups";
 import { principal, origin, type Actor } from "./identity";
-import { redis } from "./limits";
+import { redis, throttle } from "./limits";
 import { audit, member, parse, scoped } from "./workspaces";
 import {
   csv,
@@ -45,7 +46,14 @@ import {
   report,
 } from "../../packages/db/insights";
 import { settings } from "../../packages/providers";
-import { sign, signingKey, verify } from "../../packages/providers/events";
+import {
+  formEvent,
+  formKey,
+  sameKey,
+  sign,
+  signingKey,
+  verify,
+} from "../../packages/providers/events";
 import { lock, tokenKeys, unlock } from "../../packages/providers/keys";
 import {
   challenge,
@@ -174,6 +182,49 @@ export class SiteEvents {
     return save(false);
   }
 }
+// Form tools of website platforms send the whole form. Only the fact that it
+// was sent is kept. Without consent it is never matched to a post.
+@Controller("v1/forms")
+export class FormLink {
+  // Any form tool may send its own fields. They are not stored.
+  @Post(":wid/:key")
+  @JsonBody(z.looseObject({}))
+  @HttpCode(200)
+  async receive(
+    @Req() req: RawBodyRequest<Request>,
+    @Param("wid") w: string,
+    @Param("key") key: string,
+  ) {
+    const denied = new NotFoundException();
+    if (!z.uuid().safeParse(w).success || key.length > 100) throw denied;
+    await throttle("form:" + w, 300);
+    const version = await asOwner(w, (tx) =>
+      tx.event_keys.findUnique({ where: { workspace_id: w } }),
+    ).catch(() => null);
+    if (!version || !sameKey(formKey(master, w, version.version), key))
+      throw denied;
+    const status = await asOwner(w, (tx) =>
+      ingest(
+        tx,
+        w,
+        {
+          id: req.rawBody?.length
+            ? formEvent(master, w, req.rawBody)
+            : "form-" + randomUUID(),
+          at: new Date().toISOString(),
+          consent: false,
+          type: "form_success",
+        },
+        false,
+      ),
+    ).catch((e: unknown) => {
+      // The tool sent the same form again.
+      if (e instanceof EventError && e.conflict) return "duplicate";
+      throw e;
+    });
+    return { status };
+  }
+}
 @Controller("v1/workspaces/:wid/insights")
 export class Insights {
   @Get()
@@ -233,6 +284,7 @@ export class Insights {
     return {
       key: signingKey(master, w, row.version),
       url: origin + "/v1/events/" + w,
+      form: origin + "/v1/forms/" + w + "/" + formKey(master, w, row.version),
     };
   }
   // Plays the website server for the local demo, through the same signature check.

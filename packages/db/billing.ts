@@ -19,6 +19,7 @@ import {
   quote,
   transition,
 } from "../providers/billing";
+import { settle, type PolarEvent } from "../providers/polar";
 type Tx = Prisma.TransactionClient;
 export async function entitlement(tx: Tx, workspace_id: string) {
   const result = await tx.$queryRaw<
@@ -80,6 +81,57 @@ async function subscription(tx: Tx, workspace_id: string) {
     data: { workspace_id, entitlement: state, provider_state: { state } },
   });
 }
+// The subscription that may still charge the customer.
+export function subscribed(row: {
+  entitlement: unknown;
+  provider_state: unknown;
+}) {
+  const link = (row.provider_state as Partial<Event>).polar;
+  const { status } = row.entitlement as State;
+  return link && ["active", "grace"].includes(status) ? link : null;
+}
+export const billingRow = (tx: Tx, workspace_id: string) =>
+  subscription(tx, workspace_id);
+// Records one confirmed message of the payment service, once.
+export async function applyPolar(
+  tx: Tx,
+  workspace_id: string,
+  message: PolarEvent,
+  id: string,
+) {
+  const row = await subscription(tx, workspace_id);
+  if (
+    await tx.billing_events.findFirst({ where: { workspace_id, event_id: id } })
+  )
+    return "duplicate";
+  const event = settle(
+    row.entitlement as State,
+    message,
+    id,
+    (row.provider_state as Partial<Event>).polar,
+  );
+  if (!event) return "ignored";
+  await tx.billing_events.create({
+    data: {
+      workspace_id,
+      event_id: id,
+      sequence: event.state.sequence,
+      payload: event,
+      outcome: "applied",
+    },
+  });
+  await tx.subscriptions.update({
+    where: { workspace_id },
+    data: {
+      entitlement: event.state,
+      provider_state: event,
+      sequence: event.state.sequence,
+      updated_at: new Date(),
+      checkout: Prisma.DbNull,
+    },
+  });
+  return "applied";
+}
 export async function view(tx: Tx, workspace_id: string): Promise<View> {
   const row = await subscription(tx, workspace_id);
   const state = row.entitlement as State;
@@ -92,6 +144,7 @@ export async function view(tx: Tx, workspace_id: string): Promise<View> {
     state,
     used,
     readonly: expired(state),
+    subscribed: !!subscribed(row),
     checkout: row.checkout as Checkout | null,
     deletion: row.deletion_requested?.toISOString() ?? null,
     erases: row.erase_after?.toISOString() ?? null,

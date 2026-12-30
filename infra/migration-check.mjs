@@ -233,7 +233,8 @@ INSERT INTO conversion_events(workspace_id,source_event_id,type,digest,occurred_
   INSERT INTO ad_previews(id,workspace_id,draft) VALUES(gen_random_uuid(),'${first}','{}');
   INSERT INTO report_brands(workspace_id,name,accent) VALUES('${first}','Example','#0b6b57');
   INSERT INTO client_reports(workspace_id,content) VALUES('${first}','{}');
-  INSERT INTO report_shares(workspace_id,report,digest,expires_at) SELECT workspace_id,id,repeat('a',64),now()+interval '7 days' FROM client_reports;`);
+  INSERT INTO report_shares(workspace_id,report,digest,expires_at) SELECT workspace_id,id,repeat('a',64),now()+interval '7 days' FROM client_reports;
+  INSERT INTO channel_connections(workspace_id,network,actor,secret,health,renew_at) VALUES('${first}','threads','test','sealed','Healthy',now()-interval '1 minute');`);
   const privateTables = [
     "followup_flows",
     "followup_contacts",
@@ -263,6 +264,7 @@ INSERT INTO conversion_events(workspace_id,source_event_id,type,digest,occurred_
     "report_brands",
     "client_reports",
     "report_shares",
+    "channel_connections",
   ];
   for (const [actor, workspace, expected] of [
     ["test", first, 1],
@@ -300,6 +302,14 @@ INSERT INTO conversion_events(workspace_id,source_event_id,type,digest,occurred_
     privateTables.length,
     "tenant tables.",
   );
+  // The worker learns which connection to renew, but cannot read it.
+  assert.equal(
+    sql("SET ROLE gp_runtime;SELECT network FROM channel_renewals()")
+      .split(/\r?\n/)
+      .at(-1),
+    "threads",
+  );
+  assert.equal(count("channel_connections", "", first), "0");
   // The dispatcher sees identifiers only, never scheduled content.
   const dispatcher = "SET app.dispatcher='on';";
   assert.notEqual(count("outbox", "", first, dispatcher), "0");

@@ -1,3 +1,4 @@
+import { channelName } from "../../../packages/contracts/website";
 import type { ReportContent } from "../../../packages/contracts/office";
 import { usd } from "../../../packages/contracts/strategy";
 import { when } from "../../../packages/ui/lib/when";
@@ -85,7 +86,7 @@ export function ReportView({
               {c.posts.map((p, i) => (
                 <tr key={i}>
                   <th scope="row">{p.title}</th>
-                  <td>{p.channel}</td>
+                  <td>{channelName(p.channel)}</td>
                   <td>{when(p.day)}</td>
                   <td>{p.visits}</td>
                   <td>{p.leads}</td>

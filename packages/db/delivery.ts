@@ -128,20 +128,29 @@ export async function currentApproval(tx: Tx, workspace_id: string, r: Review) {
     throw new Held("Earlier delivery exists. Check history.");
 }
 // Returns nothing while the linked article has no confirmed permalink.
-export async function permalink(tx: Tx, workspace_id: string, r: Review) {
-  const { article, facebook } = r.snapshot;
-  if (!article) return r.snapshot.item.cta;
+const linkedArticle = async (tx: Tx, workspace_id: string, r: Review) => {
   const rows = await tx.reviews.findMany({
     where: {
       workspace_id,
       campaign_id: r.campaign_id,
-      slot: article.slot,
+      slot: r.snapshot.article!.slot,
       revision: r.revision,
       delivery: { path: ["status"], equals: "published" },
     },
     orderBy: { updated_at: "desc" },
   });
-  const approved = rows[0] as unknown as Review | undefined;
+  return rows[0] as unknown as Review | undefined;
+};
+// The article exists, but its page did not open when it was published.
+export async function unopened(tx: Tx, workspace_id: string, r: Review) {
+  if (!r.snapshot.article) return null;
+  const { remote } = (await linkedArticle(tx, workspace_id, r))?.delivery ?? {};
+  return remote?.hidden ? remote.link : null;
+}
+export async function permalink(tx: Tx, workspace_id: string, r: Review) {
+  const { article, facebook } = r.snapshot;
+  if (!article) return r.snapshot.item.cta;
+  const approved = await linkedArticle(tx, workspace_id, r);
   const remote = approved?.delivery?.remote;
   if (!remote) return;
   const url = new URL(remote.link);

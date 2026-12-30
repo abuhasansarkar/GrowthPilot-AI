@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 // Derived, so no signing key is stored. Raising the version replaces it.
 export const signingKey = (
   master: string,
@@ -34,3 +34,21 @@ export function verify(
     Math.abs(now / 1000 - at) <= 300
   );
 }
+// The secret part of an address for form tools that cannot sign an event.
+export const formKey = (master: string, workspace: string, version: number) =>
+  createHmac("sha256", master)
+    .update("form-link:" + workspace + ":" + version)
+    .digest("base64url");
+// A tool that repeats the same message must not count a second lead. The
+// digest cannot be turned back into what the visitor wrote.
+export const formEvent = (master: string, workspace: string, raw: Buffer) =>
+  "form-" +
+  createHmac("sha256", master)
+    .update("form-event:" + workspace + ":")
+    .update(raw)
+    .digest("hex")
+    .slice(0, 48);
+export const sameKey = (a: string, b: string) => {
+  const [x, y] = [a, b].map((v) => createHash("sha256").update(v).digest());
+  return timingSafeEqual(x!, y!);
+};

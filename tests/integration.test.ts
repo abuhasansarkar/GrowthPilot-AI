@@ -50,6 +50,7 @@ it("documents every request body, signed input and bodyless command", () => {
   const empty = new Set([
     "/v1/workspaces/{wid}/sites/{id}/verify",
     "/v1/workspaces/{wid}/reviews/wordpress/disconnect",
+    "/v1/workspaces/{wid}/billing/portal",
   ]);
   for (const [url, path] of Object.entries(paths)) {
     for (const op of [path.post, path.patch, path.put]) {
@@ -76,13 +77,20 @@ it("documents every request body, signed input and bodyless command", () => {
       },
     },
   });
-  expect(paths[root + "inbox/webhook"]?.post?.parameters).toEqual(
-    expect.arrayContaining(
-      ["x-gp-time", "x-gp-signature"].map((name) =>
-        expect.objectContaining({ in: "header", required: true, name }),
+  for (const [url, headers] of [
+    [root + "inbox/webhook", ["x-gp-time", "x-gp-signature"]],
+    [
+      "/v1/billing/webhook",
+      ["webhook-id", "webhook-timestamp", "webhook-signature"],
+    ],
+  ] as const)
+    expect(paths[url]?.post?.parameters).toEqual(
+      expect.arrayContaining(
+        headers.map((name) =>
+          expect.objectContaining({ in: "header", required: true, name }),
+        ),
       ),
-    ),
-  );
+    );
 });
 it("reports liveness", async () => {
   await request(app.getHttpServer())

@@ -130,3 +130,9 @@ All tables force row security and are removed with their workspace. The migratio
 Take a dump, stop the app, then run pnpm migrate and pnpm generate. On Windows a running preview locks the generated client. For rollback keep the tables and return to the earlier code. First turn off weekly briefs and pause workflows, or run `DELETE FROM automation_queue WHERE kind IN ('journey','briefing')` as the migration role, because an older worker does not know these jobs.
 
 infra/migration-check.mjs upgrades an older database with data and checks 28 tenant tables for the owner, a reviewer, another workspace and a stranger. `pnpm release:scale` fills one fictional workspace, times the owner screens, erases it and checks every tenant table for leftovers.
+
+## Migration 0036_live_channels
+
+Adds channel_connections with one row for each workspace and network, and the function channel_renewals(). Forced RLS lets only the current owner read a row. The grant is encrypted by the application with TOKEN_KEY. The function runs with the rights of its owner and returns only workspace and network of the rows that need a new token. No existing row changes. Deleting a workspace removes its rows.
+
+To roll back, pause deliveries and stop the worker. Reviews that are bound to a channel account are unknown to the older build, which treats them as export only, so cancel their schedules first. Keep the table. The older build does not read it.

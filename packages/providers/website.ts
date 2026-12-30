@@ -6,6 +6,8 @@ import { fixtureUrl, proofHost, proofPath } from "../contracts/hub";
 export type Resource = { status: number; type: string; body: string };
 export type Reader = (url: URL, signal: AbortSignal) => Promise<Resource>;
 export class ScanError extends Error {}
+// Pages of hosted website builders are far larger than hand-written ones.
+export const pageBytes = 2 * 1024 * 1024;
 export function reason(e: unknown) {
   return e instanceof ScanError ? e.message : "Connection failed or timed out";
 }
@@ -105,7 +107,7 @@ export const readPublic: Reader = async (target, signal) => {
         let size = 0;
         res.on("data", (chunk: Buffer) => {
           size += chunk.length;
-          if (size > 262144) return fail("Response exceeds 256 KiB");
+          if (size > pageBytes) return fail("Response exceeds 2 MB");
           chunks.push(chunk);
         });
         res.on("error", reject);

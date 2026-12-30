@@ -31,11 +31,16 @@ test("an owner connects and disconnects the verified WordPress website", async (
             message: "Credential revoked or permission denied. Reconnect.",
           },
         });
-      connection = { site, health: "Healthy", catalog };
+      connection = { site, platform: "wordpress", health: "Healthy", catalog };
       return r.fulfill({ json: catalog });
     }
     if (path.endsWith("/wordpress/disconnect")) {
-      connection = { site, health: "Disconnected", catalog: null };
+      connection = {
+        site,
+        platform: "wordpress",
+        health: "Disconnected",
+        catalog: null,
+      };
       return r.fulfill({ json: { ok: true } });
     }
     return r.fulfill({
@@ -53,7 +58,7 @@ test("an owner connects and disconnects the verified WordPress website", async (
   });
   await p.goto("/workspace/reviews/" + wid);
   await button(p, "Channels").click();
-  const card = p.getByRole("region", { name: "WordPress website" });
+  const card = p.getByRole("region", { name: "Website", exact: true });
   await card.getByLabel("WordPress username").fill("ana");
   await card.getByLabel("Application Password").fill("wrong");
   await card.getByRole("button", { name: /^Connect / }).click();

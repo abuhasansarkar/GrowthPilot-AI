@@ -13,16 +13,33 @@ import {
   Body,
   Header,
   ForbiddenException,
+  ConflictException,
+  HttpCode,
+  NotFoundException,
   RawBodyRequest,
 } from "@nestjs/common";
 import type { Request } from "express";
 import { randomBytes } from "node:crypto";
 import { enabled } from "../../packages/db/followups";
 import { automationOwner } from "./followups";
-import { principal } from "./identity";
+import { origin, principal } from "./identity";
 import { scoped, member, owned, parse, audit } from "./workspaces";
 import { change, view, accept } from "../../packages/db/billing";
-import { operation } from "../../packages/contracts/billing";
+import { applyPolar, billingRow, subscribed } from "../../packages/db/billing";
+import { operation, purchase } from "../../packages/contracts/billing";
+import {
+  BillingError,
+  checkout,
+  checkoutReady,
+  eventId,
+  portal,
+  read as readPolar,
+  signed,
+  stopRenewal,
+} from "../../packages/providers/polar";
+import { MissingOwner } from "../../packages/db/delivery";
+import { report } from "../../packages/providers/errors";
+import { throttle } from "./limits";
 import { settings } from "../../packages/providers";
 import { authentic } from "../../packages/providers/billing";
 import { asOwner } from "../../packages/db/delivery";
@@ -32,6 +49,15 @@ const key =
 function sandbox() {
   if (!settings().DEMO_ENABLED)
     throw new ForbiddenException("Local billing sandbox only");
+}
+const online = () => !settings().DEMO_ENABLED && checkoutReady();
+async function pay<T>(run: () => Promise<T>) {
+  try {
+    return await run();
+  } catch (e) {
+    if (e instanceof BillingError) throw new ConflictException(e.message);
+    throw e;
+  }
 }
 const billingEnvelope = z.object({
   workspace: z.uuid(),
@@ -52,6 +78,7 @@ export class Billing {
       return {
         ...(await view(tx, id)),
         sandbox: settings().DEMO_ENABLED,
+        online: online(),
         automationExport: enabled(),
         contact: process.env.SUPPORT_EMAIL ?? "",
       };
@@ -67,6 +94,13 @@ export class Billing {
     const actor = await principal(req);
     const input = parse(operation, body);
     if (!["delete", "keep", "support"].includes(input.action)) sandbox();
+    // A deleted workspace must not keep charging its owner.
+    if (input.action === "delete" && online()) {
+      const link = await owned(req, id, async (tx) =>
+        subscribed(await billingRow(tx, id)),
+      );
+      if (link) await pay(() => stopRenewal(link.subscription));
+    }
     return scoped(actor, id, async (tx) => {
       if ((await member(tx, actor, id)).role !== "owner")
         throw new ForbiddenException();
@@ -74,6 +108,83 @@ export class Billing {
       await audit(tx, actor, id, "billing_" + input.action);
       return result;
     });
+  }
+  // Opens the payment page. The plan changes only after a signed message.
+  @Post("workspaces/:wid/billing/checkout")
+  @JsonBody(purchase)
+  async buy(
+    @Req() req: Request,
+    @Param("wid") id: string,
+    @Body() body: unknown,
+  ) {
+    const { plan } = parse(purchase, body);
+    if (!online()) throw new NotFoundException();
+    const email = await owned(req, id, async (tx, actor) => {
+      if (subscribed(await billingRow(tx, id)))
+        throw new ConflictException(
+          "This workspace already has a subscription. Change it under Manage subscription.",
+        );
+      await audit(tx, actor, id, "billing_checkout");
+      return actor.email;
+    });
+    await throttle("billing:" + id, 10);
+    const back = origin + "/workspace/billing/" + id + "?paid=1";
+    return { url: await pay(() => checkout(id, email, plan, back)) };
+  }
+  @Post("workspaces/:wid/billing/portal")
+  async manage(@Req() req: Request, @Param("wid") id: string) {
+    if (!online()) throw new NotFoundException();
+    await owned(req, id, async (tx) => {
+      const row = await billingRow(tx, id);
+      if (!(row.provider_state as { polar?: object }).polar)
+        throw new ConflictException("This workspace has no subscription yet.");
+    });
+    await throttle("billing:" + id, 10);
+    const back = origin + "/workspace/billing/" + id;
+    return { url: await pay(() => portal(id, back)) };
+  }
+  @Post("billing/webhook")
+  @JsonBody(
+    z.looseObject({
+      type: z.string(),
+      timestamp: z.string(),
+      data: z.looseObject({}),
+    }),
+  )
+  @ApiHeader({ name: "webhook-id", required: true })
+  @ApiHeader({ name: "webhook-timestamp", required: true })
+  @ApiHeader({ name: "webhook-signature", required: true })
+  @HttpCode(200)
+  async polar(@Req() req: RawBodyRequest<Request>) {
+    if (!online()) throw new NotFoundException();
+    const id = req.get("webhook-id") ?? "";
+    if (
+      !req.rawBody ||
+      !signed(
+        req.rawBody,
+        {
+          id,
+          at: req.get("webhook-timestamp") ?? "",
+          signature: req.get("webhook-signature") ?? "",
+        },
+        process.env.POLAR_WEBHOOK_SECRET!,
+      )
+    )
+      throw new ForbiddenException();
+    const event = readPolar(req.rawBody);
+    if (!event) return { result: "ignored" };
+    try {
+      return {
+        result: await asOwner(event.workspace, (tx) =>
+          applyPolar(tx, event.workspace, event, eventId(id)),
+        ),
+      };
+    } catch (e) {
+      // The workspace is gone. Somebody has to look, but a repeat cannot help.
+      if (!(e instanceof MissingOwner)) throw e;
+      report(Error("Payment for a missing workspace"), "billing");
+      return { result: "ignored" };
+    }
   }
   @Get("workspaces/:wid/billing/automation-export")
   @ApiOkResponse({ schema: inputSchema(automationArchive) })

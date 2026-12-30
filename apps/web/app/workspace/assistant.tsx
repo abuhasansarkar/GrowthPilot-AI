@@ -1,4 +1,5 @@
 "use client";
+import { channelName } from "../../../../packages/contracts/website";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -87,7 +88,7 @@ export function Assistant({
           <strong>{target ? "Writing assistant" : "Strategy assistant"}</strong>
           <small>
             {target
-              ? "Adapt a saved draft for " + target.channel
+              ? "Adapt a saved draft for " + channelName(target.channel)
               : "Explore a new direction for your four weeks"}
           </small>
         </span>
@@ -125,7 +126,7 @@ export function Assistant({
                   <option key={i} value={i}>
                     {i === drafts.slot
                       ? "Current draft"
-                      : it.channel + " · " + it.date}
+                      : channelName(it.channel) + " · " + it.date}
                   </option>
                 ))}
               </select>

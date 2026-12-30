@@ -235,7 +235,7 @@ GET and POST /v1/workspaces/:wid/client-pilot require a local demo owner. POST t
 
 ## Local release review
 
-[Operation inventory](qa/evidence/api.csv) covers 117 operations at 91 paths. 49 of them document their answer. The others are typed in the code but show no response shape yet. JSON request schemas use input validation contracts where available. The Studio image form accepts multipart image and rights. The five simulated channel families share a set of possible actions in Swagger. Only the matching channel action applies, and revoke routes require revoke. The sandbox billing event documents its envelope. Runtime validation, signing, role checks and revision rules still apply.
+[Operation inventory](qa/evidence/api.csv) covers 128 operations at 102 paths. 49 of them document their answer. The others are typed in the code but show no response shape yet. JSON request schemas use input validation contracts where available. The Studio image form accepts multipart image and rights. The five simulated channel families share a set of possible actions in Swagger. Only the matching channel action applies, and revoke routes require revoke. The sandbox billing event documents its envelope. Runtime validation, signing, role checks and revision rules still apply.
 
 GET /v1/workspaces/:wid/billing/automation-export returns automation.json to a local demo owner including during read-only expiry. The regular workspace download remains separate. This archive contains confirmed, non-withdrawn contacts, inbox content, workflow rules, CRM event status, email sequences, report settings and history. It excludes connection credentials, CRM endpoints, contact secrets and pilot notes. Treat user-authored content as private.
 
@@ -268,3 +268,20 @@ GET /v1/workspaces/:wid/client-reports returns published reports to members and 
 POST /v1/shared-reports is public. It takes workspace, id and token, and returns the report or 404. The limit is 60 requests a minute for each address.
 
 GET /v1/workspaces/:wid/billing/growth-export returns sales-strategy.json to the owner, also during read-only expiry. The response contract lists every field.
+
+## Live connections
+
+Owner routes. All of them need a signed-in owner.
+
+- GET /v1/channels/:wid returns the state of five networks: ready, enabled, health, account, options, expires, notice and revision.
+- POST /v1/channels/:wid/:network/start returns the sign-in address of the network. GET /v1/channels/callback receives the answer and returns to the Channels view.
+- POST /v1/channels/:wid/:network takes action select, check or disconnect with the current revision.
+- POST /v1/workspaces/:wid/reviews/website/connect takes platform, site and login. The WordPress route /connect stays.
+- POST /v1/workspaces/:wid/reviews/channel/verify reads a sent post again and never sends one.
+- POST /v1/workspaces/:wid/billing/checkout and /billing/portal return an address at Polar. They answer 404 while BILLING_LIVE is off.
+
+Public routes.
+
+- POST /v1/billing/webhook accepts signed messages of Polar only.
+- POST /v1/forms/:wid/:key counts a form as a lead. A repeat of the same message answers "duplicate". The limit is 300 requests a minute for each workspace.
+- GET /v1/media/:token/image.jpg serves one approved image for 45 minutes.

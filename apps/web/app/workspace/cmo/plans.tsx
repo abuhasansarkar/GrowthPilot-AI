@@ -1,4 +1,5 @@
 "use client";
+import { channelName } from "../../../../../packages/contracts/website";
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Target, FlaskConical, Users } from "lucide-react";
@@ -601,7 +602,7 @@ export function Tests({ data, busy, send, mark, version, fail }: Panel) {
                 <select name={key} defaultValue={data.links[i]!.id}>
                   {data.links.map((l) => (
                     <option key={l.id} value={l.id}>
-                      {l.channel} · {l.title}
+                      {channelName(l.channel)} · {l.title}
                     </option>
                   ))}
                 </select>

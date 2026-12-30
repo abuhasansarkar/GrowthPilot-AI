@@ -216,9 +216,24 @@ test("tracked link, one lead per event, search totals and stale access", async (
     expect(text).toContain("unattributed,,No consent");
 
     // Real signed calls from a server without a session.
-    await button(p, "Show signing key").click();
-    const { key } = await post(insights + "/key", { replace: false });
+    await button(p, "Show form link and key").click();
+    const { key, form } = await post(insights + "/key", { replace: false });
     await expect(p.getByText(key)).toBeVisible();
+    // Form tools of website builders send their fields in either format.
+    const tool = async (data: object, type: "form" | "data") =>
+      outside.post(new URL(form).pathname, { [type]: data });
+    for (const type of ["form", "data"] as const) {
+      const fields = { name: "Ana", via: type };
+      const first = await tool(fields, type);
+      expect(first.status()).toBe(200);
+      expect((await first.json()).status).not.toBe("duplicate");
+      expect(await (await tool(fields, type)).json()).toEqual({
+        status: "duplicate",
+      });
+    }
+    expect((await outside.post("/v1/forms/" + wid + "/wrong")).status()).toBe(
+      404,
+    );
     const event = JSON.stringify({
       type: "form_success",
       id: "server-" + randomUUID(),
@@ -246,11 +261,13 @@ test("tracked link, one lead per event, search totals and stale access", async (
     expect(await call(event, sign(key, event))).toBe(200);
     const changed = event.replace("false", "true");
     expect(await call(changed, sign(key, changed))).toBe(409);
-    expect((await data()).site.current.leads).toBe(4);
+    // Three from the page, one signed event and two from the form tool.
+    expect((await data()).site.current.leads).toBe(6);
     await button(p, "Replace key").click();
     await button(p, "Confirm new key").click();
     await expect(p.getByText(/old key no longer works/)).toBeVisible();
     expect(await call(event, sign(key, event))).toBe(401);
+    expect((await tool({ name: "Late" }, "form")).status()).toBe(404);
 
     // A viewer reads the report only. Other workspaces stay closed.
     await post(base + "/access", {

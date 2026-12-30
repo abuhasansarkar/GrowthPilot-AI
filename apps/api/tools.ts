@@ -18,7 +18,9 @@ import { z } from "zod";
 import { principal } from "./identity";
 import { audit, member, parse, scoped } from "./workspaces";
 import { entitlement, usage } from "../../packages/db/billing";
-import { revoked, siteState } from "../../packages/db/wordpress";
+import { channelStates, reconnectText } from "../../packages/db/channels";
+import { siteState } from "../../packages/db/wordpress";
+import { endsSoon } from "../../packages/contracts/channels";
 import { settings } from "../../packages/providers";
 import { networkIds, networks } from "../../packages/contracts/demo";
 import { plans } from "../../packages/contracts/billing";
@@ -115,13 +117,37 @@ export class Tools {
         if (broken) issues.push({ text: "Reconnect Facebook", href: reviews });
         if (!settings().DEMO_ENABLED) {
           const site = await siteState(tx, workspace_id);
-          const lost = !!site && site.health === revoked;
+          const lost = !!site?.health.startsWith("Reconnect");
           channels.unshift({
             name: "WordPress",
             demo: false,
             state: lost ? "reconnect" : site?.catalog ? "connected" : "off",
           });
-          if (lost) issues.push({ text: revoked, href: reviews });
+          if (lost) issues.push({ text: site!.health, href: reviews });
+          const live = await channelStates(tx, workspace_id, actor.id);
+          for (const n of networkIds) {
+            const c = live[n];
+            if (!c.ready) continue;
+            const { channel } = networks[n];
+            const lost =
+              !!c.account && !["Healthy", "Disconnected"].includes(c.health);
+            channels.push({
+              name: channel,
+              demo: false,
+              state: lost ? "reconnect" : c.account ? "connected" : "off",
+            });
+            if (lost) issues.push({ text: reconnectText(n), href: reviews });
+            else if (c.account && endsSoon(c.expires))
+              issues.push({
+                text: "Sign in to " + channel + " again before its access ends",
+                href: reviews,
+              });
+          }
+          if (!broken && page?.secret && endsSoon(page.expires_at))
+            issues.push({
+              text: "Sign in to Facebook again before its access ends",
+              href: reviews,
+            });
         }
         const accounts = {
           linkedin: await tx.linkedin_demo_accounts.findUnique({

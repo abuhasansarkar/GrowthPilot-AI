@@ -1,3 +1,4 @@
+import { openAfterEnd } from "../../packages/contracts/billing";
 import { ownerAccess } from "../../packages/contracts/owner-security";
 import { betterAuth } from "better-auth";
 import { createAuthMiddleware, APIError } from "better-auth/api";
@@ -229,11 +230,7 @@ export async function principal(req: Request) {
   if (!session || session.challenge) throw new UnauthorizedException();
   return {
     ...session.user,
-    checkWrite:
-      req.method !== "GET" &&
-      !/\/(billing|access|render|disconnect|revoke|pause|cancel|close)$/.test(
-        req.path,
-      ),
+    checkWrite: req.method !== "GET" && !openAfterEnd(req.path),
     sessionId: session.sessionId,
     google: session.google,
     headers,
