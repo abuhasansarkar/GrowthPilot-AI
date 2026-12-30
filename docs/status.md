@@ -161,7 +161,7 @@ Owner-only B2B opportunity and B2C order tracking, USD receipts, batch review, o
 
 ## Workflow builder, CMO desk and agency features
 
-Steps 4 to 6 of [the plan](B2B-B2C-PLAN.md) and most of step 7 are implemented and checked locally on 2026-12-30. Migrations 0033 to 0035 ran on disposable databases only and still have to be applied to the QA database `growthpilot`. Results are in [CMO desk evidence](evidence/CMO/README.md) and [agency evidence](evidence/Growth/README.md).
+Steps 4 to 6 of [the plan](B2B-B2C-PLAN.md) and most of step 7 are implemented and checked locally on 2026-12-30. Migrations 0033 to 0035 are applied to the QA database `growthpilot`, after a backup in `.local/backups`, and the preview at http://127.0.0.1:3100 runs this build. Results are in [CMO desk evidence](evidence/CMO/README.md) and [agency evidence](evidence/Growth/README.md).
 
 - Guides: [workflows](qa/JOURNEYS.md), [CMO desk](qa/CMO-DESK.md), [ad costs](qa/AD-COSTS.md), [client reports](qa/CLIENT-REPORTS.md).
 - Local gate: passed. Owner acceptance: open.
