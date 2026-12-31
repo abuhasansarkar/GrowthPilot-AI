@@ -1,6 +1,16 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../../../../packages/ui/components/button";
 import { sizes, type Graphic } from "../../../../../packages/contracts/studio";
+// The server explains a problem of its own. Otherwise the file is the reason.
+async function reason(r: Response, file: string) {
+  if (r.status !== 409 && r.status !== 503) return file;
+  const { message } = await r.json().catch(() => ({}));
+  return typeof message === "string" ? message : later;
+}
+const later = "GrowthPilot did not answer. Try again in a moment.";
+// Fetch reports a lost connection as a TypeError with a technical text.
+const told = (e: unknown) =>
+  e instanceof TypeError ? later : (e as Error).message;
 function useRender(root: string, g: Graphic) {
   const [rendered, show] = useState<{ value: Graphic; src: string }>(),
     [problem, fail] = useState("");
@@ -18,16 +28,16 @@ function useRender(root: string, g: Graphic) {
           headers: { "Content-Type": "application/json" },
           signal: controller.signal,
         });
-        if (!r.ok) throw Error();
+        if (!r.ok)
+          throw Error(await reason(r, "Check image, dimensions and alt text."));
         const blob = await r.blob();
         if (!controller.signal.aborted) {
           src = URL.createObjectURL(blob);
           show({ value: g, src });
           fail("");
         }
-      } catch {
-        if (!controller.signal.aborted)
-          fail("Check image, dimensions and alt text.");
+      } catch (e) {
+        if (!controller.signal.aborted) fail(told(e));
       }
     }, 300);
     return () => {
@@ -132,12 +142,15 @@ export function Artwork({
       });
       if (!result.ok)
         throw Error(
-          "Upload failed. Use a static PNG, JPEG or WebP under 5 MB and 16 MP.",
+          await reason(
+            result,
+            "Upload failed. Use a static PNG, JPEG or WebP under 5 MB and 16 MP.",
+          ),
         );
       const { id } = await result.json();
       set((prev) => ({ ...prev, [key]: id }));
     } catch (e) {
-      fail((e as Error).message);
+      fail(told(e));
     } finally {
       wait(false);
     }

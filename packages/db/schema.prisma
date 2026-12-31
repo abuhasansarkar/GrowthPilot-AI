@@ -621,10 +621,21 @@ model studio_assets {
   campaign_id  String    @db.Uuid
   author       String
   rights       Boolean
-  image        Bytes
+  image        Bytes?
+  object_key   String?   @unique
+  digest       String?
   created_at   DateTime  @default(now()) @db.Timestamptz(6)
   user         user      @relation(fields: [author], references: [id], onDelete: NoAction, onUpdate: NoAction)
   campaigns    campaigns @relation(fields: [workspace_id, campaign_id], references: [workspace_id, id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model media_removals {
+  object_key String   @id
+  due        DateTime @db.Timestamptz(6)
+
+  @@index([due])
 }
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.

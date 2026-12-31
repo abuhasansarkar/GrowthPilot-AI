@@ -18,7 +18,7 @@ The owner asked on 2026-12-27 for everything that still separated the local prev
 ## Left out, with the reason
 
 - **Card payments.** No provider has confirmed in writing that it pays out to this owner's business. See [providers.md](../providers.md). The handbook asks for that check before a choice.
-- **S3 for images.** Images live in PostgreSQL inside the encrypted backup. Move them when the database passes about 20 GB.
+- **S3 for images.** Images live in PostgreSQL inside the encrypted backup. Move them when the database passes about 20 GB. Decided in [0045](0045-picture-storage.md).
 - **OpenTelemetry and Sentry.** The log, the error code and the alerts answer the questions of one server. An outside service would also receive customer data and needs an agreement first.
 - **Idempotency-Key header.** Revisions, unique keys and leases already prevent a repeated change.
 - **Text keys in the whole app.** The product sells in English first. Only public pages use keys.

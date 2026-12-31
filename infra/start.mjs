@@ -15,6 +15,14 @@ const mailKeys = [
   "SMTP_LIVE",
   "MAIL_FROM",
 ];
+// Only the API and the worker reach the picture storage.
+const storageKeys = [
+  "MEDIA_STORE",
+  "S3_ENDPOINT",
+  "S3_BUCKET",
+  "S3_ACCESS_KEY_ID",
+  "S3_SECRET_ACCESS_KEY",
+];
 const googleKeys = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"];
 // The API signs in to these networks and the worker posts and renews access.
 const channelKeys = [
@@ -84,6 +92,7 @@ function launch(args, keys) {
     "GSC_TEST_WORKSPACE",
     "TOKEN_KEY",
     ...mailKeys,
+    ...storageKeys,
     "BACKUP_KEY",
     "EXPO_ACCESS_TOKEN",
   ])
@@ -161,6 +170,7 @@ function startService(app) {
       "EXPO_ACCESS_TOKEN",
       "TOKEN_KEY",
       ...mailKeys,
+      ...storageKeys,
       "APP_URL",
       "API_URL",
       "CRM_TEST_SEND",

@@ -51,7 +51,7 @@ Owner/editor GET /v1/workspaces/:wid/campaigns returns workspace briefs, typed d
 
 ## Content Studio
 
-Under /v1/workspaces/:wid/campaigns/:cid/studio, authenticated owner/editor GET returns the campaign and revision history. POST {revision,campaignRevision} generates a pack. Include snapshot for edits or restore. Invalid input returns 400, inaccessible campaign 404, stale write or missing source evidence 409. POST /assets accepts multipart image and rights=true. POST /render accepts photo and optional logo IDs, color, layout, alt, x, y and zoom. Returns private PNG bytes. GET /demo/source and /demo/cta return local fixture text with demo mode enabled.
+Under /v1/workspaces/:wid/campaigns/:cid/studio, authenticated owner/editor GET returns the campaign and revision history. POST {revision,campaignRevision} generates a pack. Include snapshot for edits or restore. Invalid input returns 400, inaccessible campaign 404, stale write or missing source evidence 409. POST /assets accepts multipart image and rights=true. POST /render accepts photo and optional logo IDs, color, layout, alt, x, y and zoom. Returns private PNG bytes. Both answer 503 with `retryable` when the picture storage does not answer, and nothing is saved. GET /demo/source and /demo/cta return local fixture text with demo mode enabled.
 
 ## Reviews
 

@@ -9,7 +9,8 @@ import {
   demoLimit,
 } from "../../packages/contracts/instagram";
 import type { Review, Delivery } from "../../packages/contracts/review";
-import { currentApproval, graphic, Held } from "../../packages/db/delivery";
+import { artwork, currentApproval, Held } from "../../packages/db/delivery";
+import { draw } from "../../packages/db/pictures";
 import { frozen } from "../../packages/providers/release";
 import {
   fingerprint,
@@ -154,9 +155,10 @@ export async function simulate(
     throw new ConflictException("Demo quota reached for this account.");
   try {
     await currentApproval(tx, workspace_id, row);
+    const art = await artwork(tx, workspace_id, row);
     const media = await prepare[network](
       row.snapshot.item,
-      await graphic(tx, workspace_id, row),
+      art && (await draw(art)),
     );
     const data = {
       workspace_id,

@@ -44,6 +44,41 @@ for mode in stopped backup_failed redirect healthy; do
   fi
 done
 echo "Deployment rehearsal passed"
+# Check the copy of the pictures without a database or a storage.
+mkdir -p "$tmp/copies" "$tmp/tools"
+sed 's|/backups|./copies|g' infra/production/backup.sh >"$tmp/backup.sh"
+for tool in pg_dump pg_restore openssl psql rclone; do
+  cat >"$tmp/tools/$tool" <<'EOF'
+#!/bin/sh
+echo "${0##*/} $*" >>calls
+echo "${RCLONE_CONFIG_MEDIA_ENDPOINT:-}" >>addresses
+case "${0##*/} $1" in
+  pg_dump*) while [ "$1" != -f ]; do shift; done; : >"$2" ;;
+  openssl*) while [ "$1" != -out ]; do shift; done; : >"$2" ;;
+  "rclone sync") [ "${BROKEN:-}" != yes ] ;;
+  "rclone lsf") printf '20200101/\n%s/\n' "$(date -u +%Y%m%d)" ;;
+esac
+EOF
+  chmod +x "$tmp/tools/$tool"
+done
+(
+  cd "$tmp"
+  export PATH="$PWD/tools:$PATH" DATABASE=x BACKUP_KEY=x OFFSITE_BUCKET=copies
+  sh backup.sh once
+  if grep -q 'rclone sync' calls; then exit 1; fi
+  export S3_ENDPOINT=https://storage.invalid/pictures/ S3_BUCKET=pictures
+  export S3_ACCESS_KEY_ID=x S3_SECRET_ACCESS_KEY=x
+  rm copies/last-offsite
+  if BROKEN=yes sh backup.sh once; then exit 1; fi
+  [ ! -e copies/last-offsite ]
+  sh backup.sh once
+  [ -e copies/last-offsite ]
+  grep -q 'rclone sync media:pictures/media offsite:copies/media --backup-dir offsite:copies/removed/' calls
+  [ "$(grep 'rclone purge' calls)" = "rclone purge offsite:copies/removed/20200101" ]
+  [ "$(tail -n 1 addresses)" = https://storage.invalid ]
+  rm calls
+)
+echo "Picture copy rehearsal passed"
 # Check erasure handling without a database, archive contents or remote storage.
 mkdir -p "$tmp/backups" "$tmp/bin"
 sed 's|/backups/|./backups/|g' infra/production/restore.sh >"$tmp/restore.sh"

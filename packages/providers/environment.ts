@@ -1,5 +1,6 @@
 import { brokenConnections } from "./connections";
 import { senderName, separateSmtp, validPort } from "./smtp";
+import { endpoint, picturesInBucket, validBucket } from "./storage";
 // Names what is missing before a server starts. It never prints a value.
 type Env = Record<string, string | undefined>;
 const placeholder = /change.?me|replace|example|your[-_]|<|>/i;
@@ -40,6 +41,17 @@ export function required(env: Env, service: "api" | "worker" | "monitor") {
   need(senderName(env), (v) => /@[^\s@]+\.[^\s@]+/.test(v), "needs an address");
   if (service === "monitor") return found;
   need("TOKEN_KEY", key, "must be a 32-byte key in base64");
+  if (picturesInBucket(env)) {
+    need(
+      "S3_ENDPOINT",
+      () => !!endpoint(env),
+      "must be https://ACCOUNT_ID.r2.cloudflarestorage.com",
+    );
+    need("S3_BUCKET", validBucket, "is no bucket name");
+    for (const name of ["S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"])
+      need(name, (v) => !/\s/.test(v), "contains a space");
+  } else if (env.MEDIA_STORE?.trim())
+    need("MEDIA_STORE", (v) => v === "database", "must be database or r2");
   if (service === "api")
     need("SESSION_SECRET", (v) => v.length >= 32, "is too short");
   return found;
@@ -71,6 +83,11 @@ export function advice(env: Env) {
     !env.OFFSITE_BUCKET,
     "OFFSITE_BUCKET",
     "is empty, so backups stay on this server only",
+  );
+  note(
+    !picturesInBucket(env),
+    "MEDIA_STORE",
+    "is not r2, so uploaded pictures stay in the database",
   );
   note(
     env.LIVE_PUBLISH_ENABLED !== "true",
@@ -152,6 +169,12 @@ export function deploymentChecks(env: Env): Finding[] {
     ])
       if (!env[name]?.trim())
         requireFix(name, "is missing for offsite backups");
+    // The app may delete pictures, so its login must not reach the backups.
+    if (
+      env.OFFSITE_BUCKET === env.S3_BUCKET &&
+      env.S3_ENDPOINT?.startsWith(env.OFFSITE_ENDPOINT || "-")
+    )
+      requireFix("OFFSITE_BUCKET", "must not be the bucket of the pictures");
   }
   for (const name of ["ALERT_WEBHOOK_URL", "OFFSITE_ENDPOINT"]) {
     const v = env[name];

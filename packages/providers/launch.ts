@@ -39,7 +39,8 @@ export function launchChecklist(
     "api",
   ).map((f) => (f.name === "APP_URL" ? "DOMAIN" : f.name));
   const mail = /^(SMTP_|MAIL_FROM)/;
-  const hosting = core.filter((k) => !mail.test(k));
+  const pictures = /^(S3_|MEDIA_STORE)/;
+  const hosting = core.filter((k) => !mail.test(k) && !pictures.test(k));
   if (value("APP_ENV") !== "production") hosting.push("APP_ENV");
   if (!present("DOMAIN") || !endpoint("https://" + value("DOMAIN"), ["https:"]))
     hosting.push("DOMAIN");
@@ -121,6 +122,11 @@ export function launchChecklist(
     "Offsite recovery",
     storage,
     "Restore an isolated backup and reconcile outstanding deliveries.",
+  );
+  add(
+    "Pictures",
+    core.filter((k) => pictures.test(k)),
+    "Run media-check, upload a picture in Studio and open it in an approval.",
   );
   const legal = ["LEGAL_NAME", "LEGAL_ADDRESS", "SUPPORT_EMAIL"].filter(
     (k) => !present(k),

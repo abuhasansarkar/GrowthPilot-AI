@@ -1,6 +1,7 @@
 import { defineConfig } from "vitest/config";
-// Some tests act like a live server. The mail login of this computer stays out
-// of them, so a test can never send a real email. Values here win over .env.
+// Some tests act like a live server. The logins of this computer for mail and
+// picture storage stay out of them, so a test never reaches a real service.
+// Values here win over .env.
 export default defineConfig({
   test: {
     env: Object.fromEntries(
@@ -14,6 +15,11 @@ export default defineConfig({
         "SMTP_LIVE",
         "MAIL_FROM",
         "EMAIL_API_USERS",
+        "MEDIA_STORE",
+        "S3_ENDPOINT",
+        "S3_BUCKET",
+        "S3_ACCESS_KEY_ID",
+        "S3_SECRET_ACCESS_KEY",
       ].map((name) => [name, ""]),
     ),
   },

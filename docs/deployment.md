@@ -4,15 +4,16 @@
 
 ## ১. আগে যা লাগবে
 
-| কী               | কেন                                             | কী নেবেন                                                          |
-| ---------------- | ----------------------------------------------- | ----------------------------------------------------------------- |
-| Server           | App, database আর backup এখানে চলে               | Ubuntu 24.04, 2 CPU, 4 GB RAM, 60 GB disk, একটি স্থায়ী IPv4        |
-| Domain           | HTTPS ও email link                              | যেমন `app.আপনার-domain`, A record server-এর IP-তে                 |
-| Email provider   | Account verify, password reset, আমন্ত্রণ, alert   | যেকোনো SMTP provider। Domain-এ SPF, DKIM ও DMARC record বসাতে হবে |
-| Offsite storage  | Server নষ্ট হলেও যেন data থাকে                   | যেকোনো S3-compatible bucket, অন্য কোম্পানির হলে ভালো                |
-| Password manager | `.env.production`-এর একটি copy                  | `BACKUP_KEY` হারালে কোনো backup খোলা যাবে না                      |
-| Uptime monitor   | পুরো server বন্ধ হলে নিজের monitor জানাতে পারে না | যেকোনো বাইরের service, ঠিকানা `https://DOMAIN/api/ready`          |
-| আইনি পরামর্শ      | Terms ও Privacy এখন খসড়া                        | একজন আইনজীবী দেখে দেবেন                                           |
+| কী               | কেন                                             | কী নেবেন                                                                      |
+| ---------------- | ----------------------------------------------- | ----------------------------------------------------------------------------- |
+| Server           | App, database আর backup এখানে চলে               | Ubuntu 24.04, 2 CPU, 4 GB RAM, 60 GB disk, একটি স্থায়ী IPv4                    |
+| Domain           | HTTPS ও email link                              | যেমন `app.আপনার-domain`, A record server-এর IP-তে                             |
+| Email provider   | Account verify, password reset, আমন্ত্রণ, alert   | যেকোনো SMTP provider। Domain-এ SPF, DKIM ও DMARC record বসাতে হবে             |
+| ছবি রাখার জায়গা  | Customer-এর upload করা ছবি                      | Cloudflare R2-তে একটি private bucket। না নিলে ছবি database-এ থাকে             |
+| Offsite storage  | Server নষ্ট হলেও যেন data থাকে                   | R2-তে দ্বিতীয় একটি bucket, আলাদা token-সহ। অন্য কোম্পানির S3 bucket হলে আরও ভালো |
+| Password manager | `.env.production`-এর একটি copy                  | `BACKUP_KEY` হারালে কোনো backup খোলা যাবে না                                  |
+| Uptime monitor   | পুরো server বন্ধ হলে নিজের monitor জানাতে পারে না | যেকোনো বাইরের service, ঠিকানা `https://DOMAIN/api/ready`                      |
+| আইনি পরামর্শ      | Terms ও Privacy এখন খসড়া                        | একজন আইনজীবী দেখে দেবেন                                                       |
 
 ## ২. Server তৈরি
 
@@ -40,6 +41,7 @@ sh infra/production/setup.sh app.example.com
 | `LEGAL_NAME`, `LEGAL_ADDRESS`                                                      | উচিত  | Terms ও Privacy-তে কোম্পানির নাম ও ঠিকানা                                                                  |
 | `LEGAL_REVIEWED`                                                                   | পরে   | আইনজীবী দেখার পর `true`। তার আগে পাতায় "Draft" লেখা থাকে                                                  |
 | `ALERT_EMAIL` বা `ALERT_WEBHOOK_URL`                                               | উচিত  | সমস্যা হলে কাকে জানাবে                                                                                     |
+| `MEDIA_STORE`, `S3_*`                                                              | উচিত  | Cloudflare R2-এর চারটি মান বসিয়ে `MEDIA_STORE=r2`। নিচের ৩ক অংশ দেখুন                                      |
 | `OFFSITE_BUCKET` ও বাকি `OFFSITE_*`                                                | উচিত  | Backup-এর দ্বিতীয় copy                                                                                     |
 | `LIVE_PUBLISH_ENABLED`                                                             | পরে   | সব পরীক্ষার পর `true`। তার আগে কিছুই publish হয় না                                                          |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                         | ইচ্ছা  | Google sign-in ও Search Console                                                                           |
@@ -50,6 +52,14 @@ sh infra/production/setup.sh app.example.com
 | `BILLING_LIVE`, `POLAR_*`                                                          | পরে   | Polar-এর review ও sandbox পরীক্ষার পর                                                                      |
 
 পুরনো `.env.production`-এ `SMTP_URL` ও `MAIL_FROM` থাকলে সেগুলোও চলবে। দুটোই ভরা থাকলে `SMTP_URL` ব্যবহার হবে।
+
+### ৩ক. ছবি Cloudflare R2-তে
+
+1. `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` বসান, `MEDIA_STORE=r2` করুন, তারপর `deploy.sh`।
+2. `gp run --rm operator media-check`। এটি একটি পরীক্ষার file লেখে, পড়ে, মুছে দেয়। ভুল থাকলে Cloudflare-এর উত্তরটাই দেখায়।
+3. আগের ছবি database-এ থাকলে: `gp run --rm operator media-move r2`। মাঝপথে থামলে আবার চালান, বাকিটুকু করবে। আগে একটি workspace দিয়ে দেখতে শেষে তার ID লিখুন।
+
+প্রতিটি server-এর নিজের bucket লাগবে। Staging আর production একই bucket ব্যবহার করবে না।
 
 Google ও Meta-তে এই ঠিকানাগুলো বসাবেন:
 
@@ -115,12 +125,14 @@ Restore সবসময় নতুন database-এ হয়, তাই চা
 3. `gp up -d --wait`
 4. পুরোনো সময়ের post আবার যাওয়ার আগে Calendar মিলিয়ে নিন। দরকার হলে আগে `touch control/outbound.pause` দিন।
 
+ছবি R2-তে থাকলে database-এর backup-এ শুধু নাম থাকে। তাই backup job একই সময়ে ছবিগুলোও offsite bucket-এর `media/`-তে copy করে। মুছে যাওয়া ছবি `removed/তারিখ/`-তে ৩০ দিন থাকে। Restore-এর পর `gp run --rm operator media-check` চালান। কোনো ছবি না থাকলে নাম বলে দেবে। সেগুলো দুই bucket-এর token দিয়ে rclone-এ ফেরত আনুন: `rclone copy offsite:BACKUP_BUCKET/media media:PICTURE_BUCKET/media`।
+
 একদম নতুন server-এ: code আনুন, পুরোনো `.env.production` বসান, `deploy.sh` চালান, তারপর `restore.sh`-এ backup-এর নাম দিন। ফাইল না থাকলে offsite থেকে নিজে আনবে।
 
 ## ৮. জরুরি অবস্থা
 
 - **সব publishing থামাতে:** `touch control/outbound.pause`। চালু করতে `rm control/outbound.pause`। Restart লাগে না।
-- **আগের version-এ ফিরতে:** `sh infra/production/deploy.sh rollback VERSION`। VERSION দেখতে `docker images growthpilot`। Migration শুধু নতুন জিনিস যোগ করে, তাই পুরোনো version চলে।
+- **আগের version-এ ফিরতে:** `sh infra/production/deploy.sh rollback VERSION`। VERSION দেখতে `docker images growthpilot`। Migration শুধু নতুন জিনিস যোগ করে, তাই পুরোনো version চলে। ব্যতিক্রম: ছবি R2-তে থাকলে 0039-এর আগের version-এ ফেরার আগে `MEDIA_STORE=database` করে `deploy.sh`, তারপর `gp run --rm operator media-move database` চালান।
 - **Error code:** Customer একটি code পাঠালে `gp logs api worker | grep CODE`।
 
 ## ৯. Encryption key বদলানো

@@ -47,3 +47,9 @@ This section replaces the statements above about deletion and retention. Qualifi
 - **Kept answers.** Redis keeps the answer to a repeatable change for 24 hours, encrypted with a key from SESSION_SECRET. Sign-in answers are never kept.
 - **Processors to add to the privacy text when the app opens.** Expo, Apple and Google for notifications.
 - **Open.** The published privacy text does not name them yet, because PUSH_LIVE is off.
+
+## Pictures in Cloudflare R2
+
+- **What is there.** Uploaded photos and logos under random names with the workspace ID. No file name of the person, no title and no text. Photos can show people, so the customer confirms the rights before each upload.
+- **Deletion.** Files of an erased workspace go within the hour, unfinished uploads after a day. The offsite copy keeps removed pictures for 30 days, like the database backups.
+- **Processor.** Cloudflare, once `MEDIA_STORE=r2` is set. The published text now names file storage. The place of the bucket is chosen once and cannot be changed, so decide on EU storage before the first upload.

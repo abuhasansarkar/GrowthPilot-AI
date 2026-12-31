@@ -223,3 +223,8 @@ Reproduced four issues in workflow enrollment, paused customer suppression, memb
 - The first name of the unit test, mail.test.ts, also matched email.test.ts, because Vitest compares parts of a name. The unit suite then touched the database. The file is now smtp.test.ts.
 - Tests that act like a live server took the mail login from `.env` and tried to connect with it. Reproduced with a false login that led nowhere, 2 of 13 tests failed. vitest.config.mts now empties the mail settings. Covered in tests/email.test.ts.
 - The SendPulse API key fits by name into `EMAIL_API_USERS`, and was filled in there. The checks before a release now name such a value and a sender at a free mail service. Covered in tests/smtp.test.ts.
+
+## Pictures in the bucket
+
+- Studio blamed the file when the server had a problem: an upload during an outage said "Use a static PNG, JPEG or WebP". Reproduced by stopping a storage server during an upload. Studio now shows the reason of the server. Covered in tests/instagram.spec.ts.
+- `media-check --clean` stopped when somebody had put a file with another name into the bucket. Reproduced with media/logo.png. Such a file is now reported and stays. Covered in tests/pictures.test.ts.

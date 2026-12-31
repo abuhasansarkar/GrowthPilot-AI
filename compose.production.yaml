@@ -27,8 +27,15 @@ x-common: &common
   SMTP_PASS: ${SMTP_PASS:-}
   SMTP_FROM: ${SMTP_FROM:-}
   MAIL_FROM: ${MAIL_FROM:-}
+# The private bucket for uploaded pictures.
+x-pictures: &pictures
+  MEDIA_STORE: ${MEDIA_STORE:-database}
+  S3_ENDPOINT: ${S3_ENDPOINT:-}
+  S3_BUCKET: ${S3_BUCKET:-}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
 x-delivery: &delivery
-  <<: *common
+  <<: [*common, *pictures]
   LIVE_PUBLISH_ENABLED: ${LIVE_PUBLISH_ENABLED:-false}
   OUTBOUND_PAUSED: ${OUTBOUND_PAUSED:-false}
   OUTBOUND_CANARY: ${OUTBOUND_CANARY:-}
@@ -218,7 +225,8 @@ services:
     entrypoint: ["node", "dist/infra/operator.js"]
     command: []
     environment:
-      <<: *admin
+      <<: [*admin, *pictures]
+      APP_ENV: ${APP_ENV:-production}
       TOKEN_KEY: ${TOKEN_KEY}
       META_TOKEN_KEY: ${META_TOKEN_KEY:-}
       GSC_TOKEN_KEY: ${GSC_TOKEN_KEY:-}
@@ -227,6 +235,7 @@ services:
     restart: unless-stopped
     init: true
     environment:
+      <<: *pictures
       PGHOST: postgres
       PGUSER: gp_admin
       PGPASSWORD: ${POSTGRES_PASSWORD}

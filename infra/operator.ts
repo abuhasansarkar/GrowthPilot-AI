@@ -11,6 +11,7 @@ import {
 } from "../packages/contracts/billing";
 import { trial } from "../packages/providers/billing";
 import { lock, tokenKeys, unlock } from "../packages/providers/keys";
+import { checkPictures, movePictures } from "./media";
 // Commands for the person who runs the server. They need the administrator
 // database address, which the app itself never receives.
 const [command = "", ...rest] = process.argv.slice(2);
@@ -225,15 +226,23 @@ const commands: Record<string, (pg: PoolClient) => Promise<void>> = {
   "rotate-keys": rotate,
   "repeat-erasures": repeat,
 };
+// These save their progress, so they do not run in one transaction.
+const steps: Record<string, (pg: PoolClient) => Promise<boolean>> = {
+  "media-check": (pg) => checkPictures(pg, rest.includes("--clean")),
+  "media-move": (pg) => movePictures(pg, rest[0], rest[1]),
+};
 async function main() {
-  const run = commands[command];
-  if (!run) {
+  const run = commands[command],
+    step = steps[command];
+  if (!run && !step) {
     console.log(`Commands:
   list
   plan <workspace> solo|agency --ref INV-1 [--days 30] [--amount 49]
   end <workspace> [--now]
   rotate-keys
-  repeat-erasures [workspace ...]`);
+  repeat-erasures [workspace ...]
+  media-check [--clean]
+  media-move r2|database [workspace]`);
     process.exitCode = command ? 2 : 0;
     return;
   }
@@ -243,6 +252,10 @@ async function main() {
   });
   const pg = await pool.connect();
   try {
+    if (!run) {
+      if (!(await step!(pg))) process.exitCode = 1;
+      return;
+    }
     await pg.query("BEGIN");
     await run(pg);
     await pg.query("COMMIT");

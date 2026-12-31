@@ -196,3 +196,9 @@ The [latest review](evidence/Release-Review/README.md) includes the local 0038 u
 Local PASS on phase/ui-refresh, 2026-12-31. `sendEmail` and `/api/send-email` send HTML or text through SMTP, prepared for SendPulse. [Evidence](evidence/Email/README.md), [decision](adr/0044-transactional-email.md) and [API guide](api.md#single-emails). No migration.
 
 - **Live gate BLOCKED:** SendPulse accepted one real test email to the owner's own address. Arrival is not confirmed, and customers need a sender at a verified domain. The local settings still use a Gmail sender. The steps are in part ক of [the owner list](OWNER-CHECKLIST.md). Owner acceptance is open.
+
+## Pictures in Cloudflare R2
+
+Local PASS on phase/ui-refresh, 2026-12-31. Uploaded pictures can go to a private R2 bucket with `MEDIA_STORE=r2`. The default stays the database. [Evidence](evidence/Picture-Storage/README.md), [decision](adr/0045-picture-storage.md) and [server steps](deployment.md). Migration 0039_picture_storage is not applied to the `growthpilot` QA database yet.
+
+- **Live gate BLOCKED:** no Cloudflare account is connected. The owner makes the bucket and the token, fills in four settings and runs `pnpm ops media-check`. The steps are in part ক of [the owner list](OWNER-CHECKLIST.md). Owner acceptance is open.

@@ -137,3 +137,12 @@ See decisions [0038](adr/0038-website-platforms.md), [0039](adr/0039-live-channe
 - packages/mobile is the client for the app. It imports zod and packages/contracts only.
 
 See decision [0042](adr/0042-phone-app.md) and [the guide](MOBILE.md).
+
+## Pictures
+
+- packages/providers/storage.ts is the only file that talks to Cloudflare R2.
+- packages/db/pictures.ts knows whether a picture is in the database or in the bucket. All other code asks this file.
+- packages/db/delivery.ts collects the parts of an approved picture inside a transaction. They are drawn after it.
+- apps/worker/maintain.ts removes files that are no longer needed. infra/media.ts holds the commands media-check and media-move.
+
+See decision [0045](adr/0045-picture-storage.md).

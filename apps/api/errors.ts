@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { report } from "../../packages/providers/errors";
+import { StorageError } from "../../packages/providers/storage";
 // A program reads the code. A person reads the message, which may change.
 const codes: Record<number, string> = {
   401: "sign_in_required",
@@ -46,13 +47,17 @@ export class Errors implements ExceptionFilter {
         : Number((e as { status?: unknown } | null)?.status);
     if (!(status >= 400 && status < 600))
       return fail(e, http.getRequest<Request>(), res);
+    if (e instanceof StorageError)
+      report(e, http.getRequest<Request>().method + " picture");
     if (res.headersSent) return res.end();
     if (status === 429 && !res.hasHeader("Retry-After"))
       res.setHeader("Retry-After", "60");
     const body =
       e instanceof HttpException
         ? e.getResponse()
-        : "This request could not be read.";
+        : e instanceof StorageError
+          ? e.message
+          : "This request could not be read.";
     res.status(status).json({
       statusCode: status,
       code: codeOf(status),

@@ -369,3 +369,19 @@ Read on 2026-12-31. Decision: [0044](adr/0044-transactional-email.md). One real 
 | Link tracking | [On by default in new accounts](https://sendpulse.com/knowledge-base/smtp/track-statistics-smtp). Links in HTML then lead through a SendPulse address. Turn it off under SMTP > Settings > General, because our emails contain sign-in and password links |
 
 Not read: the pages about webhooks and bounce limits. The product does not record bounces or complaints. Check them in the SendPulse account. SendPulse becomes a processor of recipient addresses and contents, so the privacy text has to name it.
+
+## Pictures in Cloudflare R2
+
+Read on 2026-12-31. Decision: [0045](adr/0045-picture-storage.md). No account of the owner was used yet.
+
+| Topic         | What Cloudflare says                                                                                                                                                                                                                                                                                              |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Address       | [https://ACCOUNT_ID.r2.cloudflarestorage.com](https://developers.cloudflare.com/r2/api/s3/api/) with the region auto. Buckets for the EU, the US and FedRAMP have their own address. The place is fixed when the bucket is made                                                                                   |
+| Token         | [R2 > Manage API Tokens](https://developers.cloudflare.com/r2/api/tokens/). "Object Read & Write" can be limited to one bucket. Both keys are shown once. A change takes up to a minute                                                                                                                           |
+| Start         | R2 has to be subscribed to before a token can be made. Whether that needs a card is not stated                                                                                                                                                                                                                    |
+| Price         | [Free each month](https://developers.cloudflare.com/r2/pricing/): 10 GB, 1 million writes and lists, 10 million reads. After that $0.0185 for each GB and month from 2027-01-01 for new subscriptions, $4.50 for a million writes, $0.36 for a million reads. Removing files and traffic to the internet are free |
+| Limits        | One write a second for the same name, 5 GiB in one request. We use each name once and send at most a few MB                                                                                                                                                                                                       |
+| Safety        | Private unless a public address is switched on. Encrypted at rest. Reads show a write at once. No older versions of a file                                                                                                                                                                                        |
+| Backup copies | rclone 1.59 or newer with the provider Cloudflare                                                                                                                                                                                                                                                                 |
+
+Each upload is one write, and each display of a picture is one read for the photo and one for the logo. The hourly backup lists both buckets, and each list of 1,000 pictures counts as a write.

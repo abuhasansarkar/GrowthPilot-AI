@@ -65,6 +65,7 @@ it("names missing and placeholder settings without showing a value", () => {
       ALERT_EMAIL: "a@growth.test",
       BACKUP_KEY: "k",
       OFFSITE_BUCKET: "b",
+      MEDIA_STORE: "r2",
       LIVE_PUBLISH_ENABLED: "true",
       SIGNUP_MODE: "open",
     }),

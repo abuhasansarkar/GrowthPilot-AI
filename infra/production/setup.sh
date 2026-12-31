@@ -35,6 +35,16 @@ SMTP_FROM="GrowthPilot <accounts@$domain>"
 # Not the API key of SendPulse. Empty means nobody.
 EMAIL_API_USERS=
 
+# Uploaded pictures in Cloudflare R2: a private bucket and an API token with "Object
+# Read & Write" for this bucket only. The endpoint looks like
+# https://ACCOUNT_ID.r2.cloudflarestorage.com, or for a bucket with the EU jurisdiction
+# https://ACCOUNT_ID.eu.r2.cloudflarestorage.com. Then set MEDIA_STORE to r2.
+MEDIA_STORE=database
+S3_ENDPOINT=
+S3_BUCKET=
+S3_ACCESS_KEY_ID=
+S3_SECRET_ACCESS_KEY=
+
 # Who may sign up: invite or open. With invite, list the first owners here.
 SIGNUP_MODE=invite
 SIGNUP_EMAILS=
@@ -50,10 +60,12 @@ LEGAL_REVIEWED=false
 ALERT_EMAIL=
 ALERT_WEBHOOK_URL=
 
-# A copy of each backup outside this server, in any S3-compatible storage.
+# A copy of each backup outside this server. These two lines suit Cloudflare R2 with
+# a second bucket and its own token. Another S3 storage needs Other and its region.
+OFFSITE_PROVIDER=Cloudflare
+OFFSITE_REGION=auto
 OFFSITE_BUCKET=
 OFFSITE_ENDPOINT=
-OFFSITE_REGION=
 OFFSITE_ACCESS_KEY=
 OFFSITE_SECRET_KEY=
 

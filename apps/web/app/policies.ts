@@ -36,7 +36,7 @@ export function policies(s: Install): Policies {
     ],
     [
       "What stays",
-      "Invoice numbers, amounts and dates of a deleted workspace are kept for bookkeeping. Encrypted backups are deleted on their own schedule, normally within 30 days. After a restore the erased workspaces are removed again.",
+      "Invoice numbers, amounts and dates of a deleted workspace are kept for bookkeeping. Uploaded pictures leave our file storage within a day of the deletion. Backups are deleted on their own schedule, normally within 30 days. After a restore the erased workspaces are removed again.",
     ],
     [
       "Facebook and Google data",
@@ -155,7 +155,7 @@ export function policies(s: Install): Policies {
       ],
       [
         "Who receives data",
-        "Our hosting, email and backup providers process data for us. " +
+        "Our hosting, file storage, email and backup providers process data for us. " +
           (s.checkout
             ? "Polar receives your email and workspace ID when you buy a plan and handles the payment. "
             : "") +

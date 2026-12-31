@@ -33,7 +33,14 @@
   Free plan-এ ঘণ্টায় ৫০টি ও দিনে ৪০০টি email ([limit](https://sendpulse.com/knowledge-base/smtp/limits))। Customer বাড়লে paid plan লাগবে।
 
 - [ ] **Support ও সতর্কতার ঠিকানা।** Setting: `SUPPORT_EMAIL`, `ALERT_EMAIL`।
-- [ ] **Backup রাখার আলাদা জায়গা।** S3-compatible bucket, অন্য কোম্পানির হলে ভালো। Setting: `OFFSITE_BUCKET` ও বাকি `OFFSITE_*`।
+- [ ] **ছবি রাখার জায়গা: Cloudflare R2।** ধাপগুলো পরপর:
+  1. [dash.cloudflare.com](https://dash.cloudflare.com)-এ account খুলে R2 চালু করুন। মাসে ১০ GB পর্যন্ত বিনামূল্যে ([দাম](https://developers.cloudflare.com/r2/pricing/))। চালু করতে card লাগবে কি না তাদের পাতায় লেখা নেই।
+  2. Create bucket, যেমন নাম `growthpilot-media`। Location পরে বদলানো যায় না, তাই customer ইউরোপের হলে এখনই EU বেছে নিন। Public access বা r2.dev চালু করবেন না।
+  3. R2 > Manage API Tokens > Create Account API token। Permission "Object Read & Write", আর শুধু এই bucket।
+  4. Access Key ID ও Secret Access Key একবারই দেখায়। Setting: `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`। `S3_ENDPOINT` হলো `https://ACCOUNT_ID.r2.cloudflarestorage.com`। Bucket বানানোর সময় jurisdiction হিসেবে EU বেছে নিলে address আলাদা: `https://ACCOUNT_ID.eu.r2.cloudflarestorage.com` ([নিয়ম](https://developers.cloudflare.com/r2/reference/data-location/))।
+  5. `pnpm ops media-check` চালান। "The storage works" এলে `MEDIA_STORE=r2` করে app restart। Server-এর command আছে [deployment guide](deployment.md)-এর ৩ক অংশে।
+
+- [ ] **Backup রাখার আলাদা জায়গা।** R2-তেই দ্বিতীয় একটি bucket চলবে, যেমন `growthpilot-backup`, কিন্তু আলাদা token দিয়ে। অন্য কোম্পানির S3 bucket হলে আরও ভালো, কারণ তখন এক account হারালেও copy থাকে। Setting: `OFFSITE_BUCKET` ও বাকি `OFFSITE_*`।
 - [ ] **Password manager।** `.env.production`-এর একটি copy রাখুন। `BACKUP_KEY` হারালে কোনো backup খোলা যাবে না।
 - [ ] **আইনজীবীর দেখা Terms ও Privacy।** খসড়া app-এ আছে। দেখা শেষ হলে `LEGAL_REVIEWED=true`। Provider-রা `https://DOMAIN/privacy` আর `https://DOMAIN/terms` খুলে দেখে।
 - [ ] **বাইরের uptime monitor।** ঠিকানা: `https://DOMAIN/api/ready`।

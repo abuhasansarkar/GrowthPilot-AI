@@ -149,3 +149,14 @@ Adds `app_devices` with one row for each signed-in phone. The row references its
 - has_phone() answers only yes or no. notify_members() uses it to plan a phone message for people who have a phone.
 
 Take a dump, stop the app, then run pnpm migrate and pnpm generate. For rollback set PUSH_LIVE=false, stop the worker and run `DELETE FROM automation_queue WHERE kind='push'` as the migration role, because an older worker does not know this job. notify_members() keeps planning such jobs while phones are signed in, so also run `DELETE FROM app_devices`, which signs nobody out of the website. Keep the table and the functions. The older build ignores them.
+
+## Migration 0039_picture_storage
+
+A row of `studio_assets` now holds either `image` or the pair `object_key` and `digest`, checked by the database. The key must begin with the workspace of the row. Existing pictures stay as they are.
+
+- `media_removals` holds file names and dates only. It has no workspace column, so it outlives an erased workspace. The runtime role cannot read or change it.
+- plan_media() writes a new name down before its upload. A picture with an unplanned name is refused.
+- Deleting a row plans the removal of its file at once. Moving a picture back to the database plans it after 35 days.
+- media_due() and media_removed() are for the hourly job of the worker. A file that a picture uses is never returned.
+
+Take a dump, stop the app, then run pnpm migrate and pnpm generate. For rollback set MEDIA_STORE=database, run `pnpm ops media-move database` and wait for its success before the older build starts, because that build cannot read a picture from the bucket. Keep the columns, the table and the functions.

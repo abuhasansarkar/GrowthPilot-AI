@@ -245,3 +245,12 @@ Added optional value branches for internal B2B and B2C tasks, role-aware replay 
 - Separate settings `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `SMTP_FROM`. `SMTP_URL` and `MAIL_FROM` still work.
 - `POST /v1/emails` and `/api/send-email` for listed accounts, with a limit and safe repeats. Real email from a developer's computer needs `SMTP_LIVE=true`.
 - A password is never sent over a connection without encryption. ESLint keeps mail and provider code out of the website. [Decision](adr/0044-transactional-email.md).
+
+## Pictures in Cloudflare R2, 2026-12-31
+
+- Uploaded pictures can go to a private R2 bucket with `MEDIA_STORE=r2`. Off by default. Pictures in the database keep working, and `pnpm ops media-move` moves them in both directions.
+- `pnpm ops media-check` tests the settings of the owner with a file of its own and compares the bucket with the database.
+- Every picture is compared with its SHA-256 before it is shown or posted. A scheduled post waits while the storage is away.
+- Files of erased workspaces and unfinished uploads are removed by the worker. The backup job copies pictures to the offsite bucket.
+- Studio shows the reason of the server when an upload fails for another reason than the file.
+- Migration 0039_picture_storage. No new package. Decision [0045](adr/0045-picture-storage.md), [evidence](evidence/Picture-Storage/README.md).

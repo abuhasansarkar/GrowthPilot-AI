@@ -241,3 +241,14 @@ The local [release review](evidence/Release-Review/README.md) covers value branc
 - tests/email.spec.ts sends through `/api/send-email` of the running website.
 
 First test with SendPulse, after part ক of [the owner list](OWNER-CHECKLIST.md): sign in at the local website with an account from `EMAIL_API_USERS`, send to your own address and expect `"live": true`. Check sender, SPF and DKIM in the header of the received email.
+
+## Pictures in the bucket
+
+- tests/storage.test.ts covers the signature with examples from Amazon, the settings, retries, a changed file and messages without a login. tests/bucket.ts is a small copy of the storage on this computer.
+- tests/pictures.test.ts covers tenants, unfinished uploads, an erased workspace, moving pictures both ways and the check of the owner, with a real database.
+- tests/app-api.test.ts uploads as a phone, and tests/live.test.ts holds a scheduled post while the storage is away.
+- tests/deploy-check.sh covers the copy of the pictures in the backup job.
+
+To run the whole app with a bucket on this computer, start any S3 server at `http://127.0.0.1:PORT` with the region auto, make a bucket and set the five names in `.env`. Only local mode accepts such an address.
+
+First test with R2, after part ক of [the owner list](OWNER-CHECKLIST.md): run `pnpm ops media-check`, upload a picture in Studio, send it for review and open it there. The file appears in the bucket under `media/`.

@@ -32,10 +32,10 @@ import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import {
+  artwork,
   asOwner,
   connected,
   connection,
-  graphic,
   Held,
   preparePage,
   unopened,
@@ -45,6 +45,7 @@ import {
   channelStates,
   openChannel,
 } from "../../packages/db/channels";
+import { draw, drawForPost } from "../../packages/db/pictures";
 import {
   channelProblem,
   channelSend,
@@ -299,17 +300,18 @@ export class Reviews {
       z.strictObject({ width: z.enum(widths).optional() }),
       query,
     );
-    return scoped(actor, id, async (tx) => {
+    const art = await scoped(actor, id, async (tx) => {
       await member(tx, actor, id);
       const r = await getRow(tx, id, parse(z.uuid(), rid));
-      const png = await conflict(() => graphic(tx, id, r));
-      if (!png) throw new NotFoundException();
-      return width
-        ? new StreamableFile(await smaller(png, Number(width)), {
-            type: "image/jpeg",
-          })
-        : new StreamableFile(png, { type: "image/png" });
+      return conflict(() => artwork(tx, id, r));
     });
+    if (!art) throw new NotFoundException();
+    const png = await draw(art);
+    return width
+      ? new StreamableFile(await smaller(png, Number(width)), {
+          type: "image/jpeg",
+        })
+      : new StreamableFile(png, { type: "image/png" });
   }
   @Post(networkIds.flatMap((n) => [n, n + "/revoke"]))
   @Creates(reply.message)
@@ -800,11 +802,13 @@ export class Reviews {
         throw new FacebookError(
           "The linked article does not open for visitors yet",
         );
+      const { art } = job;
+      const png = art && (await drawForPost(() => draw(art)));
       const receipt = await sendPage(
         job.account!,
         job.facebook!,
         job.item!,
-        job.png,
+        png,
       );
       delivery = { status: "published", receipt };
     } catch (e) {
@@ -1204,12 +1208,12 @@ export class Reviews {
           throw new ConflictException(
             "Service approval changed. Rebuild the campaign.",
           );
-        const png =
-          op === "draft" ? await conflict(() => graphic(tx, id, r)) : undefined;
+        const art =
+          op === "draft" ? await conflict(() => artwork(tx, id, r)) : undefined;
         // These platforms load the image themselves.
-        const url = png && own ? mediaLink(id, r) : null;
+        const url = art && own ? mediaLink(id, r) : null;
         if (
-          png &&
+          art &&
           !url &&
           ["shopify", "webflow", "wix"].includes(target.platform ?? "")
         )
@@ -1225,7 +1229,8 @@ export class Reviews {
           r,
           site,
           remote,
-          picture: png && { png, url: url ?? "" },
+          art,
+          url: url ?? "",
           a: input.auth,
           target,
           own,
@@ -1268,7 +1273,7 @@ export class Reviews {
       await audit(tx, actor, id, "review_" + op, r.id);
     });
     if (!task) return { ok: true };
-    const { r, site, remote, picture, a, target, own } = task;
+    const { r, site, remote, art, url, a, target, own } = task;
     let delivery: Delivery;
     try {
       const cms =
@@ -1283,6 +1288,7 @@ export class Reviews {
               )
             : transport(site, a),
         );
+      const picture = art && { png: await drawForPost(() => draw(art)), url };
       const result = await cms.deliver(
         target,
         r.snapshot.item,
@@ -1293,9 +1299,14 @@ export class Reviews {
     } catch (e) {
       delivery = {
         ...(remote ? { remote } : {}),
-        status: e instanceof WpError ? e.status : "uncertain",
-        reason:
+        status:
           e instanceof WpError
+            ? e.status
+            : e instanceof FacebookError
+              ? "paused"
+              : "uncertain",
+        reason:
+          e instanceof WpError || e instanceof FacebookError
             ? e.message
             : "Unknown outcome. Inspect " +
               platformName(target.platform) +

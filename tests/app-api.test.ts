@@ -22,6 +22,7 @@ const localKey = vi.hoisted(() => {
   vi.stubEnv("SANDBOX_WEBHOOK_SECRET", key);
   return key;
 });
+import { bucket } from "./bucket";
 import { fixturePost, openReviews, website } from "./helpers";
 // The API as a phone sees it: no cookies, no Origin header, only a token.
 const admin = new Pool({
@@ -584,6 +585,90 @@ it("sends a small picture for a small screen", async () => {
   });
   await call("get", body.image + "?width=5000", client.token).expect(400);
   await call("get", body.image + "?width=320").expect(401);
+});
+it("keeps an uploaded picture in the private storage and explains a failure", async () => {
+  const { client, wid, at, seat, campaign, boss } = await agency();
+  const store = await bucket();
+  const place = (over: Record<string, string>) => {
+    for (const [k, v] of Object.entries(over)) vi.stubEnv(k, v);
+  };
+  const photo = await sharp({
+    create: { width: 1300, height: 1300, channels: 3, background: "#3b82f6" },
+  })
+    .jpeg()
+    .toBuffer();
+  const studio = at + "/campaigns/" + campaign + "/studio";
+  const upload = (file = photo, token = boss.token) =>
+    call("post", studio + "/assets", token)
+      .field("rights", "true")
+      .attach("image", file, "photo.jpg");
+  const rows = async () =>
+    (
+      await admin.query(
+        "SELECT id,image IS NULL AS outside,object_key,digest FROM studio_assets WHERE workspace_id=$1 ORDER BY created_at",
+        [wid],
+      )
+    ).rows;
+  try {
+    place(store.env);
+    const { body } = await upload().expect(201);
+    const [saved] = await rows();
+    expect(saved).toMatchObject({ id: body.id, outside: true });
+    const file = store.files.get(saved.object_key)!;
+    expect(createHash("sha256").update(file).digest("hex")).toBe(saved.digest);
+    expect((await sharp(file).metadata()).format).toBe("png");
+    // The answer never names the storage.
+    expect(JSON.stringify(body)).not.toContain(saved.object_key);
+    const graphic = {
+      photo: body.id as string,
+      logo: body.id as string,
+      color: "#112233",
+      alt: "A blue square",
+      x: 50,
+      y: 50,
+      zoom: 1,
+      layout: "square" as const,
+    };
+    const render = () =>
+      call("post", studio + "/render", boss.token).send(graphic);
+    expect(
+      (await sharp((await render().expect(201)).body).metadata()).width,
+    ).toBe(1080);
+    const [id] = await openReviews(admin, wid, campaign, seat, [
+      { ...fixturePost("Facebook", 0), assetIds: [body.id], graphic },
+    ]);
+    const look = () =>
+      call("get", at + "/reviews/" + id + "/image?width=320", client.token);
+    await look().expect(200);
+    await upload(photo, client.token).expect(403);
+    await upload(Buffer.from("no picture")).expect(400);
+    // While the storage is away, nothing is half saved and the phone may retry.
+    store.fail(2);
+    const away = await upload().expect(503);
+    expect(away.body).toEqual({
+      statusCode: 503,
+      code: "unavailable",
+      retryable: true,
+      message: "The picture storage did not answer. Try again in a moment.",
+    });
+    expect(await rows()).toHaveLength(1);
+    store.fail(4);
+    await render().expect(503);
+    store.fail(4);
+    await look().expect(503);
+    await look().expect(200);
+    // An exchanged file is never shown as the approved one.
+    store.files.set(saved.object_key, photo);
+    expect((await look().expect(409)).body.retryable).toBe(false);
+    store.files.set(saved.object_key, file);
+    place({ MEDIA_STORE: "database" });
+    await look().expect(200);
+    await upload().expect(201);
+    expect((await rows()).map((r) => r.outside)).toEqual([true, false]);
+  } finally {
+    for (const name of Object.keys(store.env)) vi.stubEnv(name, "");
+    await store.close();
+  }
 });
 it("pages through notices and marks single ones as read", async () => {
   const { boss, wid, at } = await agency();
