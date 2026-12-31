@@ -291,3 +291,63 @@ Another LinkedIn page names 3,000 characters for the introduction. The preview u
 ## Ad cost files
 
 The importer reads columns named Day or Date, Campaign, Cost, Amount spent or Spend, and optional Currency, Impressions and Clicks. Google shows impressions as "Impr." in [its column list](https://support.google.com/google-ads/answer/2454071?hl=en-AU). No official page was found that fixes the exact CSV headers or the total row of an export, so test one real file from each platform before the pilot. A file with unknown headers is refused with a message.
+
+## Live connections - 2026-12-30
+
+This section replaces the simulator notes above for a live server. All pages were read on 2026-12-30. The adapters follow the documentation and are tested with recorded answers. **No real account was used.** The owner list is in [OWNER-CHECKLIST.md](OWNER-CHECKLIST.md).
+
+### Website platforms
+
+Shares of all websites, from two secondary reports ([Search Engine Journal](https://www.searchenginejournal.com/cms-market-share-trends-top-content-management-systems-nov-2026/596729/), [Colorlib](https://colorlib.com/wp/cms-market-share/)): WordPress about 38 to 39%, Shopify 5.5%, Wix 4.1%, Squarespace 2.4%, Joomla 1.0%, Webflow 0.8%, Drupal 0.7%.
+
+| Platform    | Access                                                            | Limits that matter                                                                                                                                                                                  |
+| ----------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| WordPress   | Application Password of an Author                                 | See the WordPress sections above                                                                                                                                                                    |
+| Shopify     | Admin GraphQL 2026-10, client credentials, read and write content | The token lasts 24 hours and works only when app and store share one Dev Dashboard organization. Admin-made custom apps cannot be created since 2026-01-01. Shopify loads the image from an address |
+| Webflow     | Data API v2, site token with sites:read, cms:read, cms:write      | Five tokens per site. A token ends after 365 days without use. Images up to 4 MB. The collection needs a rich text field and no other required field                                                |
+| Ghost       | Admin API key of a custom integration                             | Ghost(Pro) needs the Publisher plan or higher. Without a matching author the owner is the author                                                                                                    |
+| Wix         | API key and account ID                                            | Needs Wix Blog and an own domain. A free wixsite.com address cannot be verified                                                                                                                     |
+| Squarespace | None                                                              | [No public interface for blog posts was found](https://rightblogger.com/blog/squarespace-for-blogging). Export the approved HTML                                                                    |
+
+A hosted website cannot take the proof file, so Brand Hub also accepts a DNS TXT record at `_growthpilot.<host>`. Pages of website builders are large, so the scan now reads up to 2 MB for each page instead of 256 KiB.
+
+### Social networks
+
+| Network         | Access                                                                                                              | Review before customers may use it                                                                                                                     | Sign-in lasts                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------- |
+| Instagram       | Graph v27.0 with Facebook Login: instagram_basic, instagram_content_publish, pages_show_list, pages_read_engagement | Business verification and App Review. The account must be professional and linked to a Page. The documentation gives both 50 and 100 posts in 24 hours | No end date                            |
+| Threads         | threads_basic, threads_content_publish                                                                              | App Review. 250 posts in 24 hours. From 2027-03-22 only public profiles of adults                                                                      | 60 days, renewed by the worker         |
+| LinkedIn Page   | Community Management API, version 202611: rw_organization_admin, w_organization_social, r_organization_social       | Development tier, then Standard tier with a screen recording. Only super admins can connect                                                            | 60 days, then the owner signs in again |
+| Google Business | business.manage, My Business API v4 local posts                                                                     | Access application with a verified profile that is at least 60 days old and a website. A quota of 0 means not approved, 300 means approved             | Until it is removed                    |
+| Pinterest       | API v5: boards and pins, read and write, user_accounts:read                                                         | With Trial access only the creator sees the Pins. Standard access needs a video                                                                        | 60 days, renewed by the worker         |
+
+Prices were not found for any of these interfaces. Check them again at the application.
+
+### Card payments
+
+| Provider      | Finding on 2026-12-30                                                                                                                                                                                                                                                                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Polar, chosen | [Pays out to Bangladesh](https://polar.sh/docs/merchant-of-record/supported-countries) through Stripe Connect Express. [Marketing and AI content tools are restricted](https://polar.sh/docs/merchant-of-record/acceptable-use) and need a review. Starter fee 5% and 50 cents, 1.5% more for cards from outside the US, 15 dollars for a dispute |
+| Lemon Squeezy | [Closes on 2027-03-31](https://docs.lemonsqueezy.com/migration) and takes no new stores. This settles the open question above                                                                                                                                                                                                                     |
+| Paddle        | [Does not accept automated social media marketing](https://www.paddle.com/help/start/intro-to-paddle/what-am-i-not-allowed-to-sell-on-paddle)                                                                                                                                                                                                     |
+
+## Workflow and retention review
+
+Retention produces internal assignments only. The worker uses CRM dates and the workspace timezone. Neither a purchase nor owner approval is consent to marketing. No provider switches, keys or paid services were enabled in this review.
+
+## Expo notifications, read on 2026-12-30
+
+| Point      | Finding                                                                                                                                                                                                                                                                     |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Interface  | [Expo push service](https://docs.expo.dev/push-notifications/sending-notifications/): POST https://exp.host/--/api/v2/push/send with up to 100 messages of 4 KiB each. Receipts follow about 15 minutes later and stay for 24 hours. 600 messages a second for each project |
+| Access     | An access token of the Expo account. Enhanced push security has to be switched on there, otherwise anybody who knows a push address can send to it                                                                                                                          |
+| Data       | Expo, Apple and Google can read a message. It holds the kind of news and three identifiers, never a client, title or text                                                                                                                                                   |
+| Needs      | A signed app, an Apple developer account with a push key and a Firebase project for Android. Remote notifications need a development build                                                                                                                                  |
+| Price      | The page names no price for sending. Check it again before the launch                                                                                                                                                                                                       |
+| State here | Adapter with recorded answers only. No message was sent                                                                                                                                                                                                                     |
+
+The app functions for the browser, secure store, hash and monorepo were read in the SDK 58 documentation on 2026-12-31. [Phone app guide](MOBILE.md).
+
+## Workflow branches and mobile reliability
+
+No live adapters were opened. The latest phone tests exercised local sign-in, device sessions and browser handoff, with local test data for billing, redirects, approved images and the mail queue. Expo push, production OAuth, store identity and live billing still need separate verification.

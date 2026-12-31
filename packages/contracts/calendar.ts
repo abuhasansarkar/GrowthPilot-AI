@@ -63,7 +63,7 @@ export type Publication = {
   receipt: Receipt | null;
   attempts?: number;
   nextAttempt?: string | null;
-  articlePost?: { id: number; link: string } | null;
+  articlePost?: { id: string | number; link: string } | null;
   channel: string;
   title: string;
   destination: string;
@@ -91,6 +91,8 @@ export type CalendarData = {
   paused: boolean;
   pauseReason: string | null;
   overdue: number;
+  // Accounts of a demo server are simulated in Approvals, not here.
+  demo: boolean;
   items: Publication[];
   ready: Ready[];
 };

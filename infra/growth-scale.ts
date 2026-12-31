@@ -10,6 +10,8 @@ import { portfolioRow } from "../packages/db/client-reports";
 import { readGrowth } from "../packages/db/growth-archive";
 import { read } from "../packages/db/sales-book";
 import { readDesk } from "../packages/db/strategy";
+import { preset } from "../packages/contracts/journeys";
+import { evaluate } from "../packages/db/journeys";
 import { day } from "../packages/contracts/planner";
 const url = new URL(process.env.MIGRATION_DATABASE_URL!);
 assert.equal(process.env.APP_ENV, "local");
@@ -77,7 +79,41 @@ async function main() {
       [wid],
     );
     await admin.query("ANALYZE");
+    const workerStart = performance.now();
+    const count = await transaction(user, wid, async (tx) => {
+      const seat = await tx.memberships.findFirstOrThrow({
+        where: { workspace_id: wid, user_id: user },
+      });
+      await tx.journeys.createMany({
+        data: (["welcome", "reorder", "reactivate"] as const).map(
+          (trigger) => ({
+            workspace_id: wid,
+            actor: user,
+            active: true,
+            design: { ...preset(trigger, seat.id), days: 365 },
+          }),
+        ),
+      });
+      await evaluate(tx, wid, user, Date.now());
+      return tx.journey_runs.count({ where: { workspace_id: wid } });
+    });
+    console.log(
+      "Enrolled " +
+        count +
+        " fictional tasks in " +
+        Math.round(performance.now() - workerStart) +
+        " ms.",
+    );
+    assert(count >= size.customers, "Expected multiple retention workflows");
     const jobs = {
+      workflows: () =>
+        transaction(user, wid, async (tx) => {
+          await evaluate(tx, wid, user, Date.now());
+          assert.equal(
+            await tx.journey_runs.count({ where: { workspace_id: wid } }),
+            count,
+          );
+        }),
       desk: () => transaction(user, wid, (tx) => readDesk(tx, wid, false)),
       portfolio: () => transaction(user, wid, (tx) => portfolioRow(tx, wid)),
       economics: () =>

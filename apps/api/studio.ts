@@ -1,5 +1,7 @@
-import { JsonBody } from "./api-body";
-import { ApiBody, ApiConsumes } from "@nestjs/swagger";
+import * as reply from "../../packages/contracts/publishing-responses";
+import { JsonBody, FileReply, Returns, Creates } from "./api-body";
+
+import { ApiParam, ApiBody, ApiConsumes } from "@nestjs/swagger";
 import {
   Controller,
   Get,
@@ -79,8 +81,12 @@ async function access<T>(
   });
 }
 @Controller("v1/workspaces/:wid/campaigns/:cid/studio")
+@ApiParam({ name: "wid", type: String, format: "uuid" })
+@ApiParam({ name: "cid", type: String, format: "uuid" })
 export class StudioApi {
   @Get("demo/:kind")
+  @ApiParam({ name: "kind", enum: ["cta", "source"] })
+  @FileReply("text/plain", 200)
   @Header("Content-Type", "text/plain; charset=utf-8")
   async demo(@Req() req: Request) {
     return access(req, async (_tx, _where, _author, s) => {
@@ -104,6 +110,7 @@ export class StudioApi {
     });
   }
   @Get()
+  @Returns(reply.studio)
   @Header("Cache-Control", "private, no-store")
   read(@Req() req: Request) {
     return access(req, async (tx, where, _author, campaign, revision) => ({
@@ -129,6 +136,7 @@ export class StudioApi {
     }));
   }
   @Post()
+  @Creates(reply.version)
   @JsonBody(write)
   save(@Req() req: Request, @Body() raw: unknown) {
     const input = parse(write, raw);
@@ -209,6 +217,7 @@ export class StudioApi {
     });
   }
   @Post("assets")
+  @Creates(reply.saved)
   @ApiConsumes("multipart/form-data")
   @ApiBody({
     schema: {
@@ -246,6 +255,7 @@ export class StudioApi {
     );
   }
   @Post("render")
+  @FileReply("image/png", 201)
   @JsonBody(graphic)
   @Header("Cache-Control", "private, no-store")
   async render(@Req() req: Request, @Body() raw: unknown) {

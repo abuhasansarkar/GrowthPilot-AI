@@ -1,5 +1,10 @@
 import { ApiHeader } from "@nestjs/swagger";
-import { JsonBody } from "./api-body";
+import {
+  crmView,
+  changed,
+  crmReceipt,
+} from "../../packages/contracts/automation-responses";
+import { Creates, Returns, JsonBody } from "./api-body";
 import {
   Body,
   Controller,
@@ -29,6 +34,8 @@ import { automationOwner } from "./followups";
 @Controller("v1")
 export class Crm {
   @Post("crm-receiver")
+  @Creates(crmReceipt)
+  @ApiHeader({ name: "idempotency-key", required: true })
   @JsonBody(envelope)
   @ApiHeader({ name: "x-gp-time", required: true })
   @ApiHeader({ name: "x-gp-signature", required: true })
@@ -72,6 +79,7 @@ export class Crm {
     });
   }
   @Get("workspaces/:wid/crm")
+  @Returns(crmView)
   @Header("Cache-Control", "private, no-store")
   read(
     @Req() req: Request,
@@ -137,6 +145,7 @@ export class Crm {
     });
   }
   @Post("workspaces/:wid/crm")
+  @Creates(changed)
   @JsonBody(crmCommand)
   change(
     @Req() req: Request,

@@ -1,4 +1,5 @@
 import { db } from "../../packages/db";
+import { renewChannels } from "../../packages/db/channels";
 import { report } from "../../packages/providers/errors";
 type Result = {
   erased: string[];
@@ -16,8 +17,10 @@ export async function maintain() {
   return result;
 }
 export function maintainHourly() {
-  const run = () =>
+  const run = () => {
     void maintain().catch((e: unknown) => report(e, "maintain"));
+    void renewChannels().catch((e: unknown) => report(e, "channels"));
+  };
   const first = setTimeout(run, 30000),
     timer = setInterval(run, 3600000);
   return () => {

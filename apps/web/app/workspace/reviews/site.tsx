@@ -6,10 +6,15 @@ import type {
   Catalog,
   QueueData,
 } from "../../../../../packages/contracts/review";
+import {
+  platformIds,
+  platforms,
+  type Platform,
+} from "../../../../../packages/contracts/website";
 import { request } from "../../request";
 import { ChannelIcon, Pill } from "../ui";
 // The workspace's own website. The login is saved once and used for every article.
-export function WordPressSite({
+export function WebsiteCard({
   root,
   brand,
   state,
@@ -26,20 +31,34 @@ export function WordPressSite({
 }) {
   const { connection: c, sites } = state;
   const [site, choose] = useState(c?.site ?? sites[0] ?? ""),
-    [user, name] = useState(""),
-    [password, secret] = useState(""),
+    [platform, use] = useState<Platform>(c?.platform ?? "wordpress"),
+    [login, fill] = useState<Record<string, string>>({}),
     [change, edit] = useState(false);
+  const about = platforms[platform];
   const healthy = !!c?.catalog;
   const broken = !!c && c.health !== "Healthy" && c.health !== "Disconnected";
+  const connect = () =>
+    run(async () => {
+      const found = await request<Catalog>(
+        root + (platform === "wordpress" ? "/connect" : "/website/connect"),
+        platform === "wordpress"
+          ? { mode: "site", site, ...login }
+          : { platform, site, login },
+      );
+      fill({});
+      edit(false);
+      await done(found);
+    });
   return (
-    <section className="card stack" aria-label="WordPress website">
+    <section className="card stack" aria-label="Website">
       <h2>
-        <ChannelIcon name="WordPress" />
-        WordPress
+        <ChannelIcon name={c ? platforms[c.platform].name : "Website"} />
+        Website
+        {c && <Pill>{platforms[c.platform].name}</Pill>}
       </h2>
       {!state.ready ? (
         <p>
-          This server cannot keep WordPress logins yet. You can review articles
+          This server cannot keep website logins yet. You can review articles
           and export HTML.
         </p>
       ) : !sites.length ? (
@@ -60,6 +79,12 @@ export function WordPressSite({
                 {healthy ? "Connected" : broken ? "Reconnect" : "Disconnected"}
               </Pill>
             </div>
+          )}
+          {broken && (
+            <p role="alert" className="banner warn">
+              {platforms[c.platform].name} refused the saved login. Connect
+              again to continue.
+            </p>
           )}
           {healthy && !change ? (
             <>
@@ -86,17 +111,7 @@ export function WordPressSite({
               className="stack"
               onSubmit={(e) => {
                 e.preventDefault();
-                void run(async () => {
-                  const found = await request<Catalog>(root + "/connect", {
-                    mode: "site",
-                    site,
-                    user,
-                    password,
-                  });
-                  secret("");
-                  edit(false);
-                  await done(found);
-                });
+                void connect();
               }}
             >
               {sites.length > 1 && (
@@ -112,30 +127,38 @@ export function WordPressSite({
                 </label>
               )}
               <label>
-                WordPress username
-                <input
-                  required
-                  maxLength={100}
-                  autoComplete="off"
-                  value={user}
-                  onChange={(e) => name(e.target.value)}
-                />
+                Built with
+                <select
+                  value={platform}
+                  onChange={(e) => {
+                    use(platformIds.find((p) => p === e.target.value)!);
+                    fill({});
+                  }}
+                >
+                  {platformIds.map((p) => (
+                    <option key={p} value={p}>
+                      {platforms[p].name}
+                    </option>
+                  ))}
+                </select>
               </label>
-              <label>
-                Application Password
-                <input
-                  required
-                  type="password"
-                  maxLength={200}
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(e) => secret(e.target.value)}
-                />
-              </label>
+              {about.fields.map((f) => (
+                <label key={platform + f.name}>
+                  {f.label}
+                  <input
+                    required
+                    type={f.secret ? "password" : "text"}
+                    maxLength={4000}
+                    autoComplete={f.secret ? "new-password" : "off"}
+                    value={login[f.name] ?? ""}
+                    onChange={(e) =>
+                      fill({ ...login, [f.name]: e.target.value })
+                    }
+                  />
+                </label>
+              ))}
               <p className="hint">
-                Create a user with the Author role in WordPress, then add an
-                Application Password in its profile. An administrator login is
-                refused. The login is stored encrypted.
+                {about.help} The login is stored encrypted.
               </p>
               <div className="row">
                 <Button>

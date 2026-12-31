@@ -357,7 +357,7 @@ it("waits for the article and then sends its confirmed address", async () => {
   const run = async () => {
     for (const job of await claim(workspace))
       await processDelivery(job, async (ready) => {
-        link = ready.item.cta;
+        link = ready.kind === "facebook" ? ready.item.cta : "";
         return receipt();
       });
   };
@@ -583,7 +583,7 @@ it("publishes a scheduled article on the connected website and stops after a rev
           remote: { ...remote, revision: "published" },
         };
       });
-    expect(kind).toBe("wordpress");
+    expect(kind).toBe("website");
     expect(await read(sent)).toMatchObject({
       status: "confirmed",
       delivery: { status: "published" },

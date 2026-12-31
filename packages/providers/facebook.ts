@@ -124,7 +124,7 @@ export async function recheckReceipt(
     checkedAt: new Date().toISOString(),
   };
 }
-async function graph(
+export async function graph(
   path: string,
   token: string,
   form?: FormData | URLSearchParams,
@@ -207,21 +207,38 @@ async function pages(userToken: string, expires: number) {
     );
   return options;
 }
+// The first token lasts an hour or two. Scheduled posts need the one for about 60 days.
+export async function longLived(code: string, redirect: string) {
+  const ask = async (extra: Record<string, string>) =>
+    z
+      .object({
+        access_token: z.string(),
+        expires_in: z.number().positive().optional(),
+      })
+      .parse(
+        await graph(
+          "oauth/access_token?" +
+            new URLSearchParams({
+              client_id: process.env.META_APP_ID!,
+              client_secret: process.env.META_APP_SECRET!,
+              ...extra,
+            }),
+          "",
+        ),
+      );
+  const first = await ask({ redirect_uri: redirect, code });
+  const last = await ask({
+    grant_type: "fb_exchange_token",
+    fb_exchange_token: first.access_token,
+  });
+  return {
+    token: last.access_token,
+    expires: Date.now() + (last.expires_in ?? 60 * 86400) * 1000,
+  };
+}
 export async function exchange(code: string, redirect: string) {
-  const response = await graph(
-    "oauth/access_token?" +
-      new URLSearchParams({
-        client_id: process.env.META_APP_ID!,
-        client_secret: process.env.META_APP_SECRET!,
-        redirect_uri: redirect,
-        code,
-      }),
-    "",
-  );
-  const token = z
-    .object({ access_token: z.string(), expires_in: z.number().positive() })
-    .parse(response);
-  return pages(token.access_token, Date.now() + token.expires_in * 1000);
+  const { token, expires } = await longLived(code, redirect);
+  return pages(token, expires);
 }
 export function fixtures(): Account[] {
   return ["Harbor Wash", "North Studio"].map((name, i) => ({

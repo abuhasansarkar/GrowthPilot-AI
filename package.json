@@ -12,10 +12,11 @@
     "lint": "eslint .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --dir tests tests/unit.test.ts tests/journeys.test.ts tests/sales.test.ts tests/ops-metrics.test.ts tests/outcomes.test.ts tests/release.test.ts tests/crawl.test.ts tests/calendar.test.ts tests/agency.test.ts tests/insights.test.ts tests/brief.test.ts tests/screens.test.ts tests/followups.test.ts tests/crm.test.ts tests/inbox.test.ts tests/launch.test.ts tests/client-pilot.test.ts tests/production.test.ts tests/engine.test.ts tests/strategy.test.ts tests/economics.test.ts",
-    "test:integration": "vitest run --dir tests tests/integration.test.ts tests/google.test.ts tests/delivery.test.ts && vitest run --dir tests tests/automation.test.ts tests/measure.test.ts tests/billing.test.ts tests/tools.test.ts tests/server.test.ts tests/engine-api.test.ts tests/office.test.ts",
+    "test": "vitest run --dir tests tests/unit.test.ts tests/mobile.test.ts tests/journeys.test.ts tests/sales.test.ts tests/ops-metrics.test.ts tests/outcomes.test.ts tests/release.test.ts tests/crawl.test.ts tests/calendar.test.ts tests/agency.test.ts tests/insights.test.ts tests/brief.test.ts tests/screens.test.ts tests/followups.test.ts tests/crm.test.ts tests/inbox.test.ts tests/launch.test.ts tests/client-pilot.test.ts tests/production.test.ts tests/engine.test.ts tests/strategy.test.ts tests/economics.test.ts tests/cms.test.ts tests/channels.test.ts tests/polar.test.ts",
+    "test:integration": "vitest run --dir tests tests/integration.test.ts tests/google.test.ts tests/delivery.test.ts && vitest run --dir tests tests/automation.test.ts tests/measure.test.ts tests/billing.test.ts tests/tools.test.ts tests/server.test.ts tests/engine-api.test.ts tests/office.test.ts tests/live.test.ts tests/app-api.test.ts tests/push.test.ts",
     "test:e2e": "playwright test",
     "build": "tsc -p tsconfig.server.json && next build apps/web --webpack",
+    "api:export": "node infra/export-api.mjs",
     "smoke": "node infra/smoke.mjs",
     "ops:check": "tsx infra/monitor.ts",
     "release:load": "node infra/load.mjs",
@@ -91,6 +92,7 @@
     "overrides": {
       "deepmerge-ts": "8.0.0",
       "effect": "3.22.1",
+      "minimatch@11": "11.0.25",
       "semver": "7.8.6"
     }
   }

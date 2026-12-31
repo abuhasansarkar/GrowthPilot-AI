@@ -1,4 +1,7 @@
-import { JsonBody } from "./api-body";
+import { ApiQuery } from "@nestjs/swagger";
+import * as reply from "../../packages/contracts/publishing-responses";
+import { JsonBody, Returns, Creates } from "./api-body";
+
 import {
   BadRequestException,
   Body,
@@ -28,6 +31,7 @@ import {
   type Status,
 } from "../../packages/contracts/calendar";
 import { Held, permalink } from "../../packages/db/delivery";
+import { settings } from "../../packages/providers";
 import {
   deliverable,
   isSimulated,
@@ -71,6 +75,9 @@ async function place(
 @Controller("v1/workspaces/:wid/calendar")
 export class Calendar {
   @Get()
+  @Returns(reply.calendar)
+  @ApiQuery({ name: "from", type: String, format: "date" })
+  @ApiQuery({ name: "to", type: String, format: "date" })
   @Header("Cache-Control", "private, no-store")
   async read(
     @Req() req: Request,
@@ -148,6 +155,7 @@ export class Calendar {
         paused: controls?.paused ?? false,
         pauseReason: controls?.reason ?? null,
         overdue,
+        demo: settings().DEMO_ENABLED,
         items: rows.map((p) => {
           const r = p.reviews as unknown as Review;
           return {
@@ -204,6 +212,7 @@ export class Calendar {
     });
   }
   @Post()
+  @Creates(reply.changed)
   @JsonBody(command)
   async change(
     @Req() req: Request,
@@ -301,7 +310,7 @@ export class Calendar {
             );
           const link = await permalink(tx, workspace_id, r);
           status = link ? "scheduled" : "waiting_dependency";
-          reason = link ? null : "Waiting for the linked WordPress article.";
+          reason = link ? null : "Waiting for the linked website article.";
           state = "ready";
         }
         await tx.publications.update({

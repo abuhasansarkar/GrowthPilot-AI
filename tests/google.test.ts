@@ -114,6 +114,29 @@ it("binds Google redirects to a browser and handles cancellation", async () => {
   expect(result.headers.location).toContain("/account?google=error");
   await agent.get("/v1/workspaces").expect(401);
 });
+it("returns a Google sign-in that a phone app started to its own page", async () => {
+  const challenge = "a".repeat(43);
+  for (const [waiting, page] of [
+    [challenge, "/account?app=" + challenge],
+    ["https://invalid.test", "/workspace"],
+  ]) {
+    const agent = request.agent(app.getHttpServer());
+    const start = await agent
+      .post("/api/auth/google")
+      .query({ app: waiting })
+      .set("origin", origin)
+      .send({})
+      .expect(200);
+    await agent
+      .get("/api/auth/callback/google")
+      .query({
+        state: new URL(start.body.url).searchParams.get("state"),
+        code: randomUUID(),
+      })
+      .expect(302)
+      .expect("location", origin + page);
+  }
+});
 it("simulated Google login, passwordless MFA enrollment, token disposal and repeat challenge", async () => {
   const agent = request.agent(app.getHttpServer());
   async function login() {

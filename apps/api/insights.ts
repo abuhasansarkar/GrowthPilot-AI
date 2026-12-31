@@ -1,5 +1,13 @@
-import { ApiHeader } from "@nestjs/swagger";
-import { JsonBody } from "./api-body";
+import * as reply from "../../packages/contracts/publishing-responses";
+import {
+  JsonBody,
+  Creates,
+  Returns,
+  FileReply,
+  BrowserReturn,
+} from "./api-body";
+import { ApiHeader, ApiQuery } from "@nestjs/swagger";
+
 import {
   BadRequestException,
   Body,
@@ -10,6 +18,7 @@ import {
   Header,
   HttpCode,
   HttpException,
+  NotFoundException,
   Param,
   Post,
   Query,
@@ -20,16 +29,18 @@ import {
   type RawBodyRequest,
 } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { signup } from "../../packages/contracts/followups";
 import { enroll } from "../../packages/db/followups";
 import { principal, origin, type Actor } from "./identity";
-import { redis } from "./limits";
+import { providerReturn } from "./connect";
+import { redis, throttle } from "./limits";
 import { audit, member, parse, scoped } from "./workspaces";
 import {
   csv,
+  channelsTracked,
   query,
   siteEvent,
   type Query as Range,
@@ -45,7 +56,14 @@ import {
   report,
 } from "../../packages/db/insights";
 import { settings } from "../../packages/providers";
-import { sign, signingKey, verify } from "../../packages/providers/events";
+import {
+  formEvent,
+  formKey,
+  sameKey,
+  sign,
+  signingKey,
+  verify,
+} from "../../packages/providers/events";
 import { lock, tokenKeys, unlock } from "../../packages/providers/keys";
 import {
   challenge,
@@ -162,6 +180,7 @@ const changeRequest = z.discriminatedUnion("action", [
 @Controller("v1/events")
 export class SiteEvents {
   @Post(":wid")
+  @Returns(reply.event)
   @JsonBody(siteEvent)
   @ApiHeader({ name: "x-growthpilot-signature", required: true })
   @HttpCode(200)
@@ -174,9 +193,58 @@ export class SiteEvents {
     return save(false);
   }
 }
+// Form tools of website platforms send the whole form. Only the fact that it
+// was sent is kept. Without consent it is never matched to a post.
+@Controller("v1/forms")
+export class FormLink {
+  // Any form tool may send its own fields. They are not stored.
+  @Post(":wid/:key")
+  @Returns(reply.form)
+  @JsonBody(z.looseObject({}))
+  @HttpCode(200)
+  async receive(
+    @Req() req: RawBodyRequest<Request>,
+    @Param("wid") w: string,
+    @Param("key") key: string,
+  ) {
+    const denied = new NotFoundException();
+    if (!z.uuid().safeParse(w).success || key.length > 100) throw denied;
+    await throttle("form:" + w, 300);
+    const version = await asOwner(w, (tx) =>
+      tx.event_keys.findUnique({ where: { workspace_id: w } }),
+    ).catch(() => null);
+    if (!version || !sameKey(formKey(master, w, version.version), key))
+      throw denied;
+    const status = await asOwner(w, (tx) =>
+      ingest(
+        tx,
+        w,
+        {
+          id: req.rawBody?.length
+            ? formEvent(master, w, req.rawBody)
+            : "form-" + randomUUID(),
+          at: new Date().toISOString(),
+          consent: false,
+          type: "form_success",
+        },
+        false,
+      ),
+    ).catch((e: unknown) => {
+      // The tool sent the same form again.
+      if (e instanceof EventError && e.conflict) return "duplicate";
+      throw e;
+    });
+    return { status };
+  }
+}
 @Controller("v1/workspaces/:wid/insights")
 export class Insights {
   @Get()
+  @Returns(reply.insights)
+  @ApiQuery({ name: "from", type: String, format: "date" })
+  @ApiQuery({ name: "to", type: String, format: "date" })
+  @ApiQuery({ name: "campaign", required: false, type: String, format: "uuid" })
+  @ApiQuery({ name: "channel", required: false, enum: [...channelsTracked] })
   @Header("Cache-Control", "private, no-store")
   async read(
     @Req() req: Request,
@@ -186,6 +254,11 @@ export class Insights {
     return read(await principal(req), w, parse(query, raw));
   }
   @Get("export")
+  @FileReply("text/csv", 200)
+  @ApiQuery({ name: "from", type: String, format: "date" })
+  @ApiQuery({ name: "to", type: String, format: "date" })
+  @ApiQuery({ name: "campaign", required: false, type: String, format: "uuid" })
+  @ApiQuery({ name: "channel", required: false, enum: [...channelsTracked] })
   @Header("Cache-Control", "private, no-store")
   @Header("Content-Type", "text/csv; charset=utf-8")
   async export(
@@ -206,6 +279,7 @@ export class Insights {
   }
   // Owner only. The key signs events from the website server.
   @Post("key")
+  @Creates(reply.signingKey)
   @JsonBody(keyRequest)
   @Header("Cache-Control", "no-store")
   async key(
@@ -233,10 +307,12 @@ export class Insights {
     return {
       key: signingKey(master, w, row.version),
       url: origin + "/v1/events/" + w,
+      form: origin + "/v1/forms/" + w + "/" + formKey(master, w, row.version),
     };
   }
   // Plays the website server for the local demo, through the same signature check.
   @Post("demo")
+  @Returns(reply.event)
   @JsonBody(z.union([siteEvent, z.strictObject({ event: siteEvent, signup })]))
   @HttpCode(200)
   async demo(
@@ -291,9 +367,58 @@ type Pending = {
   sealed: string | null;
   notice?: string;
 };
+const saved = z.object({
+  w: z.uuid(),
+  simulated: z.boolean(),
+  verifier: z.string(),
+});
+const finished = providerReturn("gsc:state:", async (actor, raw, code) => {
+  const { w, simulated, verifier } = saved.parse(raw);
+  const sites = await owned(actor, w, async (tx) => {
+    await audit(tx, actor, w, "search_callback");
+    return tx.sites.findMany({
+      where: { workspace_id: w, verified_at: { not: null } },
+    });
+  });
+  const k = picker(w, actor);
+  let pending: Pending = { simulated, options: [], sealed: null };
+  try {
+    if (!code)
+      throw new SearchError("revoked", "Google access was not allowed.");
+    if (simulated ? !demo || code !== "demo" : !configured(w))
+      throw new SearchError("revoked", "Invalid provider configuration.");
+    const grant = simulated
+      ? { refresh: null, properties: demoProperties }
+      : await exchange(code, callback, verifier);
+    pending.options = grant.properties.filter((p) =>
+      sites.some((s) => covers(p, s.url)),
+    );
+    if (!pending.options.length)
+      throw new SearchError(
+        "revoked",
+        "No property matches a verified website in this workspace.",
+      );
+    if (grant.refresh) pending.sealed = lock(grant.refresh, k, tokenKey());
+  } catch (e) {
+    pending = {
+      ...pending,
+      options: [],
+      notice:
+        e instanceof SearchError ? e.message : "Connection failed. Try again.",
+    };
+  }
+  await redis.set(k, JSON.stringify(pending), "EX", 300);
+  return {
+    workspace: w,
+    channel: "Search Console",
+    notice: pending.notice ?? "",
+    path: "/workspace/insights/" + w + "#setup",
+  };
+});
 @Controller("v1/google-search")
 export class GoogleSearch {
   @Post(":wid/start")
+  @Creates(reply.link)
   @JsonBody(startRequest)
   async start(
     @Req() req: Request,
@@ -314,6 +439,7 @@ export class GoogleSearch {
         verifier,
         owner: actor.id,
         session: actor.sessionId,
+        app: actor.app,
       }),
       "EX",
       600,
@@ -336,55 +462,14 @@ export class GoogleSearch {
     };
   }
   @Get("callback")
+  @BrowserReturn()
   @Header("Referrer-Policy", "no-referrer")
   @Header("Cache-Control", "no-store")
-  async callback(@Req() req: Request, @Res() res: Response) {
-    const actor = await principal(req);
-    const state = parse(z.string().regex(/^[a-f0-9]{64}$/), req.query.state);
-    const raw = await redis.getdel("gsc:state:" + state);
-    if (!raw) throw new BadRequestException("Expired or used OAuth state.");
-    const { w, owner, session, simulated, verifier } = JSON.parse(raw);
-    if (owner !== actor.id || session !== actor.sessionId)
-      throw new ForbiddenException();
-    const sites = await owned(actor, w, async (tx) => {
-      await audit(tx, actor, w, "search_callback");
-      return tx.sites.findMany({
-        where: { workspace_id: w, verified_at: { not: null } },
-      });
-    });
-    const k = picker(w, actor);
-    let pending: Pending = { simulated, options: [], sealed: null };
-    try {
-      if (req.query.error || typeof req.query.code !== "string")
-        throw new SearchError("revoked", "Google access was not allowed.");
-      if (simulated ? !demo || req.query.code !== "demo" : !configured(w))
-        throw new SearchError("revoked", "Invalid provider configuration.");
-      const grant = simulated
-        ? { refresh: null, properties: demoProperties }
-        : await exchange(req.query.code, callback, verifier);
-      pending.options = grant.properties.filter((p) =>
-        sites.some((s) => covers(p, s.url)),
-      );
-      if (!pending.options.length)
-        throw new SearchError(
-          "revoked",
-          "No property matches a verified website in this workspace.",
-        );
-      if (grant.refresh) pending.sealed = lock(grant.refresh, k, tokenKey());
-    } catch (e) {
-      pending = {
-        ...pending,
-        options: [],
-        notice:
-          e instanceof SearchError
-            ? e.message
-            : "Connection failed. Try again.",
-      };
-    }
-    await redis.set(k, JSON.stringify(pending), "EX", 300);
-    res.redirect(303, origin + "/workspace/insights/" + w + "#setup");
+  callback(@Req() req: Request, @Res() res: Response) {
+    return finished(req, res);
   }
   @Get(":wid")
+  @Returns(reply.search)
   @Header("Cache-Control", "private, no-store")
   async read(
     @Req() req: Request,
@@ -408,6 +493,7 @@ export class GoogleSearch {
     };
   }
   @Post(":wid")
+  @Creates(reply.changed)
   @JsonBody(changeRequest)
   async change(
     @Req() req: Request,

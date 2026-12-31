@@ -13,6 +13,8 @@ import { request } from "../../request";
 import { Loading, PageHead, Pill, stateName, when } from "../ui";
 type Bill = View & {
   sandbox: boolean;
+  // Customers pay on the page of the payment service.
+  online: boolean;
   automationExport: boolean;
   contact: string;
 };
@@ -29,15 +31,33 @@ export function BillingScreen({ id }: { id: string }) {
     [support, show] = useState(""),
     [busy, wait] = useState(false),
     [delay, hold] = useState(false);
+  const [returned, back] = useState(false);
   useEffect(() => {
     let mounted = true;
-    request<Bill>(path)
-      .then((r) => {
-        if (mounted) set(r);
-      })
-      .catch((e) => notify(e.message));
+    const load = () =>
+      request<Bill>(path)
+        .then((r) => {
+          if (mounted) set(r);
+          return r.subscribed;
+        })
+        .catch((e) => {
+          notify(e.message);
+          return false;
+        });
+    void load();
+    if (new URLSearchParams(location.search).get("paid") !== "1")
+      return () => {
+        mounted = false;
+      };
+    back(true);
+    // The signed confirmation can arrive a little later than the customer.
+    let left = 24;
+    const timer = setInterval(async () => {
+      if (--left <= 0 || (await load())) clearInterval(timer);
+    }, 5000);
     return () => {
       mounted = false;
+      clearInterval(timer);
     };
   }, [path]);
   if (!v)
@@ -83,13 +103,34 @@ export function BillingScreen({ id }: { id: string }) {
       wait(false);
     }
   }
+  async function leave(to: "checkout" | "portal", body: object = {}) {
+    wait(true);
+    notify("");
+    fail(false);
+    try {
+      const { url } = await request<{ url: string }>(path + "/" + to, body);
+      location.assign(url);
+    } catch (e) {
+      fail(true);
+      notify((e as Error).message);
+      wait(false);
+    }
+  }
   return (
     <main className="page">
       <PageHead title="Billing and usage">
         {sandbox
           ? "This is a local sandbox. Nothing here charges a real card."
-          : "Plans are billed by invoice. No card is stored here."}
+          : v.online
+            ? "You pay on the secure page of our payment partner Polar. No card is stored here."
+            : "Plans are billed by invoice. No card is stored here."}
       </PageHead>
+      {returned && !v.subscribed && (
+        <p className="banner pinned" role="status">
+          Waiting for the payment to be confirmed. The plan starts here by
+          itself, usually within a minute.
+        </p>
+      )}
       {message && (
         <p
           className={"banner pinned" + (failed ? " bad" : "")}
@@ -160,6 +201,15 @@ export function BillingScreen({ id }: { id: string }) {
                   Estimated costs reached the 10% threshold.
                 </p>
               )}
+            {v.online && s.plan !== "trial" && (
+              <Button
+                variant="outline"
+                className="justify-self-start"
+                onClick={() => leave("portal")}
+              >
+                Manage subscription
+              </Button>
+            )}
             {sandbox && !readonly && ["active", "grace"].includes(s.status) && (
               <Button
                 variant="danger"
@@ -174,7 +224,12 @@ export function BillingScreen({ id }: { id: string }) {
             <h2>Plans</h2>
             <p>
               14-day trial with 12 credits. Paid plans run for{" "}
-              {sandbox ? "30-day sandbox cycles" : "the period on the invoice"}.
+              {sandbox
+                ? "30-day sandbox cycles"
+                : v.online
+                  ? "one month and renew until you cancel"
+                  : "the period on the invoice"}
+              .
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
               {(["solo", "agency"] as const).map((plan) => (
@@ -206,7 +261,12 @@ export function BillingScreen({ id }: { id: string }) {
                         Preview {plan}
                       </Button>
                     )}
-                  {!sandbox && contact && (
+                  {v.online && !v.subscribed && (
+                    <Button onClick={() => leave("checkout", { plan })}>
+                      Choose {plan}
+                    </Button>
+                  )}
+                  {!sandbox && !v.online && contact && (
                     <a
                       className="btn-link"
                       href={
@@ -239,9 +299,11 @@ export function BillingScreen({ id }: { id: string }) {
             </div>
             {!sandbox && (
               <p className="hint">
-                {contact
-                  ? "Write to us, pay the invoice and the plan starts."
-                  : "Ask the company that gave you access to change the plan."}
+                {v.online
+                  ? "Change or cancel at any time under Manage subscription. Taxes are added on the payment page."
+                  : contact
+                    ? "Write to us, pay the invoice and the plan starts."
+                    : "Ask the company that gave you access to change the plan."}
               </p>
             )}
             {checkout && sandbox && (

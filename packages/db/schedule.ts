@@ -7,6 +7,7 @@ import {
   type Status,
 } from "../contracts/calendar";
 import type { Review } from "../contracts/review";
+import { channelName } from "../contracts/website";
 import { settings } from "../providers";
 import { demoSite } from "../providers/wordpress";
 import { currentApproval, Held, permalink } from "./delivery";
@@ -15,11 +16,14 @@ type Tx = Prisma.TransactionClient;
 export const planned = (r: Review) =>
   r.snapshot.item.date + "T" + r.snapshot.time;
 export const where = (r: Review) =>
-  r.snapshot.facebook?.name ?? r.snapshot.target?.site ?? "";
+  r.snapshot.facebook?.name ??
+  r.snapshot.channel?.name ??
+  r.snapshot.target?.site ??
+  "";
 // The login for the shared staging site is never stored, so it cannot run unattended.
 export const deliverable = (r: Review) => {
-  const { facebook, target } = r.snapshot;
-  if (facebook) return true;
+  const { facebook, channel, target } = r.snapshot;
+  if (facebook || channel) return true;
   if (!target || !r.delivery?.remote) return false;
   return target.site === demoSite
     ? settings().DEMO_ENABLED
@@ -44,7 +48,7 @@ export async function place(
 ) {
   if (!deliverable(r))
     throw new Held(
-      "Schedule an approved Facebook post, or a WordPress article after its draft exists.",
+      "Schedule an approved post for a connected account, or an article after its website draft exists.",
     );
   if (r.delivery && !["paused", "draft"].includes(r.delivery.status))
     throw new Held("Already attempted. Check the review.");
@@ -68,7 +72,7 @@ export async function place(
   if (close)
     throw new Held(
       "Another " +
-        item.channel +
+        channelName(item.channel) +
         " post is within 15 minutes, at " +
         close.local.replace("T", " ") +
         ".",
@@ -81,7 +85,7 @@ export async function place(
         : "waiting_dependency";
   const reason = {
     waiting_approval: "The reviewer must confirm this new time.",
-    waiting_dependency: "Waiting for the linked WordPress article.",
+    waiting_dependency: "Waiting for the linked website article.",
   }[status as string];
   const prior = await tx.publications.findUnique({
     where: { workspace_id_review_id: { workspace_id, review_id: r.id } },

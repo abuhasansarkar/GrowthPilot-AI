@@ -37,6 +37,23 @@ x-delivery: &delivery
   GSC_TOKEN_KEY: ${GSC_TOKEN_KEY:-}
   GSC_LIVE: ${GSC_LIVE:-false}
   GSC_TEST_WORKSPACE: ${GSC_TEST_WORKSPACE:-}
+  # The worker renews access, so it needs the apps as well.
+  META_APP_ID: ${META_APP_ID:-}
+  META_APP_SECRET: ${META_APP_SECRET:-}
+  LINKEDIN_CLIENT_ID: ${LINKEDIN_CLIENT_ID:-}
+  LINKEDIN_CLIENT_SECRET: ${LINKEDIN_CLIENT_SECRET:-}
+  THREADS_APP_ID: ${THREADS_APP_ID:-}
+  THREADS_APP_SECRET: ${THREADS_APP_SECRET:-}
+  PINTEREST_APP_ID: ${PINTEREST_APP_ID:-}
+  PINTEREST_APP_SECRET: ${PINTEREST_APP_SECRET:-}
+  INSTAGRAM_LIVE: ${INSTAGRAM_LIVE:-false}
+  LINKEDIN_LIVE: ${LINKEDIN_LIVE:-false}
+  GOOGLE_BUSINESS_LIVE: ${GOOGLE_BUSINESS_LIVE:-false}
+  THREADS_LIVE: ${THREADS_LIVE:-false}
+  PINTEREST_LIVE: ${PINTEREST_LIVE:-false}
+  CHANNEL_TEST_WORKSPACE: ${CHANNEL_TEST_WORKSPACE:-}
+  PUSH_LIVE: ${PUSH_LIVE:-false}
+  EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
 x-admin: &admin
   MIGRATION_DATABASE_URL: postgresql://gp_admin:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-growthpilot}
 services:
@@ -72,6 +89,12 @@ services:
       APP_ENV: ${APP_ENV:-production}
       API_URL: http://api:4000
       META_LIVE: ${META_LIVE:-false}
+      INSTAGRAM_LIVE: ${INSTAGRAM_LIVE:-false}
+      LINKEDIN_LIVE: ${LINKEDIN_LIVE:-false}
+      GOOGLE_BUSINESS_LIVE: ${GOOGLE_BUSINESS_LIVE:-false}
+      THREADS_LIVE: ${THREADS_LIVE:-false}
+      PINTEREST_LIVE: ${PINTEREST_LIVE:-false}
+      BILLING_LIVE: ${BILLING_LIVE:-false}
       SIGNUP_MODE: ${SIGNUP_MODE:-invite}
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
       LEGAL_NAME: ${LEGAL_NAME:-}
@@ -99,12 +122,24 @@ services:
       SIGNUP_MODE: ${SIGNUP_MODE:-invite}
       SIGNUP_EMAILS: ${SIGNUP_EMAILS:-}
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
-      META_APP_ID: ${META_APP_ID:-}
-      META_APP_SECRET: ${META_APP_SECRET:-}
+      BILLING_LIVE: ${BILLING_LIVE:-false}
+      POLAR_ACCESS_TOKEN: ${POLAR_ACCESS_TOKEN:-}
+      POLAR_WEBHOOK_SECRET: ${POLAR_WEBHOOK_SECRET:-}
+      POLAR_PRODUCT_SOLO: ${POLAR_PRODUCT_SOLO:-}
+      POLAR_PRODUCT_AGENCY: ${POLAR_PRODUCT_AGENCY:-}
+      POLAR_SANDBOX: ${POLAR_SANDBOX:-false}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       MARKETING_AI_LIVE: ${MARKETING_AI_LIVE:-false}
       PLANNER_LIVE: ${PLANNER_LIVE:-false}
       AI_DAILY_CENTS: ${AI_DAILY_CENTS:-0}
+      APP_SCHEME: ${APP_SCHEME:-growthpilot}
+      APP_MIN_IOS: ${APP_MIN_IOS:-}
+      APP_MIN_ANDROID: ${APP_MIN_ANDROID:-}
+      APP_STORE_URL: ${APP_STORE_URL:-}
+      PLAY_STORE_URL: ${PLAY_STORE_URL:-}
+      IOS_APP_ID: ${IOS_APP_ID:-}
+      ANDROID_PACKAGE: ${ANDROID_PACKAGE:-}
+      ANDROID_CERT_SHA256: ${ANDROID_CERT_SHA256:-}
       WP_STAGING_ORIGIN: ${WP_STAGING_ORIGIN:-}
       WP_STAGING_WORKSPACE: ${WP_STAGING_WORKSPACE:-}
       WP_STAGING_WRITES: ${WP_STAGING_WRITES:-false}
@@ -131,8 +166,8 @@ services:
       <<: *delivery
       WP_STAGING_ORIGIN: ${WP_STAGING_ORIGIN:-}
     volumes: ["./control:/app/.local:ro"]
-    # A post that is being sent may take up to a minute to finish.
-    stop_grace_period: 70s
+    # Instagram and Threads prepare a post for up to two minutes before it goes out.
+    stop_grace_period: 150s
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }

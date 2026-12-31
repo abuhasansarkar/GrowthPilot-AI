@@ -1,14 +1,21 @@
 import type { Prisma } from "@prisma/client";
 import { settings } from "../providers";
+import { openSite, type Cms } from "../providers/cms";
 import { lock, tokenKeys, unlock } from "../providers/keys";
-import { transport, type Transport } from "../providers/wordpress";
 import type { Catalog, Target } from "../contracts/review";
+import {
+  logins,
+  platformName,
+  platforms,
+  type Logins,
+  type Platform,
+} from "../contracts/website";
 import { Held } from "./held";
 type Tx = Prisma.TransactionClient;
-type Login = { user: string; password: string };
+// The name is from the time when WordPress was the only platform.
 const context = (w: string, site: string) => "wp:" + w + ":" + site;
-export const revoked = "Reconnect WordPress";
-// Workspaces can keep a WordPress login only where a key can protect it.
+export const reconnect = (p?: Platform) => "Reconnect " + platformName(p);
+// Workspaces can keep a website login only where a key can protect it.
 export const siteReady = () =>
   !settings().DEMO_ENABLED && !!tokenKeys("TOKEN_KEY").length;
 export async function ownSites(tx: Tx, workspace_id: string) {
@@ -25,7 +32,7 @@ export async function saveSite(
   workspace_id: string,
   actor: string,
   catalog: Catalog,
-  login: Login,
+  login: Logins[Platform],
 ) {
   const data = {
     actor,
@@ -60,14 +67,13 @@ export async function siteState(tx: Tx, workspace_id: string) {
   const row = siteReady()
     ? await tx.wordpress_connections.findUnique({ where: { workspace_id } })
     : null;
-  return row
+  const catalog = row?.catalog as unknown as Catalog | undefined;
+  return row && catalog
     ? {
+        platform: catalog.platform ?? ("wordpress" as const),
         site: row.site,
         health: row.health,
-        catalog:
-          row.secret && row.health === "Healthy"
-            ? (row.catalog as unknown as Catalog)
-            : null,
+        catalog: row.secret && row.health === "Healthy" ? catalog : null,
       }
     : null;
 }
@@ -76,32 +82,42 @@ export async function siteTarget(
   tx: Tx,
   workspace_id: string,
 ): Promise<Target | null> {
-  const { catalog } = (await siteState(tx, workspace_id)) ?? {};
-  return catalog
-    ? { site: catalog.site, author: catalog.author, category: null, tag: null }
+  const { catalog, platform } = (await siteState(tx, workspace_id)) ?? {};
+  return catalog && platform
+    ? {
+        ...(catalog.platform ? { platform } : {}),
+        site: catalog.site,
+        author: catalog.author,
+        category: platforms[platform].required
+          ? (catalog.categories[0] ?? null)
+          : null,
+        tag: null,
+      }
     : null;
 }
-export async function siteTransport(
+export async function siteCms(
   tx: Tx,
   workspace_id: string,
   actor: string,
   target: Target,
-): Promise<Transport> {
+): Promise<Cms> {
   if (!settings().LIVE_PUBLISH_ENABLED)
     throw new Held("Publishing is turned off on this server.");
   const row = siteReady()
     ? await tx.wordpress_connections.findUnique({ where: { workspace_id } })
     : null;
+  const platform = target.platform ?? "wordpress";
   if (!row?.secret || row.actor !== actor || row.health !== "Healthy")
-    throw new Held("Reconnect WordPress in Channels.");
-  if (row.site !== target.site)
+    throw new Held(reconnect(platform) + " in Channels.");
+  if (
+    row.site !== target.site ||
+    ((row.catalog as unknown as Catalog).platform ?? "wordpress") !== platform
+  )
     throw new Held("The approved site differs from the connected one.");
   if (!(await ownSites(tx, workspace_id)).includes(row.site))
     throw new Held("Verify the website again in Brand Hub.");
-  const login = unlock<Login>(
-    row.secret,
-    context(workspace_id, row.site),
-    tokenKeys("TOKEN_KEY"),
+  const login = logins[platform].parse(
+    unlock(row.secret, context(workspace_id, row.site), tokenKeys("TOKEN_KEY")),
   );
-  return transport(row.site, { mode: "site", ...login });
+  return openSite(platform, row.site, login).cms;
 }

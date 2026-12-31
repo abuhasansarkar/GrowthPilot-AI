@@ -1,4 +1,5 @@
 "use client";
+import { channelName } from "../../../../../packages/contracts/website";
 import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { opportunities } from "../../../../../packages/contracts/research";
@@ -312,7 +313,9 @@ export function InsightsScreen({ wid }: { wid: string }) {
                 >
                   <option value="">All channels</option>
                   {channelsTracked.map((c) => (
-                    <option key={c}>{c}</option>
+                    <option key={c} value={c}>
+                      {channelName(c)}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -512,7 +515,7 @@ export function InsightsScreen({ wid }: { wid: string }) {
                             <div className="min-w-0 flex-1 basis-60">
                               <h3>{l.title}</h3>
                               <small className="meta">
-                                {l.channel}, {readable(l.campaign)}
+                                {channelName(l.channel)}, {readable(l.campaign)}
                               </small>
                             </div>
                             <Pill tone={l.published ? "good" : "plain"}>

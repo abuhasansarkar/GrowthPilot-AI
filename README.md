@@ -20,7 +20,7 @@ Use **pnpm run setup** because bare pnpm setup invokes pnpm's own environment in
 
 Open [workspace](http://127.0.0.1:3000), [liveness](http://127.0.0.1:4000/health), [readiness](http://127.0.0.1:4000/ready) and [Swagger](http://127.0.0.1:4000/docs). Run `pnpm smoke` in another terminal. For a compiled preview use `node infra/start.mjs --preview` after build. Run one copy at a time: the start command stops when port 3000 or 4000 is already in use. Stop the foreground processes with Ctrl+C. `docker compose stop` keeps both volumes. Restart with `docker compose up -d --wait`.
 
-See [status](docs/status.md), [testing](docs/testing.md), [provider limits](docs/providers.md), [architecture](docs/architecture.md), [database](docs/database.md) and [API](docs/api.md).
+See [status](docs/status.md), [testing](docs/testing.md), [provider limits](docs/providers.md), [architecture](docs/architecture.md), [database](docs/database.md), [API](docs/api.md) and [phone app](docs/MOBILE.md).
 
 ## Production
 

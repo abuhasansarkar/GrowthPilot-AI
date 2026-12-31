@@ -1,4 +1,5 @@
 "use client";
+import { channelName } from "../../../../../packages/contracts/website";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { ArrowRight, Download, Undo2, WandSparkles } from "lucide-react";
@@ -248,7 +249,7 @@ export function Editor({ wid, cid }: { wid: string; cid: string }) {
                   <ChannelIcon name={v.channel} />
                   <span>
                     <b>
-                      {v.channel}, {when(v.date)}
+                      {channelName(v.channel)}, {when(v.date)}
                     </b>
                     <small className="line-clamp-2">{v.title}</small>
                   </span>
@@ -284,7 +285,7 @@ export function Editor({ wid, cid }: { wid: string; cid: string }) {
               <section className="card stack">
                 <h2>
                   <ChannelIcon name={item.channel} />
-                  {item.channel} draft
+                  {channelName(item.channel)} draft
                 </h2>
                 <label>
                   Title
@@ -456,7 +457,7 @@ export function Editor({ wid, cid }: { wid: string; cid: string }) {
                     </span>
                     <div>
                       <b>{data.name}</b>
-                      <small>{item.channel}</small>
+                      <small>{channelName(item.channel)}</small>
                     </div>
                   </header>
                   {item.channel === "WordPress" ? (

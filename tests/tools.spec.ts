@@ -85,7 +85,7 @@ test("ideas, command bar, filters, profile, activity log and leaving", async ({
     for (const day of ["Monday", "Friday"])
       await p.getByLabel(day, { exact: true }).check();
     await button(p, "Compile plan").click();
-    await expect(p.getByLabel("WordPress date")).toHaveValue("2030-01-07");
+    await expect(p.getByLabel("Website date")).toHaveValue("2030-01-07");
     const dates = await p.locator(".week-item input[type=date]").all();
     for (const input of dates)
       expect([1, 5]).toContain(new Date(await input.inputValue()).getUTCDay());

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { Button } from "../../../../packages/ui/components/button";
 import { request } from "../request";
+import { Devices } from "./devices";
 import { Pill } from "./ui";
 export function Security({ mfa, google }: { mfa: boolean; google: boolean }) {
   const [setup, setSetup] = useState<{
@@ -11,7 +12,6 @@ export function Security({ mfa, google }: { mfa: boolean; google: boolean }) {
       secret: string;
       codes: string[];
     }>(),
-    [info, setInfo] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   return (
@@ -133,34 +133,12 @@ export function Security({ mfa, google }: { mfa: boolean; google: boolean }) {
           </div>
         </form>
       )}
-      <div className="more stack tight">
-        <h3>Other devices</h3>
-        <p>Lost a device or used a shared computer? End every other session.</p>
-        <Button
-          variant="outline"
-          className="justify-self-start"
-          onClick={async () => {
-            try {
-              await request("/api/auth/revoke-other-sessions", {});
-              setInfo("Other sessions revoked.");
-            } catch (e) {
-              setError((e as Error).message);
-            }
-          }}
-        >
-          Sign out other sessions
-        </Button>
-      </div>
-      {info && (
-        <p role="status" className="banner">
-          {info}
-        </p>
-      )}
       {error && (
         <p role="alert" className="banner bad">
           {error}
         </p>
       )}
+      <Devices />
     </section>
   );
 }

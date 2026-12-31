@@ -1,11 +1,14 @@
-import { JsonBody, inputSchema } from "./api-body";
-import { ApiBody } from "@nestjs/swagger";
+import * as reply from "../../packages/contracts/publishing-responses";
+import { JsonBody, inputSchema, Returns, FileReply, Creates } from "./api-body";
+
+import { ApiBody, ApiQuery } from "@nestjs/swagger";
 
 import {
   Controller,
   Get,
   Post,
   Param,
+  Query,
   Body,
   Req,
   Header,
@@ -19,6 +22,7 @@ import type { Request } from "express";
 import { simulate, profile } from "./social-demo";
 import {
   boundNetwork,
+  networkFor,
   networkIds,
   networks,
   type Network,
@@ -34,7 +38,36 @@ import {
   graphic,
   Held,
   preparePage,
+  unopened,
 } from "../../packages/db/delivery";
+import {
+  channelAccounts,
+  channelStates,
+  openChannel,
+} from "../../packages/db/channels";
+import {
+  channelProblem,
+  channelSend,
+  type ChannelIdentity,
+} from "../../packages/contracts/channels";
+import { withNotice } from "./channels";
+import { channels } from "../../packages/providers/channels";
+import {
+  openSite,
+  reason as why,
+  wordpressCms,
+} from "../../packages/providers/cms";
+import { opens } from "../../packages/providers/cms/base";
+import { mediaLink } from "../../packages/providers/media";
+import { smaller } from "../../packages/providers/photo";
+import {
+  logins,
+  platformName,
+  platforms,
+  websiteInput,
+  type Logins,
+  type Platform,
+} from "../../packages/contracts/website";
 import { reviewData } from "../../packages/db/planner";
 import { pending } from "../../packages/contracts/calendar";
 import {
@@ -55,14 +88,13 @@ import {
   stale,
   accepts,
   type Auth,
+  type Catalog,
   type Entry,
   type Review,
   type Delivery,
 } from "../../packages/contracts/review";
 import {
   catalog,
-  inspectPost,
-  deliver,
   denied,
   simulated,
   transport,
@@ -74,17 +106,18 @@ import {
 import {
   dropSite,
   ownSites,
-  revoked,
+  reconnect,
   saveSite,
+  siteCms,
   siteReady,
   siteState,
   siteTarget,
-  siteTransport,
 } from "../../packages/db/wordpress";
 import { limits } from "./limits";
 import { pack } from "../../packages/contracts/studio";
 import type { Snapshot } from "../../packages/contracts/planner";
 type Tx = Prisma.TransactionClient;
+const widths = ["320", "640", "1080"] as const;
 async function conflict<T>(run: () => Promise<T>) {
   try {
     return await run();
@@ -137,6 +170,39 @@ async function unscheduled(tx: Tx, workspace_id: string, review_id: string) {
       "This item is scheduled. Cancel its schedule before sending manually.",
     );
 }
+// Reads the site with the new login before anything is saved.
+async function connectSite(
+  actor: Awaited<ReturnType<typeof principal>>,
+  id: string,
+  platform: Platform,
+  site: string,
+  login: Logins[Platform],
+): Promise<Catalog> {
+  await scoped(actor, id, async (tx) => {
+    if ((await member(tx, actor, id)).role !== "owner")
+      throw new ForbiddenException();
+    if (!siteReady())
+      throw new ForbiddenException("This server cannot keep logins yet.");
+    if (!(await ownSites(tx, id)).includes(site))
+      throw new ForbiddenException("Verify this website in Brand Hub first.");
+  });
+  await limits("wp:" + actor.id);
+  let found: Catalog;
+  try {
+    found = await openSite(platform, site, login).catalog();
+  } catch (e) {
+    throw new BadRequestException(
+      platform === "wordpress" ? explain(e) : why(platformName(platform), e),
+    );
+  }
+  await scoped(actor, id, async (tx) => {
+    if ((await member(tx, actor, id)).role !== "owner")
+      throw new ForbiddenException();
+    await saveSite(tx, id, actor.id, found, login);
+    await audit(tx, actor, id, platform + "_connect", new URL(site).hostname);
+  });
+  return found;
+}
 const verifyFacebookRequest = z.strictObject({
   id: z.uuid(),
   version: z.int().positive(),
@@ -160,6 +226,7 @@ const inspectRequest = z.strictObject({
 @Controller("v1/workspaces/:wid/reviews")
 export class Reviews {
   @Get()
+  @Returns(reply.reviews)
   @Header("Cache-Control", "private, no-store")
   async read(@Req() req: Request, @Param("wid") id: string) {
     const actor = await principal(req);
@@ -195,6 +262,11 @@ export class Reviews {
                 sites: await ownSites(tx, id),
                 connection: await siteState(tx, id),
               },
+              channels: await withNotice(
+                id,
+                actor,
+                await channelStates(tx, id, actor.id),
+              ),
             }
           : {}),
         rows: (
@@ -208,22 +280,39 @@ export class Reviews {
     });
   }
   @Get(":rid/image")
+  @FileReply(["image/png", "image/jpeg"], 200)
+  @ApiQuery({
+    name: "width",
+    enum: widths,
+    required: false,
+    description: "A smaller JPEG for a phone. Without it, the full PNG.",
+  })
   @Header("Cache-Control", "private, no-store")
   async image(
     @Req() req: Request,
     @Param("wid") id: string,
     @Param("rid") rid: string,
+    @Query() query: unknown,
   ) {
     const actor = await principal(req);
+    const { width } = parse(
+      z.strictObject({ width: z.enum(widths).optional() }),
+      query,
+    );
     return scoped(actor, id, async (tx) => {
       await member(tx, actor, id);
       const r = await getRow(tx, id, parse(z.uuid(), rid));
       const png = await conflict(() => graphic(tx, id, r));
       if (!png) throw new NotFoundException();
-      return new StreamableFile(png, { type: "image/png" });
+      return width
+        ? new StreamableFile(await smaller(png, Number(width)), {
+            type: "image/jpeg",
+          })
+        : new StreamableFile(png, { type: "image/png" });
     });
   }
   @Post(networkIds.flatMap((n) => [n, n + "/revoke"]))
+  @Creates(reply.message)
   @ApiBody({
     description:
       "Use the matching network action. Revocation paths require the revoke action.",
@@ -256,6 +345,7 @@ export class Reviews {
     });
   }
   @Post("connect")
+  @Creates(reply.catalog)
   @JsonBody(connectInput)
   async connect(
     @Req() req: Request,
@@ -264,42 +354,56 @@ export class Reviews {
   ) {
     const actor = await principal(req),
       { site: wanted, ...a } = parse(connectInput, raw);
-    const own = await scoped(actor, id, async (tx) => {
+    await scoped(actor, id, async (tx) => {
       if ((await member(tx, actor, id)).role !== "owner")
         throw new ForbiddenException();
-      return ownSites(tx, id);
     });
-    if (a.mode === "site") {
-      if (!siteReady())
-        throw new ForbiddenException("This server cannot keep logins yet.");
-      if (!wanted || !own.includes(wanted))
-        throw new ForbiddenException("Verify this website in Brand Hub first.");
-      await limits("wp:" + actor.id);
-    }
-    const site = a.mode === "site" ? wanted! : destination(id, a);
-    let found;
+    if (a.mode === "site")
+      return connectSite(
+        actor,
+        id,
+        "wordpress",
+        wanted ?? "",
+        parse(logins.wordpress, { user: a.user, password: a.password }),
+      );
+    const site = destination(id, a);
     try {
-      found = await catalog(
+      return await catalog(
         site,
         a.mode === "demo" ? simulated() : transport(site, a),
       );
     } catch (e) {
       throw new BadRequestException(explain(e));
     }
-    if (a.mode === "site")
-      await scoped(actor, id, async (tx) => {
-        if ((await member(tx, actor, id)).role !== "owner")
-          throw new ForbiddenException();
-        await saveSite(tx, id, actor.id, found, {
-          user: a.user,
-          password: a.password,
-        });
-        await audit(tx, actor, id, "wordpress_connect", new URL(site).hostname);
-      });
-    return found;
   }
-  // Deletes the saved login here. The Application Password stays in WordPress.
+  // The same step for every website platform.
+  @Post("website/connect")
+  @Creates(reply.catalog)
+  @JsonBody(websiteInput)
+  async website(
+    @Req() req: Request,
+    @Param("wid") id: string,
+    @Body() raw: unknown,
+  ) {
+    const actor = await principal(req),
+      { platform, site, login } = parse(websiteInput, raw);
+    const checked = logins[platform].safeParse(login);
+    if (!checked.success) {
+      const issue = checked.error.issues[0]!;
+      const field = platforms[platform].fields.find(
+        (f) => f.name === issue.path[0],
+      );
+      throw new BadRequestException(
+        issue.code === "invalid_format"
+          ? issue.message
+          : "Check this field: " + (field?.label ?? "login") + ".",
+      );
+    }
+    return connectSite(actor, id, platform, site, checked.data);
+  }
+  // Deletes the saved login here. The key itself stays valid on the platform.
   @Post("wordpress/disconnect")
+  @Creates(reply.changed)
   async disconnect(@Req() req: Request, @Param("wid") id: string) {
     const actor = await principal(req);
     return scoped(actor, id, async (tx) => {
@@ -311,6 +415,7 @@ export class Reviews {
     });
   }
   @Post("submit")
+  @Creates(reply.saved)
   @JsonBody(submit)
   async start(
     @Req() req: Request,
@@ -321,10 +426,14 @@ export class Reviews {
       input = parse(submit, raw);
     await scoped(actor, workspace_id, (tx) => member(tx, actor, workspace_id));
     // Editors propose to the connected Page. Only the owner can deliver to it.
-    const { page, own } = await asOwner(workspace_id, async (tx, owner) => ({
-      page: await connected(tx, workspace_id, owner.id),
-      own: await siteTarget(tx, workspace_id),
-    }));
+    const { page, own, accounts } = await asOwner(
+      workspace_id,
+      async (tx, owner) => ({
+        page: await connected(tx, workspace_id, owner.id),
+        own: await siteTarget(tx, workspace_id),
+        accounts: await channelAccounts(tx, workspace_id, owner.id),
+      }),
+    );
     return scoped(actor, workspace_id, async (tx) => {
       const m = await member(tx, actor, workspace_id);
       if (
@@ -389,7 +498,10 @@ export class Reviews {
           !target.site ||
           !(
             target.site === staging(workspace_id) ||
-            target.site === own?.site ||
+            (target.site === own?.site &&
+              target.platform === own?.platform &&
+              (!platforms[target.platform ?? "wordpress"].required ||
+                target.category)) ||
             (target.site === demoSite && settings().DEMO_ENABLED)
           ))
       )
@@ -417,11 +529,30 @@ export class Reviews {
           page?.simulated || !new URL(item.cta).hostname.endsWith(".test")
             ? (page ?? undefined)
             : undefined;
-      let article = facebook ? last?.snapshot.article : undefined;
+      const live = networkFor(item.channel);
+      const account = live && accounts[live];
+      let channel: ChannelIdentity | undefined;
+      if (input.channel) {
+        if (
+          m.role !== "owner" ||
+          input.channel.network !== live ||
+          input.channel.id !== account?.id
+        )
+          throw new ConflictException(
+            "Select the connected " + item.channel + " account.",
+          );
+        if (new URL(item.cta).hostname.endsWith(".test"))
+          throw new ConflictException(
+            "Use a verified public CTA for live delivery.",
+          );
+        channel = account;
+      }
+      if (m.role === "editor") channel = account;
+      let article = facebook || channel ? last?.snapshot.article : undefined;
       if (input.article !== undefined) {
         const linked = pack.parse(version.snapshot).items[input.article];
-        if (!facebook || linked?.channel !== "WordPress")
-          throw new BadRequestException("Choose a WordPress article to link.");
+        if ((!facebook && !channel) || linked?.channel !== "WordPress")
+          throw new BadRequestException("Choose a website article to link.");
         article = { slot: input.article, title: linked.title };
       }
       const demo = boundNetwork(input);
@@ -447,10 +578,13 @@ export class Reviews {
         pinterest: input.pinterest,
         target,
         facebook,
+        channel,
         article,
       });
       const problem = demo && networks[demo].problem(snapshot.item);
       if (problem) throw new BadRequestException(problem);
+      if (input.channel && !snapshot.channel)
+        throw new BadRequestException(channelProblem(snapshot.item));
       const key = { ...where, revision: version.revision, slot: input.slot };
       if (await tx.reviews.findFirst({ where: key }))
         throw new ConflictException(
@@ -469,6 +603,7 @@ export class Reviews {
     });
   }
   @Post("facebook/verify")
+  @Creates(reply.receipt)
   @JsonBody(verifyFacebookRequest)
   async verifyFacebook(
     @Req() req: Request,
@@ -533,7 +668,82 @@ export class Reviews {
       return verified;
     });
   }
+  // Reads the published post again. It never changes or repeats it.
+  @Post("channel/verify")
+  @Creates(reply.verifiedPost)
+  @JsonBody(channelSend)
+  async verifyChannel(
+    @Req() req: Request,
+    @Param("wid") id: string,
+    @Body() raw: unknown,
+  ) {
+    const actor = await principal(req),
+      input = parse(channelSend, raw);
+    const load = async (tx: Tx) => {
+      if ((await member(tx, actor, id)).role !== "owner" || frozen(id))
+        throw new ForbiddenException();
+      const r = await getRow(tx, id, input.id),
+        { channel } = r.snapshot,
+        receipt = r.delivery?.receipt;
+      if (
+        !channel ||
+        !receipt ||
+        r.version !== input.version ||
+        r.delivery?.status !== "published"
+      )
+        throw new ConflictException(
+          "Refresh and choose a published post with a receipt.",
+        );
+      const access = await conflict(() =>
+        openChannel(tx, id, actor.id, channel, false),
+      );
+      return { r, channel, receipt, ...access };
+    };
+    const { channel, receipt, grant, account } = await scoped(actor, id, load);
+    const name = networks[channel.network].channel;
+    const found = await channels[channel.network]
+      .look(grant, account, receipt.remoteId)
+      .catch((e: unknown) => {
+        throw new ConflictException(
+          e instanceof FacebookError && !e.message.startsWith("Unknown")
+            ? e.message
+            : name + " could not be read. Your receipt is unchanged.",
+        );
+      });
+    if (!found)
+      throw new ConflictException(
+        name + " no longer shows this post. Your receipt is unchanged.",
+      );
+    return scoped(actor, id, async (tx) => {
+      const { r } = await load(tx);
+      const verified = {
+        ...receipt,
+        state: found.state,
+        permalink: found.permalink ?? receipt.permalink,
+        checkedAt: new Date().toISOString(),
+      };
+      await tx.reviews.update({
+        where: { id: r.id },
+        data: {
+          delivery: { ...r.delivery!, receipt: verified },
+          version: { increment: 1 },
+          updated_at: new Date(),
+          history: [
+            ...r.history,
+            event(actor.id, "channel_receipt_checked", verified.remoteId),
+          ],
+        },
+      });
+      await tx.publications.updateMany({
+        where: { workspace_id: id, review_id: r.id, status: "confirmed" },
+        data: { receipt: verified },
+      });
+      await audit(tx, actor, id, "channel_receipt_checked", r.id);
+      return verified;
+    });
+  }
   @Post("facebook")
+  @Creates(reply.deliveryResult)
   @JsonBody(facebookRequest)
   async facebook(
     @Req() req: Request,
@@ -569,8 +779,9 @@ export class Reviews {
       const ready = await conflict(() => preparePage(tx, id, actor.id, r));
       if (!ready)
         throw new ConflictException(
-          "The linked WordPress article is not published yet.",
+          "The linked website article is not published yet.",
         );
+      const first = await unopened(tx, id, r);
       await tx.reviews.update({
         where: { id: r.id },
         data: {
@@ -580,11 +791,15 @@ export class Reviews {
           history: [...r.history, event(actor.id, "facebook_send")],
         },
       });
-      return ready;
+      return { ...ready, first };
     });
     if (job.receipt) return job.receipt;
     let delivery: Delivery;
     try {
+      if (job.first && !(await opens(job.first)))
+        throw new FacebookError(
+          "The linked article does not open for visitors yet",
+        );
       const receipt = await sendPage(
         job.account!,
         job.facebook!,
@@ -626,6 +841,7 @@ export class Reviews {
     return delivery.receipt ?? { reason: delivery.reason };
   }
   @Post("batch")
+  @Creates(reply.changed)
   @JsonBody(approveAllRequest)
   async approveAll(
     @Req() req: Request,
@@ -665,6 +881,7 @@ export class Reviews {
     });
   }
   @Post("wordpress/inspect")
+  @Creates(reply.inspection)
   @JsonBody(inspectRequest)
   async inspect(
     @Req() req: Request,
@@ -686,30 +903,33 @@ export class Reviews {
         !["conflict", "uncertain"].includes(row.delivery?.status ?? "")
       )
         throw new ConflictException(
-          "Select an unresolved WordPress post with a saved ID. Refresh the queue.",
+          "Select an unresolved article with a saved ID. Refresh the queue.",
         );
       const a = input.auth;
       if (a.mode !== "site" && target.site !== destination(id, a))
         throw new ForbiddenException("Destination mismatch.");
       if (a.mode === "site" && target.site === demoSite)
         throw new ForbiddenException();
-      const call =
+      const cms =
         a.mode === "site"
-          ? await conflict(() => siteTransport(tx, id, actor.id, target))
-          : a.mode === "demo"
-            ? simulated(row.snapshot.item, target, remote)
-            : transport(target.site, a);
-      return { row, target, remote, call };
+          ? await conflict(() => siteCms(tx, id, actor.id, target))
+          : wordpressCms(
+              a.mode === "demo"
+                ? simulated(row.snapshot.item, target, remote)
+                : transport(target.site, a),
+            );
+      return { row, target, remote, cms };
     };
-    const { row, target, remote, call } = await scoped(actor, id, load);
-    let checked: Awaited<ReturnType<typeof inspectPost>>;
+    const { row, target, remote, cms } = await scoped(actor, id, load);
+    const name = platformName(target.platform);
+    let checked: Awaited<ReturnType<typeof cms.inspect>>;
     try {
-      checked = await inspectPost(call, target, row.snapshot.item, remote);
+      checked = await cms.inspect(target, row.snapshot.item, remote);
     } catch (e) {
       throw new ConflictException(
         e instanceof WpError
           ? e.message
-          : "Could not verify this post. Check WordPress before proceeding.",
+          : "Could not verify this post. Check " + name + " before proceeding.",
       );
     }
     return scoped(actor, id, async (tx) => {
@@ -718,8 +938,10 @@ export class Reviews {
         throw new ConflictException("Review changed. Refresh the queue.");
       const live = checked.status === "published";
       const reason = live
-        ? "Verified the published WordPress post."
-        : "Verified the unchanged WordPress draft. Publishing still requires your approval.";
+        ? "Verified the published " + name + " post."
+        : "Verified the unchanged " +
+          name +
+          " draft. Publishing still requires your approval.";
       const action = live
         ? "wordpress_verified_published"
         : "wordpress_verified_draft";
@@ -764,6 +986,7 @@ export class Reviews {
     });
   }
   @Post("reconcile")
+  @Creates(reply.changed)
   @JsonBody(reconcile)
   async reconcile(
     @Req() req: Request,
@@ -788,7 +1011,8 @@ export class Reviews {
         (release
           ? !stale(r.delivery, r.updated_at)
           : !missing &&
-            (!r.snapshot.facebook || r.delivery?.status !== "uncertain"))
+            ((!r.snapshot.facebook && !r.snapshot.channel) ||
+              r.delivery?.status !== "uncertain"))
       )
         throw new ConflictException(
           "Delivery is still running or already reconciled. Refresh the queue.",
@@ -810,8 +1034,12 @@ export class Reviews {
             : {
                 status: "paused",
                 reason: missing
-                  ? "Owner confirmed there is no draft in WordPress."
-                  : "Owner confirmed the post is not on the Page.",
+                  ? "Owner confirmed there is no draft in " +
+                    platformName(r.snapshot.target?.platform) +
+                    "."
+                  : "Owner confirmed the post is not on the " +
+                    (r.snapshot.channel ? "account" : "Page") +
+                    ".",
               }),
       };
       await tx.reviews.update({
@@ -863,6 +1091,7 @@ export class Reviews {
     });
   }
   @Post()
+  @Creates(reply.changed)
   @JsonBody(decision)
   async act(
     @Req() req: Request,
@@ -910,7 +1139,7 @@ export class Reviews {
         if (site !== target.site || (saved && site === demoSite))
           throw new ForbiddenException("Destination mismatch.");
         const own = saved
-          ? await conflict(() => siteTransport(tx, id, actor.id, target))
+          ? await conflict(() => siteCms(tx, id, actor.id, target))
           : undefined;
         const blocked = input.auth.mode === "staging" && stagingBlock(op);
         if (blocked) throw new ForbiddenException(blocked);
@@ -948,7 +1177,12 @@ export class Reviews {
               id: { not: r.id },
               OR: [
                 { delivery: { path: ["status"], not: "paused" } },
-                { delivery: { path: ["remote", "id"], gt: 0 } },
+                {
+                  delivery: {
+                    path: ["remote", "link"],
+                    string_starts_with: "http",
+                  },
+                },
               ],
             },
           })
@@ -972,6 +1206,17 @@ export class Reviews {
           );
         const png =
           op === "draft" ? await conflict(() => graphic(tx, id, r)) : undefined;
+        // These platforms load the image themselves.
+        const url = png && own ? mediaLink(id, r) : null;
+        if (
+          png &&
+          !url &&
+          ["shopify", "webflow", "wix"].includes(target.platform ?? "")
+        )
+          throw new ConflictException(
+            platformName(target.platform) +
+              " loads the image from this server. That needs a public HTTPS address.",
+          );
         await tx.reviews.update({
           where: { id: r.id },
           data: { ...update, delivery: { ...r.delivery, status: "sending" } },
@@ -980,7 +1225,7 @@ export class Reviews {
           r,
           site,
           remote,
-          png,
+          picture: png && { png, url: url ?? "" },
           a: input.auth,
           target,
           own,
@@ -1023,19 +1268,27 @@ export class Reviews {
       await audit(tx, actor, id, "review_" + op, r.id);
     });
     if (!task) return { ok: true };
-    const { r, site, remote, png, a, target, own } = task;
+    const { r, site, remote, picture, a, target, own } = task;
     let delivery: Delivery;
     try {
-      const call =
-        a.mode === "demo"
-          ? simulated(
-              r.snapshot.item,
-              target,
-              remote,
-              parseInt(r.id.slice(0, 7), 16) + 1,
-            )
-          : (own ?? transport(site, a));
-      const result = await deliver(call, target, r.snapshot.item, remote, png);
+      const cms =
+        own ??
+        wordpressCms(
+          a.mode === "demo"
+            ? simulated(
+                r.snapshot.item,
+                target,
+                remote,
+                parseInt(r.id.slice(0, 7), 16) + 1,
+              )
+            : transport(site, a),
+        );
+      const result = await cms.deliver(
+        target,
+        r.snapshot.item,
+        remote,
+        picture,
+      );
       delivery = { status: remote ? "published" : "draft", remote: result };
     } catch (e) {
       delivery = {
@@ -1044,11 +1297,14 @@ export class Reviews {
         reason:
           e instanceof WpError
             ? e.message
-            : "Unknown outcome. Inspect WordPress. Automatic retry blocked.",
+            : "Unknown outcome. Inspect " +
+              platformName(target.platform) +
+              ". Automatic retry blocked.",
       };
     }
     return scoped(actor, id, async (tx) => {
-      if (own && delivery.reason === denied) await dropSite(tx, id, revoked);
+      if (own && delivery.reason === denied)
+        await dropSite(tx, id, reconnect(target.platform));
       const current = await getRow(tx, id, r.id);
       await tx.reviews.update({
         where: { id: r.id },

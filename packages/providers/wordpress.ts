@@ -269,8 +269,9 @@ async function inspectContent(
     url.protocol !== new URL(target.site).protocol ||
     url.username ||
     url.password ||
-    (target.category && !verified.categories.includes(target.category.id)) ||
-    (target.tag && !verified.tags.includes(target.tag.id))
+    (target.category &&
+      !verified.categories.includes(Number(target.category.id))) ||
+    (target.tag && !verified.tags.includes(Number(target.tag.id)))
   )
     throw new WpError(
       "conflict",
@@ -400,8 +401,9 @@ export async function deliver(
     created.status !== "draft" ||
     created.slug !== item.slug ||
     created.featured_media !== media ||
-    (target.category && !created.categories.includes(target.category.id)) ||
-    (target.tag && !created.tags.includes(target.tag.id)) ||
+    (target.category &&
+      !created.categories.includes(Number(target.category.id))) ||
+    (target.tag && !created.tags.includes(Number(target.tag.id))) ||
     created.content.raw !== html(item) ||
     created.title.raw !== plain(item.title) ||
     created.excerpt.raw !== plain(item.excerpt)

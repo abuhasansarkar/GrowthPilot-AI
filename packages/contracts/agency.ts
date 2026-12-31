@@ -52,10 +52,13 @@ function following(after: number, time: string, timezone: string) {
 export function emailAt(p: Preferences, oldest: number, now: number) {
   if (p.mode === "off") return null;
   if (p.mode === "daily") return following(oldest, p.digest, p.timezone);
-  return inside(wall(now, p.timezone).slice(11), p.quiet_start, p.quiet_end)
+  return quietUntil(p, now);
+}
+// Now, or the end of the quiet hours this person chose.
+export const quietUntil = (p: Preferences, now: number) =>
+  inside(wall(now, p.timezone).slice(11), p.quiet_start, p.quiet_end)
     ? following(now, p.quiet_end, p.timezone)
     : now;
-}
 export function nextWeekly(
   weekday: number,
   time: string,
@@ -91,7 +94,7 @@ export function draftWindow<T extends { date: string }>(
     limited: fresh.length - due.length,
   };
 }
-const conditions = z.strictObject({
+export const conditions = z.strictObject({
   reviewLimit: z.int().min(1).max(100).nullable(),
   waitForChanges: z.boolean(),
   respectPause: z.boolean(),
@@ -238,6 +241,8 @@ export type AutomationData = {
 };
 export type Notice = {
   id: string;
+  // The item that a notice about a review opens.
+  review: string | null;
   kind: string;
   title: string;
   at: string;
@@ -247,6 +252,7 @@ export type Inbox = {
   role: string;
   unread: number;
   items: Notice[];
+  nextCursor: string | null;
   preferences: Preferences;
 };
 export const noticeText: Record<string, string> = {

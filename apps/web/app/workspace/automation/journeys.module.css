@@ -135,6 +135,27 @@
   gap: 16px;
   align-content: start;
 }
+.route {
+  border: 1px solid #caded8;
+  background: #f5faf8;
+  border-inline-start: 3px solid #11735e;
+  border-radius: 12px;
+  padding: 14px;
+  display: grid;
+  gap: 12px;
+}
+.route p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.choice {
+  background: #e5f6ef;
+  color: #135446;
+  border-radius: 8px;
+  padding: 8px 12px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 .side h3 {
   font-size: 22px;
 }

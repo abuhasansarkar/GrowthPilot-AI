@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import type { Pool } from "pg";
 import { day, type Brief } from "../packages/contracts/planner";
+import { blocks, type Item } from "../packages/contracts/studio";
 import { compile } from "../packages/providers/planner";
 import { createOTP } from "@better-auth/utils/otp";
 import { base32 } from "@better-auth/utils/base32";
@@ -19,25 +20,36 @@ export const headers = { origin };
 export const email = () => randomUUID() + "@example.test";
 export const button = (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true });
+// Sign-in is limited for each address, and all local tests share one address.
+export async function patient<T>(
+  run: () => Promise<T>,
+  limited: (result: T) => number | undefined,
+) {
+  for (let attempt = 0; ; attempt++) {
+    const result = await run(),
+      seconds = limited(result);
+    if (seconds === undefined || attempt === 3) return result;
+    await new Promise((resolve) =>
+      setTimeout(resolve, Math.min(12, seconds + 1) * 1000),
+    );
+  }
+}
+export const waiting = (r: {
+  status(): number;
+  headers(): Record<string, string>;
+}) =>
+  r.status() === 429 ? Number(r.headers()["retry-after"] || 10) : undefined;
 export async function submitAuth(p: Page, label: string, route: string) {
-  for (let attempt = 0; attempt < 2; attempt++) {
+  const response = await patient(async () => {
     const result = p.waitForResponse(
       (res) =>
         res.url().endsWith("/api/auth/" + route) &&
         res.request().method() === "POST",
     );
     await button(p, label).click();
-    const response = await result;
-    if (response.status() !== 429) {
-      expect(response.ok()).toBeTruthy();
-      return;
-    }
-    const seconds = Number(response.headers()["retry-after"] || 10);
-    await new Promise((resolve) =>
-      setTimeout(resolve, Math.min(12, seconds + 1) * 1000),
-    );
-  }
-  throw Error("Auth rate limit persisted");
+    return result;
+  }, waiting);
+  expect(response.ok()).toBeTruthy();
 }
 export async function mail(address: string, subject: string) {
   let url = "";
@@ -244,6 +256,77 @@ export async function website(
   );
   return { campaign: campaign as string, brief };
 }
+export const fixturePost = (channel: Item["channel"], slot: number): Item => ({
+  channel,
+  date: "2027-01-" + String(slot + 1).padStart(2, "0"),
+  title: "Post " + (slot + 1),
+  description: "A fixture post.",
+  excerpt: "A fixture post.",
+  slug: "post-" + (slot + 1),
+  outline: [],
+  blocks: blocks("A fixture post."),
+  claimSourceMap: { service: randomUUID() },
+  sourceVersion: 1,
+  assetIds: [],
+  cta: "https://harbor-wash.test/quote",
+  source: "https://harbor-wash.test/",
+  warnings: [],
+  graphic: null,
+  language: "English",
+  tone: "Helpful",
+  variation: 0,
+  short: false,
+});
+// Posts of one saved version that wait for the decision of one seat.
+export async function openReviews(
+  db: Pool,
+  wid: string,
+  campaign: string,
+  reviewer: string,
+  items: Item[],
+  revision = 1,
+) {
+  const { user_id } = (
+    await db.query(
+      "SELECT user_id FROM memberships WHERE workspace_id=$1 AND role='owner'",
+      [wid],
+    )
+  ).rows[0];
+  await db.query(
+    "INSERT INTO studio_versions(workspace_id,campaign_id,revision,campaign_revision,author,snapshot,hash) VALUES($1,$2,$3,1,$4,$5,'fixture')",
+    [
+      wid,
+      campaign,
+      revision,
+      user_id,
+      { items, folder: "", tags: "", ideas: "" },
+    ],
+  );
+  const ids: string[] = [];
+  for (const [slot, item] of items.entries())
+    ids.push(
+      (
+        await db.query(
+          "INSERT INTO reviews(workspace_id,campaign_id,revision,slot,reviewer,hash,snapshot,history) VALUES($1,$2,$3,$4,$5,'fixture',$6,'[]') RETURNING id",
+          [
+            wid,
+            campaign,
+            revision,
+            slot,
+            reviewer,
+            {
+              item,
+              target: null,
+              time: "09:00",
+              timezone: "UTC",
+              author: user_id,
+            },
+          ],
+        )
+      ).rows[0].id,
+    );
+  return ids;
+}
 // Two published posts with tracked links. Closed reviews, so nothing waits for a decision.
 export async function publishedPosts(db: Pool, wid: string, campaign: string) {
   const { id: seat, user_id } = (
@@ -252,17 +335,30 @@ export async function publishedPosts(db: Pool, wid: string, campaign: string) {
       [wid],
     )
   ).rows[0];
+  const items = [fixturePost("LinkedIn", 0), fixturePost("Facebook", 1)];
   await db.query(
-    "INSERT INTO studio_versions(workspace_id,campaign_id,revision,campaign_revision,author,snapshot,hash) VALUES($1,$2,1,1,$3,'{}','fixture')",
-    [wid, campaign, user_id],
+    "INSERT INTO studio_versions(workspace_id,campaign_id,revision,campaign_revision,author,snapshot,hash) VALUES($1,$2,1,1,$3,$4,'fixture')",
+    [wid, campaign, user_id, { items, folder: "", tags: "", ideas: "" }],
   );
   const links: string[] = [];
-  for (const [slot, channel] of ["LinkedIn", "Facebook"].entries()) {
-    const title = "Post " + (slot + 1);
+  for (const [slot, item] of items.entries()) {
+    const { channel, title } = item;
     const review = (
       await db.query(
         "INSERT INTO reviews(workspace_id,campaign_id,revision,slot,reviewer,hash,snapshot,history,state) VALUES($1,$2,1,$3,$4,'fixture',$5,'[]','superseded') RETURNING id",
-        [wid, campaign, slot, seat, { item: { channel, title } }],
+        [
+          wid,
+          campaign,
+          slot,
+          seat,
+          {
+            item,
+            target: null,
+            time: "09:00",
+            timezone: "UTC",
+            author: user_id,
+          },
+        ],
       )
     ).rows[0].id;
     links.push(

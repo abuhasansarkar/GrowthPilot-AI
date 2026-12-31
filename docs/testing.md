@@ -204,3 +204,32 @@ Owner click path: CMO desk → accept a recommendation with a task → Tasks →
 - tests/office.test.ts covers roles, tenants, signed imports, approvals, links, the weekly brief, the model gate and the download with a real database.
 - tests/cmo.spec.ts, tests/growth.spec.ts, tests/journeys.spec.ts and tests/sales.spec.ts cover the browser paths at 360, 768 and 1440 px with accessibility scans.
 - `pnpm release:scale` measures a large workspace and proves its deletion. Run it on a disposable local database.
+
+## Live connections
+
+These tests use recorded answers. No request leaves the computer.
+
+- tests/cms.test.ts drives a small copy of Shopify, Webflow, Ghost and Wix through draft, comparison, publication and refusal.
+- tests/channels.test.ts covers sign-in, posting, renewal and failure of the five networks, the image address, the form digest and the connection report.
+- tests/polar.test.ts covers signatures, a subscription from first payment to refund, and late messages.
+- tests/live.test.ts runs the API and the worker with live settings and a real database: isolation, sign-in, approval, sending, a lost answer, renewal, a paid plan and the form link.
+- tests/live.spec.ts checks the Channels and Billing screens of a live server in the browser with an accessibility scan and at 320 px.
+
+A first test with real accounts follows part চ of [the owner list](OWNER-CHECKLIST.md).
+
+## Phone app and API documents
+
+- tests/app-api.test.ts covers the token, the second step, devices, the sign-in through the website, roles and tenants, error codes, repeats, small answers, picture sizes and provider sign-ins with a real database and Redis.
+- tests/push.test.ts covers quiet hours, retries, removed phones and the text of a message with recorded answers of Expo.
+- tests/mobile.test.ts covers the client without a server: lost connections, repeated keys, unknown states, limits and its imports.
+- tests/mobile.spec.ts runs the client against the running server and signs the phone out from the website.
+
+**Documents against real answers.** Start a local server with `CONTRACT_LOG` set to a file. It compares every answer with the documented shape and writes names of fields, never values. Run the browser tests, then `pnpm api:export` and `node infra/contract-report.mjs <file>`. The report fails on a difference and lists routes that no test called. tests/office.test.ts and tests/live.test.ts add their own answers when the variable is set.
+
+GitHub Actions runs the checks in two parts next to each other: `verify` without a browser, and `browser` in three shares with the document check. `pnpm verify` still runs everything on one computer.
+
+Owner click path: sign in → Settings → Devices. Every browser and phone is listed and can be signed out.
+
+## Workflow branches and mobile reliability
+
+The local [release review](evidence/Release-Review/README.md) covers value branches, device retries, mobile edits and the QA migration. Use `pnpm api:export` after rebuilding the API. The index also identifies bearer authentication and optional replay. The comparison log only counts JSON contracts. Media formats and redirects are checked by tests/app-api.test.ts and tests/live.test.ts.

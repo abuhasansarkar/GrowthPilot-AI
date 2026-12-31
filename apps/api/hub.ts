@@ -1,5 +1,6 @@
-import { ApiHeader } from "@nestjs/swagger";
-import { JsonBody } from "./api-body";
+import * as reply from "../../packages/contracts/publishing-responses";
+import { JsonBody, Returns, Creates, Accepted } from "./api-body";
+
 import {
   Controller,
   Get,
@@ -85,6 +86,7 @@ export class BrandHub {
     await this.queue.close();
   }
   @Get("brand")
+  @Returns(reply.brand)
   @Header("Cache-Control", "private, no-store")
   async read(@Req() req: Request, @Param("wid") workspace_id: string) {
     const actor = await principal(req);
@@ -140,6 +142,7 @@ export class BrandHub {
     });
   }
   @Post("sites")
+  @Creates(reply.saved)
   @JsonBody(siteInput)
   async addSite(
     @Req() req: Request,
@@ -171,6 +174,7 @@ export class BrandHub {
     });
   }
   @Post("sites/:id/verify")
+  @Creates(reply.verified)
   async verify(
     @Req() req: Request,
     @Param("wid") workspace_id: string,
@@ -220,6 +224,7 @@ export class BrandHub {
     return { verified: true };
   }
   @Post("sites/:id/seo")
+  @Creates(reply.saved)
   @JsonBody(editSeoRequest)
   async editSeo(
     @Req() req: Request,
@@ -279,6 +284,7 @@ export class BrandHub {
     });
   }
   @Post("scans")
+  @Accepted(reply.scan)
   @JsonBody(scanInput)
   @HttpCode(202)
   async scan(
@@ -348,6 +354,7 @@ export class BrandHub {
     };
   }
   @Post("brand/manual")
+  @Creates(reply.saved)
   @JsonBody(manualInput)
   async manual(
     @Req() req: Request,
@@ -386,8 +393,8 @@ export class BrandHub {
     });
   }
   @Patch("facts/:id")
+  @Returns(reply.revised)
   @JsonBody(editFact)
-  @ApiHeader({ name: "If-Match", required: true })
   async revise(
     @Req() req: Request,
     @Param("wid") workspace_id: string,

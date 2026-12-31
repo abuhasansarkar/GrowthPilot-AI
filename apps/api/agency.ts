@@ -1,3 +1,8 @@
+import {
+  automationResult,
+  automationView,
+  portalView,
+} from "../../packages/contracts/automation-responses";
 import { JsonBody, Creates, Returns } from "./api-body";
 import {
   BadRequestException,
@@ -10,8 +15,10 @@ import {
   NotFoundException,
   Param,
   Post,
+  Query,
   Req,
 } from "@nestjs/common";
+import { ApiQuery } from "@nestjs/swagger";
 import type { Request } from "express";
 import {
   conditionColumns,
@@ -23,7 +30,7 @@ import * as shape from "../../packages/contracts/responses";
 import { z } from "zod";
 import { enabled as localFollowups } from "../../packages/db/followups";
 import { principal, type Actor } from "./identity";
-import { audit, member, parse, scoped } from "./workspaces";
+import { audit, limited, member, parse, scoped } from "./workspaces";
 import { demoName } from "../../packages/contracts/demo";
 import {
   automation,
@@ -35,6 +42,7 @@ import {
   type AutomationData,
   type Inbox,
   type PortalData,
+  type PortalItem,
   type Preferences,
 } from "../../packages/contracts/agency";
 import { pending, wall, type Status } from "../../packages/contracts/calendar";
@@ -66,13 +74,95 @@ const enqueue = (
     update: { next_at, lease_token: null, lease_until: null },
   });
 const settleRequest = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("read") }),
+  // Without a list, everything counts as read.
+  z.strictObject({
+    action: z.literal("read"),
+    ids: z.array(z.uuid()).min(1).max(100).optional(),
+  }),
   z.strictObject({ action: z.literal("preferences"), preferences }),
 ]);
+// Names a role instead of a person, so a client learns no team identities.
+export async function seatNames(tx: Tx, workspace_id: string, me: string) {
+  const roles = new Map(
+    (
+      await tx.memberships.findMany({
+        where: { workspace_id },
+        select: { user_id: true, role: true },
+      })
+    ).map((x) => [x.user_id, x.role]),
+  );
+  return (id: string) =>
+    id === me
+      ? "You"
+      : ({ owner: "Agency owner", editor: "Editor", reviewer: "Reviewer" }[
+          roles.get(id) ?? ""
+        ] ?? "Former member");
+}
+export function portalItem(
+  r: Review,
+  p: Prisma.publicationsGetPayload<object> | null,
+  before: Review | null | undefined,
+  by: (id: string) => string,
+): PortalItem {
+  const { item, facebook, target, article } = r.snapshot;
+  const open = new Set(unresolved(r.history).map((e) => e.id));
+  return {
+    id: r.id,
+    version: r.version,
+    revision: r.revision,
+    state: r.state,
+    channel: item.channel,
+    title: item.title,
+    html: item.channel === "WordPress" ? html(item) : "",
+    caption: paragraphs(r).join("\n\n"),
+    link: article ? "The published address of: " + article.title : item.cta,
+    alt: item.graphic?.alt ?? null,
+    destination: demoName(r.snapshot) ?? (where(r) || "Export only"),
+    simulated: demoName(r.snapshot)
+      ? true
+      : (facebook?.simulated ?? target?.site.endsWith(".test") ?? false),
+    planned: planned(r),
+    timezone: r.snapshot.timezone,
+    previous: before
+      ? {
+          revision: before.revision,
+          title: before.snapshot.item.title,
+          text: paragraphs(before),
+        }
+      : null,
+    text: paragraphs(r),
+    comments: r.history
+      .filter((e) => e.action === "comment")
+      .map((e) => ({
+        id: e.id,
+        parent: e.parent,
+        by: by(e.actor),
+        at: e.at,
+        text: e.text,
+        open: open.has(e.parent ?? e.id),
+      })),
+    history: r.history.map((e) => ({
+      at: e.at,
+      by: by(e.actor),
+      action: e.action,
+    })),
+    delivery: r.delivery?.status ?? null,
+    schedule: p
+      ? {
+          id: p.id,
+          revision: p.revision,
+          status: p.status as Status,
+          local: p.local,
+          due: p.due_utc.toISOString(),
+        }
+      : null,
+  };
+}
 @Controller("v1/workspaces/:wid")
 export class Agency {
   // Shows only items assigned to this person, without cost or team identities.
   @Get("portal")
+  @Returns(portalView)
   @Header("Cache-Control", "private, no-store")
   async portal(
     @Req() req: Request,
@@ -83,20 +173,7 @@ export class Agency {
       const m = await member(tx, actor, workspace_id);
       if (!["owner", "reviewer"].includes(m.role))
         throw new ForbiddenException();
-      const roles = new Map(
-        (
-          await tx.memberships.findMany({
-            where: { workspace_id },
-            select: { user_id: true, role: true },
-          })
-        ).map((x) => [x.user_id, x.role]),
-      );
-      const by = (id: string) =>
-        id === actor.id
-          ? "You"
-          : ({ owner: "Agency owner", editor: "Editor", reviewer: "Reviewer" }[
-              roles.get(id) ?? ""
-            ] ?? "Former member");
+      const by = await seatNames(tx, workspace_id, actor.id);
       const rows = await tx.reviews.findMany({
         where: { workspace_id, reviewer: m.id },
         include: { publications: true },
@@ -110,86 +187,44 @@ export class Agency {
       return {
         name,
         role: m.role,
-        items: rows.map((row, i) => {
-          const r = list[i]!,
-            { item, facebook, target, article } = r.snapshot,
-            p = row.publications;
-          const before = list
-            .filter(
-              (x) =>
-                x.campaign_id === r.campaign_id &&
-                x.slot === r.slot &&
-                x.revision < r.revision,
-            )
-            .sort((a, b) => b.revision - a.revision)[0];
-          const open = new Set(unresolved(r.history).map((e) => e.id));
-          return {
-            id: r.id,
-            version: r.version,
-            revision: r.revision,
-            state: r.state,
-            channel: item.channel,
-            title: item.title,
-            html: item.channel === "WordPress" ? html(item) : "",
-            caption: paragraphs(r).join("\n\n"),
-            link: article
-              ? "The published address of: " + article.title
-              : item.cta,
-            alt: item.graphic?.alt ?? null,
-            destination: demoName(r.snapshot) ?? (where(r) || "Export only"),
-            simulated: demoName(r.snapshot)
-              ? true
-              : (facebook?.simulated ??
-                target?.site.endsWith(".test") ??
-                false),
-            planned: planned(r),
-            timezone: r.snapshot.timezone,
-            previous: before
-              ? {
-                  revision: before.revision,
-                  title: before.snapshot.item.title,
-                  text: paragraphs(before),
-                }
-              : null,
-            text: paragraphs(r),
-            comments: r.history
-              .filter((e) => e.action === "comment")
-              .map((e) => ({
-                id: e.id,
-                parent: e.parent,
-                by: by(e.actor),
-                at: e.at,
-                text: e.text,
-                open: open.has(e.parent ?? e.id),
-              })),
-            history: r.history.map((e) => ({
-              at: e.at,
-              by: by(e.actor),
-              action: e.action,
-            })),
-            delivery: r.delivery?.status ?? null,
-            schedule: p
-              ? {
-                  id: p.id,
-                  revision: p.revision,
-                  status: p.status as Status,
-                  local: p.local,
-                  due: p.due_utc.toISOString(),
-                }
-              : null,
-          };
-        }),
+        items: list.map((r, i) =>
+          portalItem(
+            r,
+            rows[i]!.publications,
+            list
+              .filter(
+                (x) =>
+                  x.campaign_id === r.campaign_id &&
+                  x.slot === r.slot &&
+                  x.revision < r.revision,
+              )
+              .sort((a, b) => b.revision - a.revision)[0],
+            by,
+          ),
+        ),
       };
     });
   }
   @Get("notices")
   @Returns(shape.notices)
+  @ApiQuery({
+    name: "limit",
+    required: false,
+    schema: { type: "integer", minimum: 1, maximum: 50, default: 30 },
+  })
+  @ApiQuery({ name: "cursor", type: String, format: "uuid", required: false })
   @Header("Cache-Control", "private, no-store")
   async notices(
     @Req() req: Request,
     @Param("wid") workspace_id: string,
+    @Query() query: unknown,
   ): Promise<Inbox> {
     const actor = await principal(req);
+    const { limit, cursor } = parse(
+      z.strictObject({ limit: limited, cursor: z.uuid().optional() }),
+      query,
+    );
+    const size = Number(limit ?? 30);
     return scoped(actor, workspace_id, async (tx) => {
       const m = await member(tx, actor, workspace_id);
       const mine = { workspace_id, user_id: actor.id };
@@ -201,14 +236,17 @@ export class Agency {
       });
       const rows = await tx.notices.findMany({
         where: mine,
-        orderBy: { created_at: "desc" },
-        take: 30,
+        orderBy: [{ created_at: "desc" }, { id: "desc" }],
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+        take: size + 1,
       });
       return {
         role: m.role,
         unread: await tx.notices.count({ where: { ...mine, read_at: null } }),
-        items: rows.map((n) => ({
+        nextCursor: rows.length > size ? rows[size - 1]!.id : null,
+        items: rows.slice(0, size).map((n) => ({
           id: n.id,
+          review: n.review_id,
           kind: n.kind,
           title: n.title,
           at: n.created_at.toISOString(),
@@ -241,7 +279,11 @@ export class Agency {
       const mine = { workspace_id, user_id: actor.id };
       if (input.action === "read")
         await tx.notices.updateMany({
-          where: { ...mine, read_at: null },
+          where: {
+            ...mine,
+            read_at: null,
+            ...(input.ids ? { id: { in: input.ids } } : {}),
+          },
           data: { read_at: new Date() },
         });
       else {
@@ -258,6 +300,7 @@ export class Agency {
     });
   }
   @Get("automation")
+  @Returns(automationView)
   @Header("Cache-Control", "private, no-store")
   async read(
     @Req() req: Request,
@@ -393,6 +436,7 @@ export class Agency {
     });
   }
   @Post("automation")
+  @Creates(automationResult)
   @JsonBody(automation)
   async change(
     @Req() req: Request,

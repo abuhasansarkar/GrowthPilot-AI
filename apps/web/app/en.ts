@@ -69,7 +69,7 @@ export const en = {
     ],
     [
       "Does this version post to my real accounts?",
-      "Not by default. Every channel runs as a preview or a simulation. The owner of an installation can connect a WordPress staging site and one Facebook test Page.",
+      "Not by default. Every channel runs as a preview or a simulation. The owner of an installation can connect a website and one Facebook test Page.",
     ],
   ],
   pricing: {

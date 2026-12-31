@@ -24,7 +24,7 @@ import type { Prisma } from "@prisma/client";
 import type { Request } from "express";
 import { createHash, randomBytes } from "node:crypto";
 import { origin, principal, visitor, type Actor } from "./identity";
-import { audit, member, owned, parse, scoped } from "./workspaces";
+import { audit, member, mfaNeeded, owned, parse, scoped } from "./workspaces";
 import { inputSchema, JsonBody } from "./api-body";
 import { throttle } from "./limits";
 import { ownerAccess } from "../../packages/contracts/owner-security";
@@ -312,7 +312,7 @@ export class ClientReports {
   }
 }
 async function clients(actor: Actor): Promise<Portfolio> {
-  if (!ownerAccess(actor)) throw new ForbiddenException("Enable MFA first");
+  if (!ownerAccess(actor)) throw mfaNeeded("Enable MFA first");
   const mine = await transaction(actor.id, "", (tx) =>
     tx.memberships.findMany({
       where: { user_id: actor.id, role: "owner" },

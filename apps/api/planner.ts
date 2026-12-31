@@ -1,4 +1,6 @@
-import { JsonBody } from "./api-body";
+import * as reply from "../../packages/contracts/publishing-responses";
+import { JsonBody, Returns, Creates } from "./api-body";
+
 import { assist } from "../../packages/contracts/engine";
 import { assistCampaign, modelEnabled } from "./engine";
 import { dailyCap, reserveExtraction } from "./budget";
@@ -46,6 +48,7 @@ const interpretRequest = z.strictObject({
 @Controller("v1/workspaces/:wid/campaigns")
 export class Planner {
   @Get()
+  @Returns(reply.campaigns)
   async list(@Req() req: Request, @Param("wid") id: string) {
     const a = await principal(req);
     return scoped(a, id, async (tx) => {
@@ -70,6 +73,7 @@ export class Planner {
     });
   }
   @Post(":cid/assist")
+  @Creates(reply.assistance)
   @JsonBody(assist)
   assist(
     @Req() req: Request,
@@ -80,6 +84,7 @@ export class Planner {
     return assistCampaign(req, wid, cid, body);
   }
   @Post("interpret")
+  @Creates(reply.interpretation)
   @JsonBody(interpretRequest)
   async interpret(
     @Req() req: Request,
@@ -142,6 +147,7 @@ export class Planner {
     }
   }
   @Post()
+  @Creates(reply.saved)
   @JsonBody(action)
   async change(
     @Req() req: Request,

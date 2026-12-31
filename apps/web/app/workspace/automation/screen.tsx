@@ -1,4 +1,5 @@
 "use client";
+import { channelName } from "../../../../../packages/contracts/website";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -232,8 +233,8 @@ export function AutomationScreen({ wid }: { wid: string }) {
                 </p>
                 {!data.candidates.length && (
                   <p>
-                    No items are available. Submit a Facebook item for review,
-                    or create a WordPress draft first.
+                    No items are available. Submit an item for a connected
+                    channel, or create a website draft first.
                   </p>
                 )}
                 {!!data.candidates.length && (
@@ -537,7 +538,7 @@ export function AutomationScreen({ wid }: { wid: string }) {
                         {preview.drafts.map((d, i) => (
                           <div className="row" key={i}>
                             <ChannelIcon name={d.channel} />
-                            {d.channel} · {when(d.date)}
+                            {channelName(d.channel)} · {when(d.date)}
                           </div>
                         ))}
                         <p>

@@ -3,6 +3,7 @@ import type { Report } from "../contracts/seo";
 import type { Snapshot, Source } from "../contracts/planner";
 import { pack, type Pack } from "../contracts/studio";
 import { createHash } from "node:crypto";
+import { channelProblem } from "../contracts/channels";
 import { tracked, type Tracking } from "../contracts/insights";
 import { Held } from "./delivery";
 type Tx = Prisma.TransactionClient;
@@ -114,11 +115,12 @@ export function reviewData(
     pinterest?: string;
     instagram?: string;
     facebook?: import("../contracts/social").PageIdentity;
+    channel?: import("../contracts/channels").ChannelIdentity;
     article?: { slot: number; title: string };
   },
 ) {
   const source = pack.parse(version.snapshot).items[slot]!;
-  const { target, facebook, article } = destination;
+  const { target, facebook, channel, article } = destination;
   // The reviewer approves the address with its parameters.
   const tracking: Tracking = {
     utm_source: source.channel.toLowerCase().replaceAll(" ", "_"),
@@ -137,6 +139,8 @@ export function reviewData(
     ...(destination.pinterest ? { pinterest: destination.pinterest } : {}),
     ...(destination.instagram ? { instagram: destination.instagram } : {}),
     ...(facebook ? { facebook } : {}),
+    // A draft that the network would refuse stays a caption to export.
+    ...(channel && !channelProblem(item) ? { channel } : {}),
     ...(article ? { article } : {}),
     item,
     tracking,

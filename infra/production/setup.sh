@@ -59,10 +59,57 @@ GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 GSC_LIVE=false
 
-# Facebook Pages. META_LIVE needs Meta's app review first.
+# Facebook Pages and Instagram use one Meta app. Each switch needs Meta's app review first.
 META_APP_ID=
 META_APP_SECRET=
 META_LIVE=false
+INSTAGRAM_LIVE=false
+
+# LinkedIn Pages. The switch needs LinkedIn's approval of the Community Management API.
+LINKEDIN_CLIENT_ID=
+LINKEDIN_CLIENT_SECRET=
+LINKEDIN_LIVE=false
+
+# Google Business Profile uses the Google client above. The switch needs Google's approval.
+GOOGLE_BUSINESS_LIVE=false
+
+# Threads has its own app ID and secret in the Meta dashboard.
+THREADS_APP_ID=
+THREADS_APP_SECRET=
+THREADS_LIVE=false
+
+# Pinterest. The switch needs Standard access.
+PINTEREST_APP_ID=
+PINTEREST_APP_SECRET=
+PINTEREST_LIVE=false
+
+# Before an approval, this one workspace may connect those channels, for example
+# to record the video that a network asks for. Use your own workspace ID.
+CHANNEL_TEST_WORKSPACE=
+
+# Card payments through Polar. While this is false, plans are billed by invoice.
+BILLING_LIVE=false
+POLAR_ACCESS_TOKEN=
+POLAR_WEBHOOK_SECRET=
+POLAR_PRODUCT_SOLO=
+POLAR_PRODUCT_AGENCY=
+# true uses the test system of Polar with test cards.
+POLAR_SANDBOX=false
+
+# Phone app. Notifications need the access token of your Expo account.
+PUSH_LIVE=false
+EXPO_ACCESS_TOKEN=
+APP_SCHEME=growthpilot
+# Ask for an update below these versions. Empty accepts every version.
+APP_MIN_IOS=
+APP_MIN_ANDROID=
+APP_STORE_URL=
+PLAY_STORE_URL=
+# Lets phones open links of this site in the app: TEAMID.bundle.id, then the
+# Android package and the SHA-256 prints of its signing keys.
+IOS_APP_ID=
+ANDROID_PACKAGE=
+ANDROID_CERT_SHA256=
 
 # Optional paid reading of campaign commands.
 PLANNER_LIVE=false

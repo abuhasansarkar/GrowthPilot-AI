@@ -27,6 +27,8 @@ import { channels as channelNames } from "../../../packages/contracts/planner";
 import { get, Health } from "./live";
 import { Questions, SiteFooter, SiteHeader } from "./site";
 import { ChannelIcon } from "./workspace/ui";
+import { channelName } from "../../../packages/contracts/website";
+import { Coming } from "./coming";
 const names = { harbor: "Harbor Wash", north: "North Studio" };
 const icons = [Compass, CircleCheckBig, CalendarDays, ChartColumn];
 export function Landing({ site }: { site: Install }) {
@@ -77,7 +79,14 @@ export function Landing({ site }: { site: Install }) {
             </div>
             <h2 className="big">{t.channels}</h2>
             <p className="sub">{t.channelsText}</p>
-            {site.live ? <Reach facebook={site.facebook} /> : <Channels />}
+            {site.live ? <Reach names={site.publishes} /> : <Channels />}
+            <section aria-label="Coming soon">
+              <h2 className="big">Coming soon</h2>
+              <p className="sub">
+                Planned work. None of it is part of a plan today.
+              </p>
+              <Coming />
+            </section>
             <h2 className="big">Plans</h2>
             <p className="sub">{t.plansText}</p>
             <div className="loop">
@@ -185,18 +194,14 @@ function Demo() {
     </section>
   );
 }
-function Reach({ facebook }: { facebook: boolean }) {
+function Reach({ names }: { names: string[] }) {
   return (
     <div className="loop">
       {channelNames.map((name) => (
         <div className="channel" key={name}>
           <ChannelIcon name={name} />
-          {name}
-          <small>
-            {name === "WordPress" || (facebook && name === "Facebook")
-              ? "publishes"
-              : "export"}
-          </small>
+          {channelName(name)}
+          <small>{names.includes(name) ? "publishes" : "export"}</small>
         </div>
       ))}
     </div>

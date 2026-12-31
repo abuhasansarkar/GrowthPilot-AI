@@ -12,7 +12,9 @@ import {
   button,
   mail,
   signIn,
+  patient,
   register,
+  waiting,
   enroll,
   create,
 } from "./helpers";
@@ -983,7 +985,11 @@ test("private workspaces, invitations, tenant isolation and ownership", async ({
   await expect(p.getByText("London")).toBeVisible();
   await editor.close();
 });
-test("password reset and session revocation", async ({ page: p, browser }) => {
+test("password reset and session revocation", async ({
+  page: p,
+  browser,
+  playwright,
+}) => {
   test.setTimeout(90000);
   const address = email(),
     password = randomUUID(),
@@ -994,6 +1000,40 @@ test("password reset and session revocation", async ({ page: p, browser }) => {
   await signIn(second, address, password);
   await expect(second.getByText("My workspaces")).toBeVisible();
   await p.goto("/workspace/settings");
+  const devices = p.getByRole("list", { name: "Signed-in devices" });
+  await expect(devices.getByRole("listitem")).toHaveCount(2);
+  await expect(devices.getByText("This device")).toHaveCount(1);
+  // One phone signs in and is signed out again on its own.
+  const phone = await patient(
+    () =>
+      p.request.post("/v1/sessions", {
+        data: {
+          email: address,
+          password,
+          device: {
+            name: "Ana's phone",
+            platform: "android",
+            version: "1.0.0",
+          },
+        },
+      }),
+    waiting,
+  );
+  expect(phone.status()).toBe(201);
+  const { token } = await phone.json();
+  const app = await playwright.request.newContext({
+    baseURL: origin,
+    extraHTTPHeaders: { Authorization: "Bearer " + token },
+  });
+  expect((await app.get(root)).status()).toBe(200);
+  await p.reload();
+  await expect(devices.getByText("Ana's phone")).toBeVisible();
+  await button(p, "Sign out Ana's phone").click();
+  await expect(p.getByText("Ana's phone is signed out.")).toBeVisible();
+  await expect(devices.getByRole("listitem")).toHaveCount(2);
+  expect((await app.get(root)).status()).toBe(401);
+  await app.dispose();
+  expect((await second.request.get(root)).status()).toBe(200);
   await button(p, "Sign out other sessions").click();
   await expect(p.getByText("Other sessions revoked.")).toBeVisible();
   expect((await second.request.get(root)).status()).toBe(401);

@@ -1,0 +1,139 @@
+# মালিকের তালিকা: live করতে যা যা লাগবে
+
+২০২৬-১২-৩০-এ official documentation মিলিয়ে লেখা। Code তৈরি আছে। এখানকার প্রতিটি জিনিস পেলে server-এর `.env.production` ফাইলে বসবে, তারপর `sh infra/production/deploy.sh` চালালে চালু হবে।
+
+- কোনো key, password বা token chat-এ, email-এ বা Git-এ দেবেন না। এই repository public।
+- প্রতিটি ধাপের শেষে `pnpm launch:check --file .env.production` চালান। কোন setting বাকি আর provider-এর ঘরে ঠিক কোন ঠিকানা বসবে, দুটোই নাম ধরে বলে দেয়।
+- নিচে `DOMAIN` মানে আপনার app-এর ঠিকানা, যেমন `app.example.com`।
+
+## কোনটা আগে
+
+যেগুলোতে অন্য কোম্পানির অনুমোদন লাগে সেগুলোর আবেদন আগে করুন, কারণ সময়টা আমাদের হাতে নেই।
+
+| ধাপ | কাজ                                                                     | কেন আগে                                        |
+| --- | ----------------------------------------------------------------------- | ---------------------------------------------- |
+| ১   | ব্যবসার আইনি নাম, ঠিকানা, domain, server ও email (ক অংশ)                 | এগুলো ছাড়া বাকি কোনো আবেদন করা যায় না           |
+| ২   | Polar-এ account ও review (খ অংশ)                                        | পণ্যটি "restricted" তালিকায়, তাই না-ও হতে পারে  |
+| ৩   | Meta business verification, Google Business ও LinkedIn আবেদন (গ অংশ)    | তিনটিতেই মানুষ দেখে অনুমোদন দেয়                  |
+| ৪   | নিজের website একটি CMS-এ, আর প্রতিটি network-এ নিজের একটি test account   | আবেদনের video বানাতে আর প্রথম পরীক্ষায় লাগবে     |
+| ৫   | ৫টি agency ও ৫টি local business-এর সঙ্গে কথা ([প্রশ্নমালা](INTERVIEWS.md)) | কোন channel আগে দরকার সেটা customer-ই বলে দেবে |
+
+## ক. Server ও ব্যবসা: এগুলো ছাড়া live হবে না
+
+- [ ] **ব্যবসার নাম, ঠিকানা ও মালিকের পরিচয়পত্র।** Meta, Google, LinkedIn ও Polar সবাই মিলিয়ে দেখে, তাই সব জায়গায় একই বানান দিন। Setting: `LEGAL_NAME`, `LEGAL_ADDRESS`।
+- [ ] **Domain।** `app.` অংশের A record server-এর IP-তে দিন। Setting: `DOMAIN`।
+- [ ] **Server।** Ubuntu 24.04, 2 CPU, 4 GB RAM, 60 GB disk, একটি স্থায়ী IPv4।
+- [ ] **Email পাঠানোর service।** যেকোনো SMTP provider। Domain-এ SPF, DKIM ও DMARC record লাগবে। Setting: `SMTP_URL`, `MAIL_FROM`।
+- [ ] **Support ও সতর্কতার ঠিকানা।** Setting: `SUPPORT_EMAIL`, `ALERT_EMAIL`।
+- [ ] **Backup রাখার আলাদা জায়গা।** S3-compatible bucket, অন্য কোম্পানির হলে ভালো। Setting: `OFFSITE_BUCKET` ও বাকি `OFFSITE_*`।
+- [ ] **Password manager।** `.env.production`-এর একটি copy রাখুন। `BACKUP_KEY` হারালে কোনো backup খোলা যাবে না।
+- [ ] **আইনজীবীর দেখা Terms ও Privacy।** খসড়া app-এ আছে। দেখা শেষ হলে `LEGAL_REVIEWED=true`। Provider-রা `https://DOMAIN/privacy` আর `https://DOMAIN/terms` খুলে দেখে।
+- [ ] **বাইরের uptime monitor।** ঠিকানা: `https://DOMAIN/api/ready`।
+
+যাচাই: `https://DOMAIN/account` খুলে account বানান, email আসে কিনা দেখুন। Server বসানোর প্রতিটি command আছে [deployment guide](deployment.md)-এ।
+
+## খ. টাকা নেওয়া: Polar
+
+Polar বাংলাদেশে টাকা পাঠায় ([দেশের তালিকা](https://polar.sh/docs/merchant-of-record/supported-countries))। তবে marketing ও AI content-এর পণ্য তাদের [নিয়মে](https://polar.sh/docs/merchant-of-record/acceptable-use) "restricted", অর্থাৎ আগে review হবে। Lemon Squeezy নতুন account নেয় না এবং [২০২৭-এর ৩১ মার্চ বন্ধ হচ্ছে](https://docs.lemonsqueezy.com/migration)। Paddle [social media marketing automation নেয় না](https://www.paddle.com/help/start/intro-to-paddle/what-am-i-not-allowed-to-sell-on-paddle)।
+
+- [ ] [polar.sh](https://polar.sh)-এ organization খুলুন। পণ্যের বর্ণনায় সত্যি কথাটাই লিখুন: customer approve করার পর তার নিজের account-এ post যায়।
+- [ ] দুটি মাসিক product: Solo $49, Agency $149। Product ID বসবে `POLAR_PRODUCT_SOLO` ও `POLAR_PRODUCT_AGENCY`-তে।
+- [ ] Organization settings-এ "Allow multiple subscriptions" বন্ধ রাখুন, যাতে কেউ ভুলে একই workspace-এর জন্য দুবার টাকা না দেন।
+- [ ] Organization access token, এই তিনটি scope দিয়ে: `checkouts:write`, `customer_sessions:write`, `subscriptions:write`। Setting: `POLAR_ACCESS_TOKEN`।
+- [ ] Webhook ঠিকানা `https://DOMAIN/v1/billing/webhook`, format "Raw", event: `order.paid`, `order.refunded` এবং সব `subscription.*`। Secret বসবে `POLAR_WEBHOOK_SECRET`-এ।
+- [ ] আগে একটি আলাদা staging server-এ `POLAR_SANDBOX=true` দিয়ে test card-এ একবার কিনুন, বাতিল করুন, refund দিন। Production-এ এটি `false` থাকবে, নইলে `deploy.sh` থামিয়ে দেবে।
+- [ ] শেষে `BILLING_LIVE=true`।
+
+যাচাই: Billing পাতায় "Choose solo" চাপুন, টাকা দিন, এক মিনিটের মধ্যে plan বদলায় কিনা দেখুন। Polar না হলে এখনকার invoice পদ্ধতি চলবে, code বদলাতে হবে না।
+
+## গ. Social channel
+
+সব network-এ redirect ঠিকানা একটাই: `https://DOMAIN/v1/channels/callback`। শুধু Facebook Page-এর আলাদা: `https://DOMAIN/v1/facebook/callback`।
+
+অনুমোদনের আগে নিজের একটি workspace-এ পরীক্ষা করতে `CHANNEL_TEST_WORKSPACE`-এ সেই workspace-এর ID দিন। Network যে video চায় সেটাও এভাবে বানানো যাবে। Facebook-এর জন্য আলাদা `META_TEST_WORKSPACE` ও `META_TEST_PAGE_ID` আছে।
+
+### Facebook Page ও Instagram (একই Meta app)
+
+- [ ] [Meta for Developers](https://developers.facebook.com/apps/)-এ Business ধরনের app। Setting: `META_APP_ID`, `META_APP_SECRET`।
+- [ ] উপরের দুটি redirect ঠিকানা, আর Data deletion instructions-এ `https://DOMAIN/deletion`।
+- [ ] Business verification: ব্যবসার কাগজ লাগবে।
+- [ ] App Review, Facebook-এর জন্য: `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `pages_manage_engagement`, `pages_read_user_engagement`। পাস হলে `META_LIVE=true`।
+- [ ] App Review, Instagram-এর জন্য: `instagram_basic`, `instagram_content_publish`। পাস হলে `INSTAGRAM_LIVE=true`।
+- [ ] Test-এর জন্য একটি Page ও তার সঙ্গে যুক্ত একটি professional Instagram account।
+
+### Google Business Profile
+
+- [ ] নিজের একটি verified profile, যেটি অন্তত ৬০ দিন চালু, আর সেই ব্যবসার website। না থাকলে আজই খুলুন, কারণ এই ৬০ দিন কমানোর উপায় নেই।
+- [ ] [Google Cloud](https://console.cloud.google.com/)-এ একটি project ও Web application ধরনের OAuth client। Setting: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`। একই client দিয়ে Google sign-in ও Search Console-ও চলে।
+- [ ] [API access-এর আবেদন](https://developers.google.com/my-business/content/prereqs)। Project number লাগবে। Quota ০ মানে এখনো অনুমোদন হয়নি, ৩০০ মানে হয়েছে।
+- [ ] OAuth app verification, scope `business.manage`।
+- [ ] শেষে `GOOGLE_BUSINESS_LIVE=true`।
+
+### Search Console
+
+- [ ] উপরের Google client-এ redirect `https://DOMAIN/v1/google-search/callback` ও `https://DOMAIN/api/auth/callback/google`।
+- [ ] Search Console API চালু করুন, read-only scope verify করান, তারপর `GSC_LIVE=true`।
+
+### LinkedIn Page
+
+- [ ] [LinkedIn developer portal](https://www.linkedin.com/developers/apps)-এ app, নিজের company Page-এর সঙ্গে যুক্ত। Setting: `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`।
+- [ ] "Community Management API" product-এর আবেদন। আগে Development, পরে screen recording দিয়ে Standard।
+- [ ] শেষে `LINKEDIN_LIVE=true`।
+
+মনে রাখুন: সাধারণ app-এ LinkedIn-এর login ৬০ দিনে শেষ হয়। App ৭ দিন আগে থেকে মালিককে জানাবে, কিন্তু নতুন করে sign in তাঁকেই করতে হবে।
+
+### Threads
+
+- [ ] Meta dashboard-এ Threads-এর আলাদা app ID ও secret। Setting: `THREADS_APP_ID`, `THREADS_APP_SECRET`।
+- [ ] App Review: `threads_basic`, `threads_content_publish`। পাস হলে `THREADS_LIVE=true`।
+
+### Pinterest
+
+- [ ] [Pinterest developers](https://developers.pinterest.com/)-এ app। Setting: `PINTEREST_APP_ID`, `PINTEREST_APP_SECRET`।
+- [ ] Standard access-এর আবেদন, sign-in থেকে Pin পর্যন্ত একটি video দিয়ে। Trial-এ Pin শুধু আপনি নিজে দেখবেন।
+- [ ] শেষে `PINTEREST_LIVE=true`।
+
+## ঘ. Website বা CMS: আপনার কোনো key লাগবে না
+
+প্রতিটি customer নিজের website নিজেই জোড়া দেবে: Brand Hub-এ মালিকানা প্রমাণ, তারপর Approvals → Channels → Website → "Built with"। আপনি শুধু আগে নিজের একটি site-এ পরীক্ষা করবেন।
+
+| CMS       | Customer কী দেবে                           | আগে জানিয়ে রাখার কথা                                                                        |
+| --------- | ------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| WordPress | Author role-এর user ও Application Password | Administrator login নেওয়া হয় না                                                             |
+| Shopify   | Store ঠিকানা, client ID ও secret           | App ও store একই organization-এ থাকতে হবে। তাই agency-র কাছে client-এর store-এর access লাগবে |
+| Webflow   | Site token                                 | Blog একটি CMS collection হতে হবে, যেখানে rich text ঘর আছে                                   |
+| Ghost     | API URL ও Admin API key                    | Ghost(Pro)-তে Publisher plan বা তার উপরে                                                    |
+| Wix       | Account ID ও API key                       | নিজের domain ও Wix Blog লাগবে। বিনামূল্যের wixsite.com ঠিকানায় হবে না                         |
+
+- [ ] পাঁচটির মধ্যে যেটির customer আগে পাবেন সেটিতে নিজের একটি test site। Draft, publish আর ছবি মিলিয়ে দেখুন।
+- [ ] Customer-এর form Wix, Webflow বা অন্য tool-এর হলে Insights → "Show form link and key" থেকে form link-টি সেই tool-এর webhook ঘরে বসবে। এতে lead গোনা হয়, কিন্তু visitor-এর নাম বা number রাখা হয় না।
+
+## ঙ. AI: ইচ্ছা হলে
+
+- [ ] OpenAI API key আর দৈনিক খরচের সীমা। Setting: `OPENAI_API_KEY`, `AI_DAILY_CENTS`, `PLANNER_LIVE`, `MARKETING_AI_LIVE`। না দিলে app নিজের template দিয়ে চলে, কোনো AI খরচ হয় না।
+
+## চ. চালু করার ক্রম
+
+1. ক অংশ শেষ করে `deploy.sh`। তখনো কিছুই publish হবে না।
+2. নিজের workspace-এ একটি CMS জোড়া দিয়ে draft বানান।
+3. `OUTBOUND_CANARY`-তে নিজের workspace ID, তারপর `LIVE_PUBLISH_ENABLED=true`। Calendar থেকে একটি article পাঠান।
+4. প্রতিটি network-এ একটি করে post, receipt-এর link খুলে মিলিয়ে দেখুন, তারপর Disconnect করে দেখুন।
+5. একবার backup restore, একবার `control/outbound.pause` দিয়ে সব থামানো।
+6. সব ঠিক থাকলে `OUTBOUND_CANARY` খালি করুন এবং প্রথম customer নিন।
+
+## ছ. Mobile app: app বানানো হলে
+
+API আর app-এর জন্য client তৈরি আছে, app নিজে এখনো বানানো হয়নি। [Developer-এর জন্য guide](MOBILE.md)। নিচের কোনোটা website live করতে লাগে না।
+
+- [ ] [Expo](https://expo.dev) account ও একটি project। App বানানোর সময়ই লাগবে।
+- [ ] Apple Developer account (বছরে টাকা দিতে হয়) ও Google Play Console account। দুটিতেই ব্যবসার নামে খুলুন, পরিচয় যাচাইয়ে সময় লাগে।
+- [ ] Notification চালু করতে: Expo-তে "Enhanced push security" চালু করে একটি access token নিন, Apple-এর push key আর Firebase project Expo-তে যোগ করুন। Setting: `EXPO_ACCESS_TOKEN`, শেষে `PUSH_LIVE=true`।
+- [ ] Website-এর link app-এ খুলতে: `IOS_APP_ID` (Team ID ও bundle ID একসঙ্গে), `ANDROID_PACKAGE`, `ANDROID_CERT_SHA256`।
+- [ ] Store-এ প্রকাশের পর: `APP_STORE_URL`, `PLAY_STORE_URL`। পুরোনো version বন্ধ করতে হলে `APP_MIN_IOS`, `APP_MIN_ANDROID`।
+- [ ] iOS app-এ plan বিক্রি বা checkout-এর link রাখার আগে Apple-এর 3.1 নিয়ম দেখে নিন। Google sign-in রাখলে "Sign in with Apple"-ও লাগবে, সেটা এখনো বানানো হয়নি।
+
+যাচাই: নিজের phone-এ sign in করুন, website-এর Settings → Devices-এ phone-টি দেখা যায় কিনা দেখুন, তারপর সেখান থেকে sign out করুন।
+
+## এখনো যা প্রমাণ হয়নি
+
+Code official documentation মেনে লেখা এবং নকল উত্তর দিয়ে পরীক্ষা করা। Shopify, Webflow, Ghost, Wix, Polar, Expo বা কোনো social network-এর আসল account-এ একবারও চালানো হয়নি, কারণ account নেই। তাই প্রতিটির প্রথম আসল পরীক্ষায় ছোটখাটো সমস্যা ধরা পড়তে পারে। সেজন্যই উপরের ক্রমে আগে নিজের workspace, পরে customer।

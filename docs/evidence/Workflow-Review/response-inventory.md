@@ -1,0 +1,75 @@
+# Response documentation inventory
+
+State before the work of 2026-12-31. All of these operations document their answer now. See [the current inventory](../../qa/evidence/api.csv) and [the comparison with real answers](../Mobile-API/README.md).
+
+Generated from the running local OpenAPI document. 61 of 128 operations have at least one declared response content type. The 67 operations below need a review. Some return a redirect, a stream or a download and need the appropriate response header or media type documented. Absence from the document does not demonstrate a runtime failure.
+
+| Method | Route                                                     |
+| ------ | --------------------------------------------------------- |
+| GET    | `/v1/workspaces/{wid}/brand`                              |
+| POST   | `/v1/workspaces/{wid}/sites`                              |
+| POST   | `/v1/workspaces/{wid}/sites/{id}/verify`                  |
+| POST   | `/v1/workspaces/{wid}/sites/{id}/seo`                     |
+| POST   | `/v1/workspaces/{wid}/scans`                              |
+| POST   | `/v1/workspaces/{wid}/brand/manual`                       |
+| PATCH  | `/v1/workspaces/{wid}/facts/{id}`                         |
+| GET    | `/v1/workspaces/{wid}/campaigns`                          |
+| POST   | `/v1/workspaces/{wid}/campaigns`                          |
+| POST   | `/v1/workspaces/{wid}/campaigns/{cid}/assist`             |
+| POST   | `/v1/workspaces/{wid}/campaigns/interpret`                |
+| GET    | `/v1/workspaces/{wid}/campaigns/{cid}/studio/demo/{kind}` |
+| GET    | `/v1/workspaces/{wid}/campaigns/{cid}/studio`             |
+| POST   | `/v1/workspaces/{wid}/campaigns/{cid}/studio`             |
+| POST   | `/v1/workspaces/{wid}/campaigns/{cid}/studio/assets`      |
+| POST   | `/v1/workspaces/{wid}/campaigns/{cid}/studio/render`      |
+| GET    | `/v1/workspaces/{wid}/reviews`                            |
+| POST   | `/v1/workspaces/{wid}/reviews`                            |
+| GET    | `/v1/workspaces/{wid}/reviews/{rid}/image`                |
+| POST   | `/v1/workspaces/{wid}/reviews/linkedin`                   |
+| POST   | `/v1/workspaces/{wid}/reviews/linkedin/revoke`            |
+| POST   | `/v1/workspaces/{wid}/reviews/instagram`                  |
+| POST   | `/v1/workspaces/{wid}/reviews/instagram/revoke`           |
+| POST   | `/v1/workspaces/{wid}/reviews/google`                     |
+| POST   | `/v1/workspaces/{wid}/reviews/google/revoke`              |
+| POST   | `/v1/workspaces/{wid}/reviews/threads`                    |
+| POST   | `/v1/workspaces/{wid}/reviews/threads/revoke`             |
+| POST   | `/v1/workspaces/{wid}/reviews/pinterest`                  |
+| POST   | `/v1/workspaces/{wid}/reviews/pinterest/revoke`           |
+| POST   | `/v1/workspaces/{wid}/reviews/connect`                    |
+| POST   | `/v1/workspaces/{wid}/reviews/website/connect`            |
+| POST   | `/v1/workspaces/{wid}/reviews/wordpress/disconnect`       |
+| POST   | `/v1/workspaces/{wid}/reviews/submit`                     |
+| POST   | `/v1/workspaces/{wid}/reviews/facebook/verify`            |
+| POST   | `/v1/workspaces/{wid}/reviews/channel/verify`             |
+| POST   | `/v1/workspaces/{wid}/reviews/facebook`                   |
+| POST   | `/v1/workspaces/{wid}/reviews/batch`                      |
+| POST   | `/v1/workspaces/{wid}/reviews/wordpress/inspect`          |
+| POST   | `/v1/workspaces/{wid}/reviews/reconcile`                  |
+| POST   | `/v1/facebook/{wid}/start`                                |
+| GET    | `/v1/facebook/callback`                                   |
+| GET    | `/v1/facebook/{wid}`                                      |
+| POST   | `/v1/facebook/{wid}`                                      |
+| POST   | `/v1/channels/{wid}/{network}/start`                      |
+| GET    | `/v1/channels/callback`                                   |
+| GET    | `/v1/channels/{wid}`                                      |
+| POST   | `/v1/channels/{wid}/{network}`                            |
+| GET    | `/v1/media/{token}/image.jpg`                             |
+| GET    | `/v1/workspaces/{wid}/calendar`                           |
+| POST   | `/v1/workspaces/{wid}/calendar`                           |
+| GET    | `/v1/workspaces/{wid}/insights`                           |
+| GET    | `/v1/workspaces/{wid}/insights/export`                    |
+| POST   | `/v1/workspaces/{wid}/insights/key`                       |
+| POST   | `/v1/workspaces/{wid}/insights/demo`                      |
+| GET    | `/v1/workspaces/{wid}/billing`                            |
+| POST   | `/v1/workspaces/{wid}/billing`                            |
+| POST   | `/v1/workspaces/{wid}/billing/checkout`                   |
+| POST   | `/v1/workspaces/{wid}/billing/portal`                     |
+| POST   | `/v1/billing/webhook`                                     |
+| GET    | `/v1/workspaces/{wid}/billing/export`                     |
+| POST   | `/v1/billing/sandbox/webhook`                             |
+| POST   | `/v1/events/{wid}`                                        |
+| POST   | `/v1/forms/{wid}/{key}`                                   |
+| POST   | `/v1/google-search/{wid}/start`                           |
+| GET    | `/v1/google-search/callback`                              |
+| GET    | `/v1/google-search/{wid}`                                 |
+| POST   | `/v1/google-search/{wid}`                                 |

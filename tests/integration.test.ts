@@ -1,3 +1,4 @@
+import { apiDocument } from "../apps/api/openapi";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import "dotenv/config";
 import { beforeAll, afterAll, it, expect } from "vitest";
@@ -42,6 +43,140 @@ it("describes and returns the public JSON contracts", async () => {
       mode: "preview only",
     });
 });
+it("documents the authentication and replay policy without duplicate headers", () => {
+  const { paths } = apiDocument(app);
+  const header = (path: string) =>
+    paths[path]?.post?.parameters?.filter(
+      (p) =>
+        "in" in p &&
+        p.in === "header" &&
+        p.name.toLowerCase() === "idempotency-key",
+    ) ?? [];
+  expect(header("/v1/crm-receiver")).toEqual([
+    expect.objectContaining({ required: true }),
+  ]);
+  for (const path of [
+    "/v1/sessions",
+    "/v1/sessions/verify",
+    "/v1/sessions/browser",
+    "/v1/shared-reports",
+    "/v1/billing/webhook",
+    "/v1/workspaces/{wid}/inbox/webhook",
+  ])
+    expect(header(path), path).toEqual([]);
+  expect(header("/v1/workspaces")).toEqual([
+    expect.objectContaining({ required: false }),
+  ]);
+  expect(paths["/v1/workspaces"]?.post?.security).toEqual([{ bearer: [] }]);
+  expect(paths["/v1/sessions"]?.post?.security).toBeUndefined();
+});
+it("documents every HTTP success with its actual status and media type", () => {
+  const { paths } = apiDocument(app);
+  const gaps: string[] = [];
+  let total = 0;
+  for (const [path, methods] of Object.entries(paths)) {
+    for (const method of ["get", "post", "patch", "delete", "put"] as const) {
+      const op = methods[method];
+      if (!op) continue;
+      total++;
+      const names = (op.parameters ?? []).flatMap((p) =>
+        "in" in p
+          ? [p.in + ":" + (p.in === "header" ? p.name.toLowerCase() : p.name)]
+          : [],
+      );
+      if (names.length !== new Set(names).size)
+        gaps.push(method + " " + path + " duplicate parameters");
+      expect(op.responses.default).toHaveProperty(
+        "$ref",
+        "#/components/responses/ApiError",
+      );
+      for (const [, name] of path.matchAll(/\{(\w+)\}/g))
+        if (
+          !op.parameters?.some(
+            (p) =>
+              "in" in p && p.in === "path" && p.name === name && p.required,
+          )
+        )
+          gaps.push(method + " " + path + " missing " + name);
+
+      const redirect = path.endsWith("/callback");
+      const code = redirect
+        ? "303"
+        : path.endsWith("/scans")
+          ? "202"
+          : method === "post" &&
+              ![
+                "/v1/billing/webhook",
+                "/v1/events/{wid}",
+                "/v1/forms/{wid}/{key}",
+                "/v1/workspaces/{wid}/insights/demo",
+              ].includes(path)
+            ? "201"
+            : "200";
+      const response = op.responses[code];
+      const mime = path.endsWith("/image.jpg")
+        ? "image/jpeg"
+        : path.endsWith("/image") || path.endsWith("/studio/render")
+          ? "image/png"
+          : path.endsWith("/insights/export")
+            ? "text/csv"
+            : path.endsWith("/studio/demo/{kind}")
+              ? "text/plain"
+              : "application/json";
+      const label = method + " " + path + " " + code;
+      if (!response || !("description" in response)) {
+        gaps.push(label);
+        continue;
+      }
+      if (redirect) {
+        if (!response.headers?.Location || response.content) gaps.push(label);
+        continue;
+      }
+      const schema = response.content?.[mime]?.schema;
+      if (!schema || !Object.keys(schema).length) gaps.push(label + " " + mime);
+      if (mime.startsWith("image/"))
+        expect(schema, label).toMatchObject({
+          type: "string",
+          format: "binary",
+        });
+    }
+  }
+  expect(total).toBeGreaterThanOrEqual(146);
+  expect(gaps).toEqual([]);
+});
+it("documents successful private workflow, inbox, follow-up and CRM responses", () => {
+  const { paths } = SwaggerModule.createDocument(
+    app,
+    new DocumentBuilder().build(),
+  );
+  expect(
+    paths["/v1/workspaces/{wid}/portal"]?.get?.responses?.["200"],
+  ).toHaveProperty("content.application/json.schema");
+  for (const name of [
+    "journeys",
+    "journeys/mine",
+    "automation",
+    "inbox",
+    "followups",
+    "crm",
+  ]) {
+    const path = paths["/v1/workspaces/{wid}/" + name];
+    expect(path?.get?.responses?.["200"], name).toHaveProperty(
+      "content.application/json.schema",
+    );
+    expect(path?.post?.responses?.["201"], name).toHaveProperty(
+      "content.application/json.schema",
+    );
+  }
+  for (const path of [
+    "/v1/email-choice",
+    "/v1/crm-receiver",
+    "/v1/workspaces/{wid}/inbox/webhook",
+  ])
+    expect(paths[path]?.post?.responses?.["201"], path).toHaveProperty(
+      "content.application/json.schema",
+    );
+});
 it("documents every request body, signed input and bodyless command", () => {
   const { paths } = SwaggerModule.createDocument(
     app,
@@ -50,6 +185,7 @@ it("documents every request body, signed input and bodyless command", () => {
   const empty = new Set([
     "/v1/workspaces/{wid}/sites/{id}/verify",
     "/v1/workspaces/{wid}/reviews/wordpress/disconnect",
+    "/v1/workspaces/{wid}/billing/portal",
   ]);
   for (const [url, path] of Object.entries(paths)) {
     for (const op of [path.post, path.patch, path.put]) {
@@ -76,13 +212,20 @@ it("documents every request body, signed input and bodyless command", () => {
       },
     },
   });
-  expect(paths[root + "inbox/webhook"]?.post?.parameters).toEqual(
-    expect.arrayContaining(
-      ["x-gp-time", "x-gp-signature"].map((name) =>
-        expect.objectContaining({ in: "header", required: true, name }),
+  for (const [url, headers] of [
+    [root + "inbox/webhook", ["x-gp-time", "x-gp-signature"]],
+    [
+      "/v1/billing/webhook",
+      ["webhook-id", "webhook-timestamp", "webhook-signature"],
+    ],
+  ] as const)
+    expect(paths[url]?.post?.parameters).toEqual(
+      expect.arrayContaining(
+        headers.map((name) =>
+          expect.objectContaining({ in: "header", required: true, name }),
+        ),
       ),
-    ),
-  );
+    );
 });
 it("reports liveness", async () => {
   await request(app.getHttpServer())

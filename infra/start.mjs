@@ -6,6 +6,23 @@ const config = { ...parse(readFileSync(".env")), ...process.env };
 const dev = !process.argv.includes("--preview");
 const children = new Set();
 const googleKeys = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"];
+// The API signs in to these networks and the worker posts and renews access.
+const channelKeys = [
+  "INSTAGRAM_LIVE",
+  "LINKEDIN_LIVE",
+  "GOOGLE_BUSINESS_LIVE",
+  "THREADS_LIVE",
+  "PINTEREST_LIVE",
+  "META_APP_ID",
+  "META_APP_SECRET",
+  "LINKEDIN_CLIENT_ID",
+  "LINKEDIN_CLIENT_SECRET",
+  "THREADS_APP_ID",
+  "THREADS_APP_SECRET",
+  "PINTEREST_APP_ID",
+  "PINTEREST_APP_SECRET",
+  "CHANNEL_TEST_WORKSPACE",
+];
 let api;
 // Two copies would show two versions of the app, so the second one stops here.
 for (const url of [config.APP_URL, config.API_URL]) {
@@ -58,6 +75,7 @@ function launch(args, keys) {
     "TOKEN_KEY",
     "SMTP_URL",
     "BACKUP_KEY",
+    "EXPO_ACCESS_TOKEN",
   ])
     delete env[key];
   for (const key of keys) if (config[key] !== undefined) env[key] = config[key];
@@ -97,15 +115,27 @@ function startService(app) {
             "INBOX_TEST_KEY",
             "SESSION_SECRET",
             "SANDBOX_WEBHOOK_SECRET",
-            "META_APP_ID",
-            "META_APP_SECRET",
+            "BILLING_LIVE",
+            "POLAR_ACCESS_TOKEN",
+            "POLAR_WEBHOOK_SECRET",
+            "POLAR_PRODUCT_SOLO",
+            "POLAR_PRODUCT_AGENCY",
+            "POLAR_SANDBOX",
             "SIGNUP_MODE",
             "SIGNUP_EMAILS",
             "SUPPORT_EMAIL",
             "TRUST_PROXY",
+            "APP_SCHEME",
+            "APP_MIN_IOS",
+            "APP_MIN_ANDROID",
+            "APP_STORE_URL",
+            "PLAY_STORE_URL",
+            "IOS_APP_ID",
+            "ANDROID_PACKAGE",
+            "ANDROID_CERT_SHA256",
           ]
         : ["WP_STAGING_ORIGIN"]),
-      // Both services deliver to the allowlisted test Page. The app secret stays in the API.
+      // Both services deliver to the allowlisted test Page.
       "META_TOKEN_KEY",
       "META_TEST_WORKSPACE",
       "META_TEST_PAGE_ID",
@@ -115,6 +145,9 @@ function startService(app) {
       "GSC_TEST_WORKSPACE",
       "GSC_LIVE",
       "META_LIVE",
+      ...channelKeys,
+      "PUSH_LIVE",
+      "EXPO_ACCESS_TOKEN",
       "TOKEN_KEY",
       "SMTP_URL",
       "MAIL_FROM",
@@ -170,6 +203,8 @@ launch(
     "API_URL",
     "APP_ENV",
     "META_LIVE",
+    ...channelKeys.filter((key) => key.endsWith("_LIVE")),
+    "BILLING_LIVE",
     "DEMO_ENABLED",
     "SIGNUP_MODE",
     "SUPPORT_EMAIL",

@@ -1,4 +1,5 @@
 "use client";
+import { channelName } from "../../../../packages/contracts/website";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -851,7 +852,7 @@ function Overview({
                         <span>
                           <b>{r.snapshot.item.title}</b>
                           <small>
-                            {r.snapshot.item.channel}, planned for{" "}
+                            {channelName(r.snapshot.item.channel)}, planned for{" "}
                             {when(r.snapshot.item.date)}
                           </small>
                         </span>
@@ -892,7 +893,8 @@ function Overview({
                 <span>
                   <b>{overview.last.title}</b>
                   <small>
-                    {overview.last.channel}, {recorded(overview.last.at)}
+                    {channelName(overview.last.channel)},{" "}
+                    {recorded(overview.last.at)}
                   </small>
                 </span>
               </Link>
@@ -918,7 +920,7 @@ function Overview({
                   <li key={c.name} className="row between">
                     <span className="flex items-center gap-2.5 text-sm font-semibold">
                       <ChannelIcon name={c.name} small />
-                      {c.name}
+                      {channelName(c.name)}
                     </span>
                     <Pill
                       tone={
@@ -942,8 +944,8 @@ function Overview({
               </ul>
               {!overview.channels.some((c) => c.name === "WordPress") && (
                 <p className="hint">
-                  WordPress asks for its password at each delivery and never
-                  keeps it.
+                  The website test asks for its password at each delivery and
+                  never keeps it.
                 </p>
               )}
             </section>

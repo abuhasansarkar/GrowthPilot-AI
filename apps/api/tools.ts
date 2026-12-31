@@ -1,3 +1,4 @@
+import { ApiQuery } from "@nestjs/swagger";
 import { JsonBody, Creates, Returns } from "./api-body";
 import {
   Body,
@@ -12,13 +13,16 @@ import {
   Query,
   Req,
 } from "@nestjs/common";
+import type { Prisma } from "@prisma/client";
 import type { Request } from "express";
 import * as shape from "../../packages/contracts/responses";
 import { z } from "zod";
-import { principal } from "./identity";
+import { principal, type Actor } from "./identity";
 import { audit, member, parse, scoped } from "./workspaces";
 import { entitlement, usage } from "../../packages/db/billing";
-import { revoked, siteState } from "../../packages/db/wordpress";
+import { channelStates, reconnectText } from "../../packages/db/channels";
+import { siteState } from "../../packages/db/wordpress";
+import { endsSoon } from "../../packages/contracts/channels";
 import { settings } from "../../packages/providers";
 import { networkIds, networks } from "../../packages/contracts/demo";
 import { plans } from "../../packages/contracts/billing";
@@ -57,6 +61,196 @@ const show = (row: {
   revision: row.revision,
   updated_at: row.updated_at.toISOString(),
 });
+export async function overviewOf(
+  tx: Prisma.TransactionClient,
+  actor: Actor,
+  workspace_id: string,
+): Promise<Overview> {
+  const { role, id: seat } = await member(tx, actor, workspace_id);
+  const owner = role === "owner",
+    writes = owner || role === "editor",
+    publishes = role !== "viewer";
+  const state = await entitlement(tx, workspace_id);
+  const published = publishes
+    ? ((await tx.reviews.findFirst({
+        where: {
+          workspace_id,
+          delivery: { path: ["status"], equals: "published" },
+        },
+        orderBy: { updated_at: "desc" },
+      })) as unknown as Review | null)
+    : null;
+  const issues: Overview["issues"] = [],
+    channels: Overview["channels"] = [];
+  const reviews = "/workspace/reviews/" + workspace_id + "?view=channels";
+  if (owner) {
+    const page = await tx.social_connections.findUnique({
+      where: { workspace_id },
+      select: {
+        secret: true,
+        expires_at: true,
+        health: true,
+        actor: true,
+        simulated: true,
+      },
+    });
+    const broken =
+      !!page &&
+      (page.health === "Healthy"
+        ? !page.secret ||
+          page.actor !== actor.id ||
+          (!!page.expires_at && page.expires_at <= new Date())
+        : page.health !== "Disconnected" && page.health !== "Revoked");
+    channels.push({
+      name: "Facebook",
+      demo: !!page?.simulated,
+      state: broken
+        ? "reconnect"
+        : page?.health === "Healthy"
+          ? "connected"
+          : "off",
+    });
+    if (broken) issues.push({ text: "Reconnect Facebook", href: reviews });
+    if (!settings().DEMO_ENABLED) {
+      const site = await siteState(tx, workspace_id);
+      const lost = !!site?.health.startsWith("Reconnect");
+      channels.unshift({
+        name: "WordPress",
+        demo: false,
+        state: lost ? "reconnect" : site?.catalog ? "connected" : "off",
+      });
+      if (lost) issues.push({ text: site!.health, href: reviews });
+      const live = await channelStates(tx, workspace_id, actor.id);
+      for (const n of networkIds) {
+        const c = live[n];
+        if (!c.ready) continue;
+        const { channel } = networks[n];
+        const lost =
+          !!c.account && !["Healthy", "Disconnected"].includes(c.health);
+        channels.push({
+          name: channel,
+          demo: false,
+          state: lost ? "reconnect" : c.account ? "connected" : "off",
+        });
+        if (lost) issues.push({ text: reconnectText(n), href: reviews });
+        else if (c.account && endsSoon(c.expires))
+          issues.push({
+            text: "Sign in to " + channel + " again before its access ends",
+            href: reviews,
+          });
+      }
+      if (!broken && page?.secret && endsSoon(page.expires_at))
+        issues.push({
+          text: "Sign in to Facebook again before its access ends",
+          href: reviews,
+        });
+    }
+    const accounts = {
+      linkedin: await tx.linkedin_demo_accounts.findUnique({
+        where: { workspace_id },
+      }),
+      google: await tx.google_demo_accounts.findUnique({
+        where: { workspace_id },
+      }),
+      threads: await tx.threads_demo_accounts.findUnique({
+        where: { workspace_id },
+      }),
+      pinterest: await tx.pinterest_demo_accounts.findUnique({
+        where: { workspace_id },
+      }),
+      instagram: await tx.instagram_demo_accounts.findUnique({
+        where: { workspace_id },
+      }),
+    };
+    for (const n of settings().DEMO_ENABLED ? networkIds : [])
+      channels.push({
+        name: networks[n].channel,
+        demo: true,
+        state: accounts[n]?.connected ? "connected" : "off",
+      });
+    const search = await tx.search_connections.findUnique({
+      where: { workspace_id },
+      select: { status: true },
+    });
+    if (search && !["connected", "disconnected"].includes(search.status))
+      issues.push({
+        text: "Reconnect Search Console",
+        href: "/workspace/insights/" + workspace_id,
+      });
+  }
+  const scans = writes
+    ? await tx.crawl_runs.findMany({
+        where: { workspace_id, site_id: { not: null } },
+        orderBy: { created_at: "desc" },
+        take: 4,
+        select: { id: true, source: true, status: true, created_at: true },
+      })
+    : [];
+  const spent = writes
+    ? await tx.usage_ledger.findMany({
+        where: { workspace_id },
+        orderBy: { created_at: "desc" },
+        take: 4,
+        select: { id: true, reason: true, units: true, created_at: true },
+      })
+    : [];
+  return {
+    credits: writes
+      ? {
+          used: await usage(tx, workspace_id, state.cycle),
+          limit: plans[state.plan].credits,
+          plan: state.plan,
+        }
+      : null,
+    leads:
+      role === "reviewer"
+        ? null
+        : await tx.conversion_events.count({
+            where: {
+              workspace_id,
+              type: "form_success",
+              occurred_at: { gte: new Date(Date.now() - 7 * 86400000) },
+            },
+          }),
+    awaiting: publishes
+      ? await tx.reviews.count({
+          where: { workspace_id, state: "in_review", reviewer: seat },
+        })
+      : 0,
+    last: published && {
+      id: published.id,
+      title: published.snapshot.item.title,
+      channel: published.snapshot.item.channel,
+      at: new Date(published.updated_at).toISOString(),
+    },
+    issues,
+    channels,
+    runs: [
+      ...scans.map((r) => ({
+        id: r.id,
+        text: "Website scan of " + r.source,
+        state: r.status,
+        at: r.created_at.toISOString(),
+      })),
+      ...spent.map((r) => ({
+        id: r.id,
+        text:
+          (r.reason === "planner"
+            ? "Campaign plan"
+            : r.reason === "studio"
+              ? "Studio drafts"
+              : "Weekly draft rule") +
+          ", " +
+          r.units +
+          (r.units === 1 ? " credit" : " credits"),
+        state: "completed",
+        at: r.created_at.toISOString(),
+      })),
+    ]
+      .sort((a, b) => b.at.localeCompare(a.at))
+      .slice(0, 5),
+  };
+}
 @Controller("v1/workspaces/:wid")
 export class Tools {
   @Get("overview")
@@ -67,171 +261,17 @@ export class Tools {
     @Param("wid") workspace_id: string,
   ): Promise<Overview> {
     const actor = await principal(req);
-    return scoped(actor, workspace_id, async (tx) => {
-      const { role, id: seat } = await member(tx, actor, workspace_id);
-      const owner = role === "owner",
-        writes = owner || role === "editor",
-        publishes = role !== "viewer";
-      const state = await entitlement(tx, workspace_id);
-      const published = publishes
-        ? ((await tx.reviews.findFirst({
-            where: {
-              workspace_id,
-              delivery: { path: ["status"], equals: "published" },
-            },
-            orderBy: { updated_at: "desc" },
-          })) as unknown as Review | null)
-        : null;
-      const issues: Overview["issues"] = [],
-        channels: Overview["channels"] = [];
-      const reviews = "/workspace/reviews/" + workspace_id + "?view=channels";
-      if (owner) {
-        const page = await tx.social_connections.findUnique({
-          where: { workspace_id },
-          select: {
-            secret: true,
-            expires_at: true,
-            health: true,
-            actor: true,
-            simulated: true,
-          },
-        });
-        const broken =
-          !!page &&
-          (page.health === "Healthy"
-            ? !page.secret ||
-              page.actor !== actor.id ||
-              (!!page.expires_at && page.expires_at <= new Date())
-            : page.health !== "Disconnected" && page.health !== "Revoked");
-        channels.push({
-          name: "Facebook",
-          demo: !!page?.simulated,
-          state: broken
-            ? "reconnect"
-            : page?.health === "Healthy"
-              ? "connected"
-              : "off",
-        });
-        if (broken) issues.push({ text: "Reconnect Facebook", href: reviews });
-        if (!settings().DEMO_ENABLED) {
-          const site = await siteState(tx, workspace_id);
-          const lost = !!site && site.health === revoked;
-          channels.unshift({
-            name: "WordPress",
-            demo: false,
-            state: lost ? "reconnect" : site?.catalog ? "connected" : "off",
-          });
-          if (lost) issues.push({ text: revoked, href: reviews });
-        }
-        const accounts = {
-          linkedin: await tx.linkedin_demo_accounts.findUnique({
-            where: { workspace_id },
-          }),
-          google: await tx.google_demo_accounts.findUnique({
-            where: { workspace_id },
-          }),
-          threads: await tx.threads_demo_accounts.findUnique({
-            where: { workspace_id },
-          }),
-          pinterest: await tx.pinterest_demo_accounts.findUnique({
-            where: { workspace_id },
-          }),
-          instagram: await tx.instagram_demo_accounts.findUnique({
-            where: { workspace_id },
-          }),
-        };
-        for (const n of settings().DEMO_ENABLED ? networkIds : [])
-          channels.push({
-            name: networks[n].channel,
-            demo: true,
-            state: accounts[n]?.connected ? "connected" : "off",
-          });
-        const search = await tx.search_connections.findUnique({
-          where: { workspace_id },
-          select: { status: true },
-        });
-        if (search && !["connected", "disconnected"].includes(search.status))
-          issues.push({
-            text: "Reconnect Search Console",
-            href: "/workspace/insights/" + workspace_id,
-          });
-      }
-      const scans = writes
-        ? await tx.crawl_runs.findMany({
-            where: { workspace_id, site_id: { not: null } },
-            orderBy: { created_at: "desc" },
-            take: 4,
-            select: { id: true, source: true, status: true, created_at: true },
-          })
-        : [];
-      const spent = writes
-        ? await tx.usage_ledger.findMany({
-            where: { workspace_id },
-            orderBy: { created_at: "desc" },
-            take: 4,
-            select: { id: true, reason: true, units: true, created_at: true },
-          })
-        : [];
-      return {
-        credits: writes
-          ? {
-              used: await usage(tx, workspace_id, state.cycle),
-              limit: plans[state.plan].credits,
-              plan: state.plan,
-            }
-          : null,
-        leads:
-          role === "reviewer"
-            ? null
-            : await tx.conversion_events.count({
-                where: {
-                  workspace_id,
-                  type: "form_success",
-                  occurred_at: { gte: new Date(Date.now() - 7 * 86400000) },
-                },
-              }),
-        awaiting: publishes
-          ? await tx.reviews.count({
-              where: { workspace_id, state: "in_review", reviewer: seat },
-            })
-          : 0,
-        last: published && {
-          id: published.id,
-          title: published.snapshot.item.title,
-          channel: published.snapshot.item.channel,
-          at: new Date(published.updated_at).toISOString(),
-        },
-        issues,
-        channels,
-        runs: [
-          ...scans.map((r) => ({
-            id: r.id,
-            text: "Website scan of " + r.source,
-            state: r.status,
-            at: r.created_at.toISOString(),
-          })),
-          ...spent.map((r) => ({
-            id: r.id,
-            text:
-              (r.reason === "planner"
-                ? "Campaign plan"
-                : r.reason === "studio"
-                  ? "Studio drafts"
-                  : "Weekly draft rule") +
-              ", " +
-              r.units +
-              (r.units === 1 ? " credit" : " credits"),
-            state: "completed",
-            at: r.created_at.toISOString(),
-          })),
-        ]
-          .sort((a, b) => b.at.localeCompare(a.at))
-          .slice(0, 5),
-      };
-    });
+    return scoped(actor, workspace_id, (tx) =>
+      overviewOf(tx, actor, workspace_id),
+    );
   }
   @Get("search")
   @Returns(shape.found)
+  @ApiQuery({
+    name: "q",
+    required: true,
+    schema: { type: "string", minLength: 2, maxLength: 80 },
+  })
   @Header("Cache-Control", "private, no-store")
   async search(
     @Req() req: Request,
@@ -257,6 +297,8 @@ export class Tools {
   }
   @Get("activity")
   @Returns(shape.activity)
+  @ApiQuery({ name: "cursor", type: String, format: "uuid", required: false })
+  @ApiQuery({ name: "group", enum: Object.keys(groups), required: false })
   @Header("Cache-Control", "private, no-store")
   async activity(
     @Req() req: Request,

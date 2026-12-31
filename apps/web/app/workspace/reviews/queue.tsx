@@ -46,7 +46,15 @@ import {
 } from "../../../../../packages/contracts/review";
 import { deliveryGuidance } from "../../../../../packages/contracts/preflight";
 import type { Studio } from "../../../../../packages/contracts/studio";
-import { WordPressSite } from "./site";
+import {
+  channelName,
+  platformName,
+  platforms,
+} from "../../../../../packages/contracts/website";
+import { postStates } from "../../../../../packages/contracts/channels";
+import { Coming } from "../../coming";
+import { LiveChannel } from "./live";
+import { WebsiteCard } from "./site";
 export function ReviewQueue({
   wid,
   campaign,
@@ -83,6 +91,8 @@ export function ReviewQueue({
     [catalog, connect] = useState<Catalog>(),
     [cat, category] = useState(""),
     [tag, label] = useState(""),
+    [writer, sign] = useState(""),
+    [live, bind] = useState(true),
     [note, comment] = useState(""),
     [thread, reply] = useState(""),
     [linked, link] = useState(false);
@@ -147,8 +157,15 @@ export function ReviewQueue({
   const version = studio?.versions[0],
     item = version?.snapshot.items[slot];
   const owner = queue?.role === "owner";
+  const network = networkFor(item?.channel);
+  // The connected live account that fits the selected item.
+  const wired = network && queue?.channels?.[network];
+  const liveAccount =
+    network && wired?.ready && wired.health === "Healthy" && wired.account
+      ? { network, ...wired.account }
+      : undefined;
   const article =
-    item?.channel === "Facebook" && social?.page
+    (item?.channel === "Facebook" && social?.page) || (liveAccount && live)
       ? (version?.snapshot.items.findIndex((v) => v.channel === "WordPress") ??
         -1)
       : -1;
@@ -159,7 +176,7 @@ export function ReviewQueue({
       (!filter || progress(r) === filter) &&
       (!channel || r.snapshot.item.channel === channel) &&
       (!words ||
-        (r.snapshot.item.title + " " + r.snapshot.item.channel)
+        (r.snapshot.item.title + " " + channelName(r.snapshot.item.channel))
           .toLowerCase()
           .includes(words)),
   );
@@ -188,6 +205,7 @@ export function ReviewQueue({
     connect(undefined);
     category("");
     label("");
+    sign("");
   }
   async function execute(fn: () => Promise<void>) {
     wait(true);
@@ -203,11 +221,14 @@ export function ReviewQueue({
   async function refresh() {
     setQueue(await request<QueueData>(root));
   }
-  const network = networkFor(item?.channel);
   const selectedProfile = network && queue?.[network];
   const useDemo =
     selectedProfile?.connected && destination === selectedProfile.handle;
-  const problem = useDemo && item && network && networks[network].problem(item);
+  const problem =
+    (useDemo || (liveAccount && live)) &&
+    item &&
+    network &&
+    networks[network].problem(item);
   const bound = boundNetwork(row?.snapshot);
   const approvedHandle = bound && row?.snapshot[bound];
   const channelLabel = bound && networks[bound].channel;
@@ -239,11 +260,16 @@ export function ReviewQueue({
       const target =
         item?.channel === "WordPress" && catalog
           ? {
+              ...(catalog.platform ? { platform: catalog.platform } : {}),
               site: catalog.site,
-              author: catalog.author,
+              author:
+                catalog.authors?.find((a) => String(a.id) === writer) ??
+                catalog.author,
               category:
-                catalog.categories.find((c) => c.id === Number(cat)) ?? null,
-              tag: catalog.tags.find((c) => c.id === Number(tag)) ?? null,
+                catalog.categories.find((c) => String(c.id) === cat) ??
+                (about.required ? catalog.categories[0] : null) ??
+                null,
+              tag: catalog.tags.find((c) => String(c.id) === tag) ?? null,
             }
           : null;
       const result = await request<{ id: string }>(root + "/submit", {
@@ -256,6 +282,7 @@ export function ReviewQueue({
           item?.channel === "Facebook"
             ? (social?.page ?? undefined)
             : undefined,
+        channel: live && !problem ? liveAccount : undefined,
         article: linked && article >= 0 ? article : undefined,
         target,
       });
@@ -293,6 +320,7 @@ export function ReviewQueue({
   const target = row?.snapshot.target;
   const demo = target?.site === "https://wordpress-staging.test";
   const own = auth.mode === "site" ? queue?.wordpress : undefined;
+  const about = platforms[catalog?.platform ?? "wordpress"];
   const placement = catalog && (
     <>
       <p>
@@ -301,28 +329,44 @@ export function ReviewQueue({
         {catalog.upload ? "can upload images" : "cannot upload images"}.
       </p>
       <div className="fields">
-        <label>
-          Category
-          <select value={cat} onChange={(e) => category(e.target.value)}>
-            <option value="">Site default</option>
-            {catalog.categories.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Tag
-          <select value={tag} onChange={(e) => label(e.target.value)}>
-            <option value="">None</option>
-            {catalog.tags.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {!!catalog.authors && catalog.authors.length > 1 && (
+          <label>
+            Author
+            <select value={writer} onChange={(e) => sign(e.target.value)}>
+              {catalog.authors.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {about.place && (
+          <label>
+            {about.place}
+            <select value={cat} onChange={(e) => category(e.target.value)}>
+              {!about.required && <option value="">Site default</option>}
+              {catalog.categories.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {about.tag && (
+          <label>
+            {about.tag}
+            <select value={tag} onChange={(e) => label(e.target.value)}>
+              <option value="">None</option>
+              {catalog.tags.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
     </>
   );
@@ -336,7 +380,9 @@ export function ReviewQueue({
       ? target.site.replace("https://", "")
       : row.snapshot.facebook
         ? row.snapshot.facebook.name
-        : (demoName(row.snapshot) ?? "Export only");
+        : (row.snapshot.channel?.name ??
+          demoName(row.snapshot) ??
+          "Export only");
   // A saved filter can name a status that no row has now.
   const options = (values: string[], now: string) =>
     [...new Set(now ? [...values, now] : values)].sort();
@@ -357,6 +403,25 @@ export function ReviewQueue({
       />
     ) : null;
   };
+  const connection = (key: Network) => {
+    const state = queue?.channels?.[key];
+    return state ? (
+      <LiveChannel
+        key={key}
+        wid={wid}
+        network={key}
+        state={state}
+        campaign={campaign}
+        slot={slot}
+        run={execute}
+        refresh={async () => {
+          await refresh();
+        }}
+      />
+    ) : (
+      simulator(key)
+    );
+  };
   const facebook = owner && social && (
     <Facebook
       wid={wid}
@@ -367,8 +432,8 @@ export function ReviewQueue({
       refresh={refresh}
     />
   );
-  const wordpress = owner && queue && own && (
-    <WordPressSite
+  const website = owner && queue && own && (
+    <WebsiteCard
       root={root}
       brand={"/workspace/brand/" + wid}
       state={own}
@@ -380,7 +445,7 @@ export function ReviewQueue({
       }}
     >
       {placement}
-    </WordPressSite>
+    </WebsiteCard>
   );
   const staging = owner && queue && !own && (
     <section className="card stack">
@@ -478,16 +543,28 @@ export function ReviewQueue({
   );
   // The connection for one channel sits next to the item that needs it.
   const panel = (channel?: string) => {
-    if (channel === "WordPress") return wordpress || staging;
+    if (channel === "WordPress") return website || staging;
     if (channel === "Facebook") return facebook;
     const key = networkFor(channel);
-    return key ? simulator(key) : null;
+    return key ? connection(key) : null;
   };
   const connected =
-    networkIds.filter((n) => queue?.[n]?.connected).length +
+    networkIds.filter(
+      (n) =>
+        queue?.[n]?.connected ||
+        (queue?.channels?.[n].account &&
+          queue.channels[n].health === "Healthy"),
+    ).length +
     (social?.page ? 1 : 0) +
     (catalog ? 1 : 0);
   const fb = row?.snapshot.facebook;
+  const net = row?.snapshot.channel;
+  const netState = net && queue?.channels?.[net.network];
+  const netReady =
+    !!netState &&
+    netState.health === "Healthy" &&
+    netState.account?.id === net.id;
+  const site = platformName(target?.platform);
   const check =
     row && owner
       ? deliveryGuidance({
@@ -495,27 +572,31 @@ export function ReviewQueue({
           overdue: stale(row.delivery, row.updated_at),
           approved: row.state === "approved",
           unresolved: open.length,
-          bound: !!(target || bound || fb),
+          bound: !!(target || bound || fb || net),
           simulated: !!(demo || bound || fb?.simulated),
           connected: target
             ? target.site === catalog?.site
-            : fb
-              ? fb.id === social?.page?.id &&
-                fb.simulated === social.page.simulated
-              : !!(
-                  account &&
-                  account.connected &&
-                  account.handle === approvedHandle
-                ),
+            : net
+              ? netReady
+              : fb
+                ? fb.id === social?.page?.id &&
+                  fb.simulated === social.page.simulated
+                : !!(
+                    account &&
+                    account.connected &&
+                    account.handle === approvedHandle
+                  ),
           enabled: target
             ? own
               ? own.live
               : demo
                 ? !!queue?.demo
                 : !!queue?.staging
-            : fb
-              ? !!(fb.simulated || social?.enabled)
-              : !!bound,
+            : net
+              ? !!netState?.enabled
+              : fb
+                ? !!(fb.simulated || social?.enabled)
+                : !!bound,
           draftOnly: !!(target && !own && !demo && !queue?.stagingPublish),
         })
       : null;
@@ -525,6 +606,7 @@ export function ReviewQueue({
     !["published", "sending"].includes(row.delivery?.status ?? "") &&
     ((bound && (!account?.connected || account.handle !== approvedHandle)) ||
       (target && catalog?.site !== target.site) ||
+      (net && !netReady) ||
       (row.snapshot.facebook && social?.page?.id !== row.snapshot.facebook.id));
   return (
     <main className="page">
@@ -595,10 +677,17 @@ export function ReviewQueue({
                 account it was approved for.
               </p>
               <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+                {website || staging}
                 {facebook}
-                {wordpress || staging}
-                {networkIds.map(simulator)}
+                {networkIds.map(connection)}
               </div>
+              <section className="stack mt-8" aria-label="Coming soon">
+                <h2>Coming soon</h2>
+                <p>
+                  These are planned. They are not part of a plan or a price yet.
+                </p>
+                <Coming />
+              </section>
             </>
           ) : (
             <>
@@ -621,7 +710,7 @@ export function ReviewQueue({
                       >
                         {version.snapshot.items.map((v, i) => (
                           <option key={i} value={i}>
-                            {v.channel}, {when(v.date)}: {v.title}
+                            {channelName(v.channel)}, {when(v.date)}: {v.title}
                           </option>
                         ))}
                       </select>
@@ -656,6 +745,18 @@ export function ReviewQueue({
                         </select>
                       </label>
                     )}
+                    {liveAccount && (
+                      <label>
+                        {item.channel} destination
+                        <select
+                          value={live ? "live" : ""}
+                          onChange={(e) => bind(!!e.target.value)}
+                        >
+                          <option value="live">{liveAccount.name}</option>
+                          <option value="">Export only</option>
+                        </select>
+                      </label>
+                    )}
                     {owner && article >= 0 && (
                       <label>
                         <input
@@ -663,7 +764,7 @@ export function ReviewQueue({
                           checked={linked}
                           onChange={(e) => link(e.target.checked)}
                         />
-                        Link to the WordPress article once it is published
+                        Link to the website article once it is published
                       </label>
                     )}
                     {problem && (
@@ -680,13 +781,15 @@ export function ReviewQueue({
                           ? "Goes to " + catalog.site.replace("https://", "")
                           : item.channel === "Facebook" && social?.page
                             ? "Goes to " + social.page.name
-                            : owner
-                              ? useDemo
-                                ? "Local simulation @" + destination
-                                : item.channel !== "WordPress"
-                                  ? "Caption export only"
-                                  : "HTML export only"
-                              : "Goes to the workspace reviewer. A connected Page or earlier destination is kept."}
+                            : liveAccount && live
+                              ? "Goes to " + liveAccount.name
+                              : owner
+                                ? useDemo
+                                  ? "Local simulation @" + destination
+                                  : item.channel !== "WordPress"
+                                    ? "Caption export only"
+                                    : "HTML export only"
+                                : "Goes to the workspace reviewer. A connected Page or earlier destination is kept."}
                       </span>
                     </div>
                   </section>
@@ -749,7 +852,9 @@ export function ReviewQueue({
                             rows.map((r) => r.snapshot.item.channel),
                             channel,
                           ).map((c) => (
-                            <option key={c}>{c}</option>
+                            <option key={c} value={c}>
+                              {channelName(c)}
+                            </option>
                           ))}
                         </select>
                         <select
@@ -782,7 +887,8 @@ export function ReviewQueue({
                           <span>
                             <b>{r.snapshot.item.title}</b>{" "}
                             <small className="mb-1">
-                              {r.snapshot.item.channel}, version {r.revision}
+                              {channelName(r.snapshot.item.channel)}, version{" "}
+                              {r.revision}
                             </small>{" "}
                             <Pill state={progress(r)} />
                           </span>
@@ -807,7 +913,7 @@ export function ReviewQueue({
                       <div className="row between">
                         <span className="flex items-center gap-2.5 text-sm font-semibold">
                           <ChannelIcon name={row.snapshot.item.channel} />
-                          {row.snapshot.item.channel}
+                          {channelName(row.snapshot.item.channel)}
                         </span>
                         <Pill state={progress(row)} />
                       </div>
@@ -880,9 +986,30 @@ export function ReviewQueue({
                           )}
                         </div>
                       )}
-                      {row.snapshot.facebook && (
+                      {net &&
+                        owner &&
+                        row.state === "approved" &&
+                        (!row.delivery || row.delivery.status === "paused") &&
+                        (netReady ? (
+                          <p>
+                            Choose its time in the{" "}
+                            <Link
+                              className="link"
+                              href={"/workspace/calendar/" + wid}
+                            >
+                              calendar
+                            </Link>
+                            . It goes out by itself.
+                          </p>
+                        ) : (
+                          <p className="banner warn">
+                            Reconnect {net.name} before you schedule this post.
+                          </p>
+                        ))}
+                      {(row.snapshot.facebook || net) && (
                         <>
-                          {owner &&
+                          {row.snapshot.facebook &&
+                            owner &&
                             row.state === "approved" &&
                             (!row.delivery ||
                               row.delivery.status === "paused") &&
@@ -918,8 +1045,15 @@ export function ReviewQueue({
                               <h3>
                                 {row.delivery.receipt.simulated
                                   ? "Simulated receipt"
-                                  : "Facebook receipt"}
+                                  : channelName(row.snapshot.item.channel) +
+                                    " receipt"}
                               </h3>
+                              {row.delivery.receipt.state &&
+                                row.delivery.receipt.state !== "live" && (
+                                  <p className="banner warn">
+                                    {postStates[row.delivery.receipt.state]}
+                                  </p>
+                                )}
                               <p>
                                 {row.delivery.receipt.kind === "photo"
                                   ? "Photo"
@@ -943,7 +1077,10 @@ export function ReviewQueue({
                                     onClick={() =>
                                       execute(async () => {
                                         await request(
-                                          root + "/facebook/verify",
+                                          root +
+                                            (net
+                                              ? "/channel/verify"
+                                              : "/facebook/verify"),
                                           { id: row.id, version: row.version },
                                         );
                                         await refresh();
@@ -953,7 +1090,9 @@ export function ReviewQueue({
                                   >
                                     {row.delivery.receipt.simulated
                                       ? "Check simulated receipt"
-                                      : "Recheck Facebook receipt"}
+                                      : "Recheck " +
+                                        row.snapshot.item.channel +
+                                        " receipt"}
                                   </Button>
                                 )}
                                 {row.delivery.receipt.permalink && (
@@ -963,12 +1102,15 @@ export function ReviewQueue({
                                     target="_blank"
                                     rel="noreferrer"
                                   >
-                                    Verify on Facebook
+                                    Verify on {row.snapshot.item.channel}
                                   </a>
                                 )}
                                 <a
                                   className="link text-sm"
-                                  download="facebook-receipt.json"
+                                  download={
+                                    (net?.network ?? "facebook") +
+                                    "-receipt.json"
+                                  }
                                   href={
                                     "data:application/json;charset=utf-8," +
                                     encodeURIComponent(
@@ -989,18 +1131,20 @@ export function ReviewQueue({
                       )}
                       {row.delivery &&
                         !row.snapshot.facebook &&
+                        !net &&
                         !approvedHandle && (
                           <p role="status" className="banner">
-                            {demo ? "Simulated in WordPress" : "WordPress"}:{" "}
+                            {demo ? "Simulated in WordPress" : site}:{" "}
                             {stateName(row.delivery.status)}.{" "}
                             {row.delivery.reason}
                           </p>
                         )}
-                      {row.snapshot.facebook && row.delivery?.reason && (
-                        <p role="alert" className="banner warn">
-                          {row.delivery.reason}
-                        </p>
-                      )}
+                      {(row.snapshot.facebook || net) &&
+                        row.delivery?.reason && (
+                          <p role="alert" className="banner warn">
+                            {row.delivery.reason}
+                          </p>
+                        )}
                       {row.delivery?.status === "sending" && (
                         <div className="inset stack tight">
                           <p role="status">
@@ -1025,11 +1169,11 @@ export function ReviewQueue({
                         </div>
                       )}
                       {owner &&
-                        row.snapshot.facebook &&
+                        (row.snapshot.facebook || net) &&
                         row.delivery?.status === "uncertain" && (
                           <div className="inset stack tight">
                             <p>
-                              Open {row.snapshot.facebook.name} on Facebook and
+                              Open {place} on {row.snapshot.item.channel} and
                               look for this post, including recent activity.
                               Then record what you found.
                             </p>
@@ -1038,13 +1182,13 @@ export function ReviewQueue({
                                 variant="outline"
                                 onClick={() => settle(row, "not_sent")}
                               >
-                                Not on the Page
+                                Not on the {net ? "account" : "Page"}
                               </Button>
                               <Button
                                 variant="outline"
                                 onClick={() => settle(row, "sent")}
                               >
-                                Found on the Page
+                                Found on the {net ? "account" : "Page"}
                               </Button>
                             </div>
                           </div>
@@ -1057,8 +1201,11 @@ export function ReviewQueue({
                         ) && (
                           <div className="inset stack tight">
                             <p>
-                              Look in WordPress under Posts, including Trash.
-                              Move any copy of this draft to Trash, then record
+                              {target.platform
+                                ? "Look in " +
+                                  site +
+                                  " for this article, including drafts. Delete any copy of this draft, then record"
+                                : "Look in WordPress under Posts, including Trash. Move any copy of this draft to Trash, then record"}{" "}
                               that none is left. You can try again afterwards.
                             </p>
                             <Button
@@ -1066,13 +1213,23 @@ export function ReviewQueue({
                               className="justify-self-start"
                               onClick={() => settle(row, "not_sent")}
                             >
-                              No draft in WordPress
+                              No draft in {site}
                             </Button>
                           </div>
                         )}
                       {remote && (
                         <div className="inset stack tight">
-                          <h3>WordPress post #{remote.id}</h3>
+                          <h3>
+                            {target?.platform
+                              ? site + " article"
+                              : "WordPress post #" + remote.id}
+                          </h3>
+                          {remote.hidden && (
+                            <p className="banner warn">
+                              Published, but the page did not open for visitors
+                              yet. Posts that link to it wait until it does.
+                            </p>
+                          )}
                           {owner &&
                             target &&
                             ["uncertain", "conflict"].includes(
@@ -1080,8 +1237,8 @@ export function ReviewQueue({
                             ) && (
                               <>
                                 <p>
-                                  Compare the saved ID and approved content with
-                                  WordPress. This check only reads the post. A
+                                  Compare the saved ID and approved content with{" "}
+                                  {site}. This check only reads the post. A
                                   recovered draft stays unsent.
                                 </p>
                                 <Button
@@ -1103,20 +1260,29 @@ export function ReviewQueue({
                                 >
                                   {demo
                                     ? "Simulate WordPress check"
-                                    : "Verify WordPress post"}
+                                    : "Verify " + site + " post"}
                                 </Button>
                               </>
                             )}
-                          <p>
-                            Revision {remote.revisionId ?? remote.revision}
-                            {remote.media
-                              ? ", image #" + remote.media
-                              : ", no image"}
-                          </p>
+                          {!target?.platform && (
+                            <p>
+                              Revision {remote.revisionId ?? remote.revision}
+                              {remote.media
+                                ? ", image #" + remote.media
+                                : ", no image"}
+                            </p>
+                          )}
                           {demo ? (
                             <p className="break-all">
                               {remote.link} (simulated)
                             </p>
+                          ) : target?.platform ? (
+                            row.delivery?.status !== "published" && (
+                              <p>
+                                The draft is saved in {site}. Open it there to
+                                see it in your design.
+                              </p>
+                            )
                           ) : (
                             <a
                               className="link text-sm"
@@ -1172,7 +1338,7 @@ export function ReviewQueue({
                                       ? "Publish now"
                                       : "Publish on staging"
                                     : own
-                                      ? "Create WordPress draft"
+                                      ? "Create " + site + " draft"
                                       : "Create staging draft"}
                                 </Button>
                               ) : (
@@ -1271,9 +1437,10 @@ export function ReviewQueue({
                               row.snapshot.article.title
                             ) : (
                               <>
-                                {bound === "google"
+                                {bound === "google" || net?.network === "google"
                                   ? "Learn more button opens "
-                                  : bound === "pinterest"
+                                  : bound === "pinterest" ||
+                                      net?.network === "pinterest"
                                     ? "Pin opens "
                                     : "Link "}
                                 <code className="break-all">

@@ -5,7 +5,7 @@ import {
   design,
   candidates,
   isBusiness,
-  retentionWindow,
+  windowFor,
   type Overview,
   type State,
   type Trigger,
@@ -133,6 +133,7 @@ export async function checkRun(
   if (
     !c ||
     c.reason ||
+    c.task !== r.task ||
     c.due > Date.now() ||
     !(await team(tx, workspace_id)).some((m) => m.id === r.assignee)
   )
@@ -147,7 +148,14 @@ export async function evaluate(
   now: number,
 ) {
   const { timezone, flows, runs, data, members } = await load(tx, workspace_id);
-  const recent = releases(runs);
+  const recent = releases(runs),
+    release = windowFor(timezone, now);
+  const inserts: Prisma.journey_runsCreateManyInput[] = [];
+  const cancelled: string[] = [];
+  const updates: Pick<
+    journey_runs,
+    "id" | "due" | "released" | "note" | "state"
+  >[] = [];
   let next = Infinity,
     changed = 0;
   for (const flow of flows) {
@@ -163,34 +171,22 @@ export async function evaluate(
       continue;
     }
     const matches = candidates(data, d, timezone).filter((c) => !c.reason);
-    const valid = new Set(matches.map((c) => c.sale)),
+    // Never deliver stale instructions if a refund changes the selected branch.
+    const valid = new Map(matches.map((c) => [c.sale, c.task])),
       existing = new Map(
         runs.filter((r) => r.flow === flow.id).map((r) => [r.sale, r]),
       );
     for (const r of existing.values()) {
-      if (pending.includes(r.state) && !valid.has(r.sale)) {
-        await tx.journey_runs.update({
-          where: { id: r.id },
-          data: {
-            state: "cancelled",
-            note: "No longer eligible",
-            revision: { increment: 1 },
-          },
-        });
+      if (pending.includes(r.state) && valid.get(r.sale) !== r.task) {
+        cancelled.push(r.id);
         changed++;
       }
     }
     for (const c of matches) {
       const old = existing.get(c.sale);
-      if (old && old.state !== "waiting") continue;
+      if (old && (old.state !== "waiting" || old.task !== c.task)) continue;
       const business = isBusiness(d.trigger);
-      const time = business
-        ? c.due
-        : retentionWindow(
-            Math.max(now, c.due),
-            timezone,
-            recent.get(c.customer) ?? null,
-          );
+      const time = business ? c.due : release(c.due, recent.get(c.customer));
       const waiting = time > now;
       if (waiting) next = Math.min(next, time);
       else if (!business) recent.set(c.customer, now);
@@ -211,25 +207,44 @@ export async function evaluate(
       if (old) {
         if (waiting && old.due.getTime() === time && old.note === note)
           continue;
-        await tx.journey_runs.update({
-          where: { id: old.id },
-          data: { ...fields, revision: { increment: 1 } },
-        });
+        updates.push({ id: old.id, ...fields });
       } else
-        await tx.journey_runs.create({
-          data: {
-            workspace_id,
-            flow: flow.id,
-            customer: c.customer,
-            sale: c.sale,
-            trigger: d.trigger,
-            task: d.task,
-            assignee: d.assignee,
-            ...fields,
-          },
+        inserts.push({
+          workspace_id,
+          flow: flow.id,
+          customer: c.customer,
+          sale: c.sale,
+          trigger: d.trigger,
+          task: c.task,
+          assignee: d.assignee,
+          ...fields,
         });
       changed++;
     }
+  }
+  // Persist decisions together under the same workspace lock as the lease.
+  for (let i = 0; i < inserts.length; i += 500)
+    await tx.journey_runs.createMany({ data: inserts.slice(i, i + 500) });
+  for (let i = 0; i < cancelled.length; i += 500)
+    await tx.journey_runs.updateMany({
+      where: {
+        workspace_id,
+        id: { in: cancelled.slice(i, i + 500) },
+        state: { in: pending },
+      },
+      data: {
+        state: "cancelled",
+        note: "No longer eligible",
+        revision: { increment: 1 },
+      },
+    });
+  for (let i = 0; i < updates.length; i += 500) {
+    const chunk = JSON.stringify(updates.slice(i, i + 500));
+    await tx.$executeRaw`UPDATE journey_runs AS r
+      SET state=u.state,note=u.note,due=u.due,released=u.released,revision=r.revision+1
+      FROM jsonb_to_recordset(${chunk}::jsonb)
+        AS u(id uuid,state text,note text,due timestamptz,released timestamptz)
+      WHERE r.workspace_id=${workspace_id}::uuid AND r.id=u.id AND r.state='waiting'`;
   }
   if (changed)
     await tx.access_events.createMany({

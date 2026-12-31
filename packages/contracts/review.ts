@@ -1,10 +1,17 @@
 import { z } from "zod";
 import { body, type Item } from "./studio";
-const term = z.strictObject({
-  id: z.int().positive(),
-  name: z.string().max(300),
-});
+import { channelIdentity, type ChannelIdentity } from "./channels";
+import { platformIds, type Platform } from "./website";
+// WordPress numbers its records. The other platforms use text.
+export const recordId = z.union([
+  z.int().positive(),
+  z.string().regex(/^[\w:/.-]{1,120}$/),
+]);
+export type RecordId = z.infer<typeof recordId>;
+const term = z.strictObject({ id: recordId, name: z.string().max(300) });
 export const destination = z.strictObject({
+  // Missing means WordPress. Reviews from before the other platforms have none.
+  platform: z.enum(platformIds).optional(),
   site: z.string().max(512),
   author: term,
   category: term.nullable(),
@@ -20,8 +27,11 @@ export const connectInput = auth.extend({ site: z.url().max(512).optional() });
 export type Auth = z.infer<typeof auth>;
 export type Target = z.infer<typeof destination>;
 export type Catalog = {
+  platform?: Platform;
   site: string;
   author: Target["author"];
+  // Offered when the platform lets the owner choose who signs the article.
+  authors?: Target["author"][];
   categories: Target["author"][];
   tags: Target["author"][];
   publish: boolean;
@@ -36,6 +46,8 @@ export const submit = z.strictObject({
   facebook: z
     .strictObject({ id: z.string(), name: z.string(), simulated: z.boolean() })
     .optional(),
+  // The connected live account of any other network.
+  channel: channelIdentity.optional(),
   linkedin: z.string().min(1).max(50).optional(),
   google: z.string().min(1).max(50).optional(),
   threads: z.string().min(1).max(50).optional(),
@@ -74,12 +86,15 @@ export type Entry = {
   text: string;
 };
 export type Remote = {
-  id: number;
+  id: RecordId;
   link: string;
   revision: string;
   revisionId?: number;
-  media: number;
+  // A media record, or the address of the image when the platform has none.
+  media: number | string;
   fingerprint: string;
+  // The platform confirmed the article, but its public page did not open yet.
+  hidden?: boolean;
 };
 export type Delivery = {
   status:
@@ -139,6 +154,7 @@ export type Review = {
     pinterest?: string;
     instagram?: string;
     facebook?: import("./social").PageIdentity;
+    channel?: ChannelIdentity;
     article?: { slot: number; title: string };
     time: string;
     timezone: string;
@@ -161,11 +177,13 @@ export type QueueData = {
     live: boolean;
     sites: string[];
     connection: {
+      platform: Platform;
       site: string;
       health: string;
       catalog: Catalog | null;
     } | null;
   };
+  channels?: import("./channels").ChannelStates;
   reviewers: { id: string; email: string }[];
   rows: Review[];
 };

@@ -1,4 +1,9 @@
-import { JsonBody } from "./api-body";
+import {
+  followupView,
+  changed,
+  preferenceReceipt,
+} from "../../packages/contracts/automation-responses";
+import { Creates, Returns, JsonBody } from "./api-body";
 import {
   Body,
   ConflictException,
@@ -50,6 +55,7 @@ export async function automationOwner<T>(
 @Controller("v1")
 export class Followups {
   @Post("email-choice")
+  @Creates(preferenceReceipt)
   @JsonBody(choice)
   @Header("Cache-Control", "no-store")
   async choose(@Body() raw: unknown) {
@@ -60,6 +66,7 @@ export class Followups {
     });
   }
   @Get("workspaces/:wid/followups")
+  @Returns(followupView)
   @Header("Cache-Control", "private, no-store")
   read(
     @Req() req: Request,
@@ -93,6 +100,7 @@ export class Followups {
     });
   }
   @Post("workspaces/:wid/followups")
+  @Creates(changed)
   @JsonBody(command)
   change(
     @Req() req: Request,

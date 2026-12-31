@@ -82,8 +82,16 @@ export const notices = obj({
   role: text,
   unread: count,
   items: z.array(
-    obj({ id, kind: text, title: text, at: date, read: z.boolean() }),
+    obj({
+      id,
+      kind: text,
+      title: text,
+      at: date,
+      read: z.boolean(),
+      review: id.nullable(),
+    }),
   ),
+  nextCursor: id.nullable(),
   preferences,
 }) satisfies z.ZodType<Inbox>;
 const digest = obj({ from: text, to: text, timezone: text, counts: metrics });

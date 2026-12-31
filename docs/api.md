@@ -235,7 +235,7 @@ GET and POST /v1/workspaces/:wid/client-pilot require a local demo owner. POST t
 
 ## Local release review
 
-[Operation inventory](qa/evidence/api.csv) covers 117 operations at 91 paths. 49 of them document their answer. The others are typed in the code but show no response shape yet. JSON request schemas use input validation contracts where available. The Studio image form accepts multipart image and rights. The five simulated channel families share a set of possible actions in Swagger. Only the matching channel action applies, and revoke routes require revoke. The sandbox billing event documents its envelope. Runtime validation, signing, role checks and revision rules still apply.
+[Operation inventory](qa/evidence/api.csv) covers 146 operations at 119 paths on 2026-12-31. Every one documents its successful answer: 143 a JSON body or a file, 3 a redirect. JSON request schemas use input validation contracts where available. The Studio image form accepts multipart image and rights. The five simulated channel families share a set of possible actions in Swagger. Only the matching channel action applies, and revoke routes require revoke. The sandbox billing event documents its envelope. Runtime validation, signing, role checks and revision rules still apply.
 
 GET /v1/workspaces/:wid/billing/automation-export returns automation.json to a local demo owner including during read-only expiry. The regular workspace download remains separate. This archive contains confirmed, non-withdrawn contacts, inbox content, workflow rules, CRM event status, email sequences, report settings and history. It excludes connection credentials, CRM endpoints, contact secrets and pilot notes. Treat user-authored content as private.
 
@@ -268,3 +268,58 @@ GET /v1/workspaces/:wid/client-reports returns published reports to members and 
 POST /v1/shared-reports is public. It takes workspace, id and token, and returns the report or 404. The limit is 60 requests a minute for each address.
 
 GET /v1/workspaces/:wid/billing/growth-export returns sales-strategy.json to the owner, also during read-only expiry. The response contract lists every field.
+
+## Live connections
+
+Owner routes. All of them need a signed-in owner.
+
+- GET /v1/channels/:wid returns the state of five networks: ready, enabled, health, account, options, expires, notice and revision.
+- POST /v1/channels/:wid/:network/start returns the sign-in address of the network. GET /v1/channels/callback receives the answer and returns to the Channels view.
+- POST /v1/channels/:wid/:network takes action select, check or disconnect with the current revision.
+- POST /v1/workspaces/:wid/reviews/website/connect takes platform, site and login. The WordPress route /connect stays.
+- POST /v1/workspaces/:wid/reviews/channel/verify reads a sent post again and never sends one.
+- POST /v1/workspaces/:wid/billing/checkout and /billing/portal return an address at Polar. They answer 404 while BILLING_LIVE is off.
+
+Public routes.
+
+- POST /v1/billing/webhook accepts signed messages of Polar only.
+- POST /v1/forms/:wid/:key counts a form as a lead. A repeat of the same message answers "duplicate". The limit is 300 requests a minute for each workspace.
+- GET /v1/media/:token/image.jpg serves one approved image for 45 minutes.
+
+## Workflow and retention review
+
+The automation and client portal reads, automation commands, follow-up settings, email preference receipt, CRM controls and receiver, inbox reads and commands and inbox webhook now publish success shapes. See packages/contracts/automation-responses.ts and the [local audit](evidence/Workflow-Review/README.md). The CRM receiver requires an idempotency-key matching the event ID.
+
+## Phone app
+
+The app uses the same routes as the website. [Guide for the app](MOBILE.md) · [Decision](adr/0042-phone-app.md) · Contracts in packages/contracts/app.ts.
+
+**Token.** Send `Authorization: Bearer <token>` instead of a cookie. The Origin rule applies to requests with a cookie. A wrong token answers 401 and never falls back to a cookie.
+
+| Route                                      | Use                                                                                            |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| POST /v1/sessions                          | Email, password and device. Returns a token, or a challenge when a code is needed              |
+| POST /v1/sessions/verify                   | Challenge with an authenticator or recovery code. Returns the token                            |
+| POST /v1/sessions/handoff                  | Website only. Returns a link that opens the app for a signed-in person                         |
+| POST /v1/sessions/browser                  | Code of that link with the secret of the app. Returns a token                                  |
+| GET /v1/sessions/current                   | Person, expiry and device                                                                      |
+| PUT /v1/sessions/current/device            | Version and push address, at every start of the app                                            |
+| GET /v1/sessions, DELETE /v1/sessions/:id  | All signed-in devices. `current` ends the own session                                          |
+| GET /v1/app                                | Oldest accepted version, stores, scheme and public links. Needs no sign-in                     |
+| GET /v1/app/links/ios and /android         | Served by the website as /.well-known files. 404 until the owner sets the app IDs              |
+| GET /v1/workspaces/:wid/home               | Counts, next posts and problems for one screen                                                 |
+| GET /v1/workspaces/:wid/schedule?from=&to= | Planned posts of up to 62 days                                                                 |
+| GET /v1/workspaces/:wid/approvals          | `view` waiting or decided, `limit` up to 50, `cursor`. One item: /approvals/:id with `actions` |
+| GET /v1/workspaces/:wid/notices            | Now also takes `limit` and `cursor`. POST read accepts `ids`                                   |
+| GET /v1/workspaces/:wid/reviews/:rid/image | `?width=320`, 640 or 1080 returns a smaller JPEG                                               |
+| POST /v1/connect                           | The app collects the result of a provider sign-in with the ticket from the link                |
+
+**Errors.** Every refusal has `statusCode`, `code`, `retryable` and `message`. Codes: sign_in_required, mfa_required, plan_ended, forbidden, not_found, conflict, in_progress, already_done, idempotency_mismatch, invalid_idempotency_key, invalid_fields with `field` and `fields`, invalid_request, too_large, rate_limited with Retry-After, unavailable and server_error with `trace`.
+
+**Brand updates.** PATCH /v1/workspaces/:wid/facts/:id requires the current revision in If-Match, including double quotes. A stale value returns 412 with `precondition_failed`. Reload the latest fact before offering the action again. An updated revision needs a new replay key.
+
+**Repeats.** Signed-in changes that accept `Idempotency-Key` are marked in the [local schema](MOBILE.md). Use 16 to 100 letters, digits, hyphens or underscores. A successful request reserves its key for 24 hours. The same session and workspace seat can retrieve the saved answer with `Idempotency-Replayed` while the role is unchanged. A different JSON body returns 409. Uploads use the key alone, so use a fresh one for each file. Refresh after `already_done`, including large responses and changes of session or role. Sign-in, session changes, public receivers and image rendering do not use this replay mechanism. The CRM receiver requires its own event ID.
+
+## Workflow branches and mobile reliability
+
+The [operation index](evidence/Release-Review/api-index.md) lists all 146 routes, query names, response formats and optional replay support. The [release review](evidence/Release-Review/README.md) describes the separate checks for binary files and redirects.

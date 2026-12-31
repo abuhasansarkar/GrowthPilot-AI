@@ -8,9 +8,16 @@ import {
   currentApproval,
   Held,
   preparePage,
+  unopened,
 } from "../../packages/db/delivery";
+import {
+  dropChannel,
+  prepareChannel,
+  reconnectText,
+} from "../../packages/db/channels";
+import { asPage } from "../../packages/contracts/channels";
 import { backoff, maxAttempts } from "../../packages/contracts/calendar";
-import { dropSite, revoked, siteTransport } from "../../packages/db/wordpress";
+import { dropSite, reconnect, siteCms } from "../../packages/db/wordpress";
 import {
   accepts,
   type Delivery,
@@ -18,9 +25,11 @@ import {
 } from "../../packages/contracts/review";
 import { frozen } from "../../packages/providers/release";
 import { settings } from "../../packages/providers";
+import { channels } from "../../packages/providers/channels";
+import { wordpressCms } from "../../packages/providers/cms";
+import { opens } from "../../packages/providers/cms/base";
 import { FacebookError, post } from "../../packages/providers/facebook";
 import {
-  deliver,
   denied,
   demoSite,
   simulated,
@@ -182,59 +191,95 @@ async function prepare(tx: Tx, workspace_id: string, actor: string, r: Review) {
     throw new Held("Already attempted. Check the review before resending.");
   if (r.snapshot.facebook) {
     const page = await preparePage(tx, workspace_id, actor, r);
-    return page && { kind: "facebook" as const, ...page };
+    const first = await unopened(tx, workspace_id, r);
+    return page && { kind: "facebook" as const, first, ...page };
+  }
+  if (r.snapshot.channel) {
+    const ready = await prepareChannel(tx, workspace_id, actor, r);
+    const first = await unopened(tx, workspace_id, r);
+    return ready && { kind: "channel" as const, first, ...ready };
   }
   const { target, item } = r.snapshot,
     remote = r.delivery?.remote;
   if (!target || !remote)
-    throw new Held("Create the reviewed WordPress draft first.");
+    throw new Held("Create the reviewed website draft first.");
   await currentApproval(tx, workspace_id, r);
   if (target.site === demoSite) {
     if (!settings().DEMO_ENABLED) throw new Held("Simulation is disabled.");
     return {
-      kind: "wordpress" as const,
+      kind: "website" as const,
       target,
       item,
       remote,
-      call: simulated(item, target, remote),
+      cms: wordpressCms(simulated(item, target, remote)),
     };
   }
   if (target.site === process.env.WP_STAGING_ORIGIN)
     throw new Held("Publish staging articles from the Approval queue.");
-  const call = await siteTransport(tx, workspace_id, actor, target);
-  return { kind: "wordpress" as const, target, item, remote, call };
+  const cms = await siteCms(tx, workspace_id, actor, target);
+  return { kind: "website" as const, target, item, remote, cms };
 }
 type Ready = NonNullable<Awaited<ReturnType<typeof prepare>>>;
 export async function send(ready: Ready): Promise<Delivery> {
+  // A post must never lead visitors to an article that does not open yet.
+  if (ready.kind !== "website" && ready.first && !(await opens(ready.first)))
+    throw new FacebookError(
+      "The linked article does not open for visitors yet",
+      true,
+      300,
+    );
+  if (ready.kind === "channel") {
+    const { channel, posting } = ready;
+    const at = new Date().toISOString();
+    const sent = await channels[channel.network].post(posting);
+    return {
+      status: "published",
+      receipt: {
+        page: asPage(channel),
+        remoteId: sent.id,
+        permalink: sent.permalink,
+        at,
+        kind: posting.item.graphic ? "photo" : "link",
+        simulated: false,
+        state: sent.state,
+      },
+    };
+  }
   if (ready.kind === "facebook")
     return {
       status: "published",
       receipt: await post(ready.account, ready.facebook, ready.item, ready.png),
     };
-  const { target, item, remote, call } = ready;
+  const { target, item, remote, cms } = ready;
   return {
     status: "published",
-    remote: await deliver(call, target, item, remote),
+    remote: await cms.deliver(target, item, remote),
   };
 }
 function matchesDelivery(ready: Ready, result: Delivery) {
   if (result.status !== "published") return false;
-  if (ready.kind === "facebook") {
+  if (ready.kind !== "website") {
     const receipt = result.receipt;
+    const [page, item] =
+      ready.kind === "facebook"
+        ? [ready.facebook, ready.item]
+        : [asPage(ready.channel), ready.posting.item];
     return (
       !!receipt &&
       !!receipt.remoteId.trim() &&
-      receipt.page.id === ready.facebook.id &&
-      receipt.simulated === ready.facebook.simulated &&
+      receipt.page.id === page.id &&
+      receipt.simulated === page.simulated &&
       receipt.page.simulated === receipt.simulated &&
-      receipt.kind === (ready.item.graphic ? "photo" : "link") &&
+      receipt.kind === (item.graphic ? "photo" : "link") &&
       Number.isFinite(Date.parse(receipt.at))
     );
   }
   if (
     !result.remote ||
     result.remote.id !== ready.remote.id ||
-    result.remote.media !== ready.remote.media ||
+    // Only WordPress numbers its images. Other platforms may move the file.
+    (typeof ready.remote.media === "number" &&
+      result.remote.media !== ready.remote.media) ||
     !result.remote.fingerprint
   )
     return false;
@@ -334,7 +379,7 @@ export async function processDelivery(input: unknown, transport = send) {
         if (p.status !== "waiting_dependency")
           await record(tx, id, "waiting_dependency", {
             status: "waiting_dependency",
-            reason: "Waiting for the linked WordPress article.",
+            reason: "Waiting for the linked website article.",
           });
         await defer(tx, id, 60);
         return;
@@ -399,12 +444,15 @@ export async function processDelivery(input: unknown, transport = send) {
       outcome.status === "confirmed" &&
       r?.delivery?.status === "uncertain";
     if (!r || (!mine && !late) || !accepts(r, job.version)) return;
-    if (
-      job.ready.kind === "wordpress" &&
-      outcome.status === "blocked" &&
-      outcome.reason === denied
-    )
-      await dropSite(tx, workspace, revoked);
+    if (outcome.status === "blocked") {
+      const { ready } = job;
+      if (ready.kind === "website" && outcome.reason === denied)
+        await dropSite(tx, workspace, reconnect(ready.target.platform));
+      if (ready.kind === "channel" && outcome.reason.startsWith("Expired")) {
+        const { network } = ready.channel;
+        await dropChannel(tx, workspace, network, reconnectText(network));
+      }
+    }
     const delivery: Delivery =
       outcome.status === "confirmed"
         ? outcome.delivery

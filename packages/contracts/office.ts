@@ -4,6 +4,11 @@ import { segments } from "./outcomes";
 const date = z.iso.date().regex(/^20/);
 const known = z.int().positive(),
   count = z.int().nonnegative();
+export const taskStatus = z.strictObject({
+  action: z.enum(["finish", "reopen"]),
+  id: z.uuid(),
+  revision: known,
+});
 export const taskCommand = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("create"),
@@ -20,11 +25,7 @@ export const taskCommand = z.discriminatedUnion("action", [
     due: date,
     assignee: z.uuid(),
   }),
-  z.strictObject({
-    action: z.enum(["finish", "reopen"]),
-    id: z.uuid(),
-    revision: known,
-  }),
+  taskStatus,
 ]);
 export type TaskCommand = z.infer<typeof taskCommand>;
 export const task = z.strictObject({
@@ -38,6 +39,23 @@ export const task = z.strictObject({
   done: z.string().nullable(),
 });
 export type Task = z.infer<typeof task>;
+export const taskReceipt = task.pick({ id: true, revision: true, done: true });
+export const taskPage = z.strictObject({
+  today: z.iso.date(),
+  items: z
+    .array(
+      task.pick({
+        id: true,
+        revision: true,
+        title: true,
+        assignee: true,
+        due: true,
+      }),
+    )
+    .max(50),
+  nextCursor: z.string().nullable(),
+});
+export type TaskPage = z.infer<typeof taskPage>;
 export const taskBoard = z.strictObject({
   today: z.string(),
   owner: z.boolean(),

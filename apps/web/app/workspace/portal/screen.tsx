@@ -1,4 +1,5 @@
 "use client";
+import { channelName } from "../../../../../packages/contracts/website";
 import { useCallback, useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { request } from "../../request";
@@ -170,7 +171,10 @@ export function PortalScreen({ wid, first }: { wid: string; first?: string }) {
                             <input
                               type="checkbox"
                               aria-label={
-                                "Include " + i.channel + " " + when(i.planned)
+                                "Include " +
+                                channelName(i.channel) +
+                                " " +
+                                when(i.planned)
                               }
                               checked={checked.includes(i.id)}
                               onChange={(e) =>
@@ -198,7 +202,7 @@ export function PortalScreen({ wid, first }: { wid: string; first?: string }) {
                         <span>
                           <b>{i.title}</b>{" "}
                           <small className="mb-1">
-                            {i.channel}, version {i.revision}
+                            {channelName(i.channel)}, version {i.revision}
                           </small>{" "}
                           <Pill state={status(i)}>
                             {labels[status(i)] ?? stateName(status(i))}
@@ -225,7 +229,7 @@ export function PortalScreen({ wid, first }: { wid: string; first?: string }) {
               <div className="row between">
                 <span className="flex items-center gap-2.5 text-sm font-semibold">
                   <ChannelIcon name={item.channel} />
-                  {item.channel}, version {item.revision}
+                  {channelName(item.channel)}, version {item.revision}
                 </span>
                 <Pill state={status(item)}>
                   {labels[status(item)] ?? stateName(status(item))}

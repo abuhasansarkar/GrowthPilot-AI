@@ -11,7 +11,7 @@ import {
   headers,
   capture,
 } from "./helpers";
-import type { CrmView } from "../packages/contracts/crm";
+import { crmView } from "../packages/contracts/automation-responses";
 test("owner verifies the CRM receiver, syncs a contact and withdraws during pause", async ({
   page: p,
 }) => {
@@ -24,7 +24,7 @@ test("owner verifies the CRM receiver, syncs a contact and withdraws during paus
     root = "/v1/workspaces/" + w,
     path = root + "/crm";
   const read = async () =>
-    (await (await p.request.get(path)).json()) as CrmView;
+    crmView.parse(await (await p.request.get(path)).json());
   const received = async (type: string) => {
     await expect
       .poll(

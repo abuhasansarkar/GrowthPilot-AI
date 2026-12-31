@@ -1,3 +1,11 @@
+import {
+  inboxView,
+  inboxReceipt,
+} from "../packages/contracts/automation-responses";
+import {
+  automationView,
+  portalView,
+} from "../packages/contracts/automation-responses";
 import { preset } from "../packages/contracts/journeys";
 import { automationArchive } from "../packages/contracts/automation-archive";
 import { test, expect, type Page } from "@playwright/test";
@@ -121,7 +129,7 @@ test("editor proposes, client requests changes and approves, owner pauses the ba
     await expect(item).toContainText("Harbor Wash (simulated)");
     await expect(item).toContainText("https://harbor-wash.test/quote");
     const portal = async () => (await c.request.get(base + "/portal")).json();
-    const first = await portal();
+    const first = portalView.parse(await portal());
     expect(first.items).toHaveLength(1);
     expect(JSON.stringify(first)).not.toMatch(/cost|credits|tokens|@example/);
     for (const path of ["/automation", "/campaigns"])
@@ -274,7 +282,7 @@ test("editor proposes, client requests changes and approves, owner pauses the ba
     expect((await c.request.get(inboxPath)).status()).toBe(403);
     await post(c, inboxPath, demo, 403);
     await post(e, inboxPath, demo, 403);
-    const thread = await post(owner, inboxPath, demo);
+    const thread = inboxReceipt.parse(await post(owner, inboxPath, demo));
     const before = await (await e.request.get(inboxPath)).json();
     expect(before.threads).toHaveLength(0);
     await post(owner, inboxPath, {
@@ -283,8 +291,10 @@ test("editor proposes, client requests changes and approves, owner pauses the ba
       revision: 1,
       seat: before.me,
     });
-    const assigned = await (await e.request.get(inboxPath)).json();
-    expect(assigned.threads[0].id).toBe(thread.id);
+    const assigned = inboxView.parse(
+      await (await e.request.get(inboxPath)).json(),
+    );
+    expect(assigned.threads[0]!.id).toBe(thread.id);
     await post(e, inboxPath, {
       action: "draft",
       id: thread.id,
@@ -366,13 +376,16 @@ test("editor proposes, client requests changes and approves, owner pauses the ba
     await post(
       c,
       base + "/reviews",
-      { id: first.items[0].id, version: 1, action: "approve" },
+      { id: first.items[0]!.id, version: 1, action: "approve" },
       409,
     );
 
     // The owner authorizes this exact version before the client decides.
-    const automation = async () =>
-      (await owner.request.get(base + "/automation")).json();
+    const automation = async () => {
+      const data = await (await owner.request.get(base + "/automation")).json();
+      automationView.parse(data);
+      return data;
+    };
     const [candidate] = (await automation()).candidates;
     await post(
       owner,

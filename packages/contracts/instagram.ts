@@ -36,7 +36,7 @@ export type InstagramReceipt = {
 };
 export function imageProblem(item: Item) {
   if (item.channel !== "Instagram" || item.graphic?.layout !== "square")
-    return "Attach a square graphic in Studio for Instagram simulation.";
+    return "Attach a square graphic in Studio for Instagram.";
   if (!item.graphic.alt.trim()) return "Add image alt text.";
   if (lengthOf(item) > 2200)
     return "Shorten the caption and tracked URL to 2,200 characters.";

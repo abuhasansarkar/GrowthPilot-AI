@@ -5,6 +5,8 @@ import { journeyTask } from "./journeys";
 import { reportTask } from "./weekly-reports";
 import { crmTask } from "./crm";
 import { followup } from "./followups";
+import { expo, pushTask } from "./push";
+import { done, held, later, type Task } from "./tasks";
 import { db } from "../../packages/db";
 import { asOwner, connected, Held } from "../../packages/db/delivery";
 import {
@@ -14,6 +16,8 @@ import {
   reviewData,
 } from "../../packages/db/planner";
 import { place, planned } from "../../packages/db/schedule";
+import { channelAccounts } from "../../packages/db/channels";
+import { networkFor } from "../../packages/contracts/demo";
 import { siteTarget } from "../../packages/db/wordpress";
 import {
   defaults,
@@ -34,22 +38,7 @@ import { generate, validatePack } from "../../packages/contracts/studio";
 import { sendMail } from "../../packages/providers/mail";
 import { compile } from "../../packages/providers/planner";
 type Tx = Prisma.TransactionClient;
-export type Task = {
-  id: string;
-  workspace: string;
-  kind:
-    | "notify"
-    | "rule"
-    | "batch"
-    | "insights"
-    | "followup"
-    | "crm"
-    | "report"
-    | "journey"
-    | "briefing";
-  subject: string;
-  token: string;
-};
+export type { Task };
 // Provider imports are claimed apart, so a slow answer never delays notices.
 export function claimTasks(
   workspace?: string,
@@ -66,18 +55,6 @@ export function claimTasks(
       RETURNING id,workspace_id AS workspace,kind,subject,lease_token AS token`;
   });
 }
-const held = async (tx: Tx, t: Task) =>
-  !!(await tx.automation_queue.count({
-    where: { id: t.id, lease_token: t.token, lease_until: { gt: new Date() } },
-  }));
-// A newer event clears the token, so its work is never dropped here.
-const done = (tx: Tx, t: Task) =>
-  tx.automation_queue.deleteMany({ where: { id: t.id, lease_token: t.token } });
-const later = (tx: Tx, t: Task, at: number) =>
-  tx.automation_queue.updateMany({
-    where: { id: t.id, lease_token: t.token },
-    data: { next_at: new Date(at), lease_token: null, lease_until: null },
-  });
 const tell = (tx: Tx, workspace: string, user: string, text: string) =>
   tx.$executeRaw`SELECT notify_members(${workspace}::uuid,ARRAY[${user}],'automation',${text},NULL)`;
 async function notify(t: Task, mail: typeof sendMail, now: number) {
@@ -252,6 +229,9 @@ async function runRule(t: Task, now: number) {
         ? ((await connected(tx, workspace_id, owner.id)) ?? undefined)
         : undefined;
       const site = eligible ? await siteTarget(tx, workspace_id) : null;
+      const accounts = eligible
+        ? await channelAccounts(tx, workspace_id, owner.id)
+        : {};
       let campaign_id = rule.campaign_id,
         created = 0,
         capped = left <= 0;
@@ -323,6 +303,7 @@ async function runRule(t: Task, now: number) {
                 !new URL(item.cta).hostname.endsWith(".test"))
                 ? facebook
                 : undefined;
+            const network = networkFor(item.channel);
             await tx.reviews.create({
               data: {
                 workspace_id,
@@ -333,6 +314,7 @@ async function runRule(t: Task, now: number) {
                 ...reviewData(version, slot, s, {
                   target: item.channel === "WordPress" ? site : null,
                   facebook: page,
+                  channel: network && accounts[network],
                 }),
                 history: [
                   {
@@ -428,13 +410,19 @@ async function runRule(t: Task, now: number) {
     });
   }
 }
-export async function processTask(t: Task, mail = sendMail, now = Date.now()) {
+export async function processTask(
+  t: Task,
+  mail = sendMail,
+  now = Date.now(),
+  phones = expo,
+) {
   if (t.kind === "journey") await journeyTask(t, now);
   else if (t.kind === "briefing") await briefingTask(t, now);
   else if (t.kind === "report") await reportTask(t, now);
   else if (t.kind === "crm") await crmTask(t);
   else if (t.kind === "followup") await followup(t, mail, now);
   else if (t.kind === "notify") await notify(t, mail, now);
+  else if (t.kind === "push") await pushTask(t, phones, now);
   else if (t.kind === "batch") await scheduleItem(t);
   else if (t.kind === "rule") await runRule(t, now);
   console.info(JSON.stringify({ event: "automation", kind: t.kind, id: t.id }));

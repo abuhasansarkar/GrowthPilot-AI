@@ -8,6 +8,28 @@ import {
 } from "../packages/contracts/journeys";
 import type { Book } from "../packages/contracts/sales";
 import { previewRows, retentionWindow } from "../packages/contracts/journeys";
+it("uses the same lifetime paid order count as Sales CRM after a return", () => {
+  const data = shop();
+  data.sales[0]!.history.push({ stage: "Returned", reason: "Quality", day });
+  data.entries.push({ ...data.entries[0]!, ref: "REFUND", kind: "refund" });
+  data.sales.push({
+    ...data.sales[0]!,
+    id: "next",
+    ref: "B",
+    history: [{ stage: "Ordered", day: "2026-04-05", reason: null }],
+  });
+  data.entries.push({
+    ...data.entries[0]!,
+    day: "2026-04-05",
+    sale: "B",
+    ref: "P2",
+  });
+  const welcome = candidates(data, preset("welcome", id), "UTC");
+  expect(welcome).toMatchObject([{ ref: "B", reason: "Existing buyer" }]);
+  expect(
+    candidates(data, { ...preset("reorder", id), audience: "repeat" }, "UTC"),
+  ).toMatchObject([{ ref: "B", reason: "" }]);
+});
 function shop() {
   const data = structuredClone(book);
   data.customers[0]!.segment = "B2C";
@@ -120,6 +142,46 @@ const book: Book = {
   entries: [],
   campaigns: [],
 };
+it("routes a single task by the highest matching amount for B2B and net B2C", () => {
+  const branches = [
+    { atLeast: 100, task: "Schedule a call" },
+    { atLeast: 5000, task: "Prepare priority review" },
+  ];
+  const d = { ...preset("lead", id), branches };
+  expect(design.parse(d)).toEqual(d);
+  expect(candidates(book, d, "UTC")[0]).toMatchObject({
+    branch: 2,
+    task: branches[1]!.task,
+  });
+  const buyer = { ...preset("reorder", id), branches };
+  const data = shop();
+  expect(candidates(data, buyer, "UTC")[0]).toMatchObject({
+    branch: 1,
+    task: branches[0]!.task,
+  });
+  data.entries.push({
+    ...data.entries[0]!,
+    kind: "refund",
+    ref: "RETURN",
+    amount: 101,
+  });
+  expect(candidates(data, buyer, "UTC")[0]).toMatchObject({
+    branch: 0,
+    task: buyer.task,
+  });
+  data.customers[0]!.blocked = true;
+  expect(
+    previewRows(data, buyer, "UTC", Date.now(), new Set(), new Map()),
+  ).toMatchObject({ eligible: 0, excluded: 1 });
+  for (const invalid of [
+    { ...d, minimum: 100 },
+    { ...d, branches: [...branches].reverse() },
+    { ...d, branches: [branches[0], branches[0]] },
+    { ...d, branches: [{ atLeast: 500, task: d.task }] },
+    { ...buyer, approval: false },
+  ])
+    expect(design.safeParse(invalid).success).toBe(false);
+});
 it("routes only matching open leads and enforces approval for retention", () => {
   const lead = preset("lead", id);
   expect(design.parse(lead)).toEqual(lead);
