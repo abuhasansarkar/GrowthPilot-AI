@@ -1,6 +1,15 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { dayMs, type Event, type Plan, type State } from "../contracts/billing";
+import {
+  dayMs,
+  graceDays,
+  type Event,
+  type Link as AnyLink,
+  type Plan,
+  type Service,
+  type State,
+} from "../contracts/billing";
+import { BillingError } from "./errors";
 // Polar is the seller of record. Checked against its API on 2026-12-30. See docs/providers.md.
 type Env = Record<string, string | undefined>;
 type Paid = Exclude<Plan, "trial">;
@@ -14,7 +23,6 @@ const product = (plan: Paid, env: Env = process.env) =>
   plan === "solo" ? env.POLAR_PRODUCT_SOLO : env.POLAR_PRODUCT_AGENCY;
 const planOf = (id: string | null | undefined, env: Env = process.env) =>
   (["solo", "agency"] as const).find((p) => !!id && product(p, env) === id);
-export class BillingError extends Error {}
 async function ask(path: string, body: object, method = "POST") {
   const root =
     process.env.POLAR_SANDBOX === "true"
@@ -115,9 +123,9 @@ export function signed(
   });
 }
 // The message ID is text. The ledger wants a UUID, always the same for one message.
-export function eventId(id: string) {
+export function eventId(id: string, service: Service = "polar") {
   const h = createHash("sha256")
-    .update("polar:" + id)
+    .update(service + ":" + id)
     .digest("hex");
   return [
     h.slice(0, 8),
@@ -192,8 +200,7 @@ export function read(raw: Buffer): PolarEvent | null {
         data: subscription.parse(data),
       };
 }
-export type Link = { subscription: string; at: number };
-const graceDays = 3;
+type Link = Pick<AnyLink, "subscription" | "at">;
 // The plan that follows from what the payment service says now.
 export function settle(
   old: State,
@@ -201,7 +208,7 @@ export function settle(
   id: string,
   link?: Link,
   env: Env = process.env,
-): (Event & { polar: Link }) | null {
+): (Event & { link: AnyLink }) | null {
   const s = event.kind === "order" ? event.data.subscription : event.data;
   if (!s) return null;
   const at = Math.max(s.modified_at ?? s.created_at, event.at);
@@ -275,6 +282,11 @@ export function settle(
                 : " confirm"),
         }
       : null,
-    polar: late && link ? link : { subscription: s.id, at },
+    link: {
+      service: "polar",
+      ...(late && link
+        ? { subscription: link.subscription, at: link.at }
+        : { subscription: s.id, at }),
+    },
   };
 }

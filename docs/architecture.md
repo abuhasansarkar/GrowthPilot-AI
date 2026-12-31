@@ -123,9 +123,10 @@ See decisions [0034](adr/0034-journeys.md), [0035](adr/0035-cmo-desk.md), [0036]
 - `packages/providers/cms` holds one file for each website platform and the shared flow. `packages/providers/channels` holds one file for each network. Both turn every failure into retry, blocked, failed or uncertain, and the worker decides what happens next.
 - `packages/db/channels.ts` stores, reads and renews grants. `packages/db/wordpress.ts` does the same for every website platform. The name is historical.
 - `packages/providers/connections.ts` lists every outside service with its keys, its switch and its addresses. `pnpm launch:check` prints the list, and the production check stops when a switch is on without its keys.
+- `packages/providers/stripe.ts` talks to Stripe and turns a subscription into a plan. `packages/db/stripe.ts` stores that plan and reads again when another change was faster. `infra/stripe.ts` holds the commands stripe-setup, stripe-check and stripe-sync.
 - `packages/contracts/coming.ts` is the only list of planned work. It has no links or buttons.
 
-See decisions [0038](adr/0038-website-platforms.md), [0039](adr/0039-live-channels.md) and [0040](adr/0040-payments.md).
+See decisions [0038](adr/0038-website-platforms.md), [0039](adr/0039-live-channels.md), [0040](adr/0040-payments.md) and [0046](adr/0046-stripe.md).
 
 ## Phone app
 

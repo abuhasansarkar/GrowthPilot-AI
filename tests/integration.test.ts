@@ -61,6 +61,7 @@ it("documents the authentication and replay policy without duplicate headers", (
     "/v1/sessions/browser",
     "/v1/shared-reports",
     "/v1/billing/webhook",
+    "/v1/billing/stripe",
     "/v1/workspaces/{wid}/inbox/webhook",
   ])
     expect(header(path), path).toEqual([]);
@@ -69,6 +70,7 @@ it("documents the authentication and replay policy without duplicate headers", (
   ]);
   expect(paths["/v1/workspaces"]?.post?.security).toEqual([{ bearer: [] }]);
   expect(paths["/v1/sessions"]?.post?.security).toBeUndefined();
+  expect(paths["/v1/billing/stripe"]?.post?.security).toBeUndefined();
 });
 it("documents every HTTP success with its actual status and media type", () => {
   const { paths } = apiDocument(app);
@@ -107,6 +109,7 @@ it("documents every HTTP success with its actual status and media type", () => {
           : method === "post" &&
               ![
                 "/v1/billing/webhook",
+                "/v1/billing/stripe",
                 "/v1/emails",
                 "/v1/events/{wid}",
                 "/v1/forms/{wid}/{key}",
@@ -142,7 +145,7 @@ it("documents every HTTP success with its actual status and media type", () => {
         });
     }
   }
-  expect(total).toBeGreaterThanOrEqual(147);
+  expect(total).toBeGreaterThanOrEqual(149);
   expect(gaps).toEqual([]);
 });
 it("documents successful private workflow, inbox, follow-up and CRM responses", () => {
@@ -187,6 +190,7 @@ it("documents every request body, signed input and bodyless command", () => {
     "/v1/workspaces/{wid}/sites/{id}/verify",
     "/v1/workspaces/{wid}/reviews/wordpress/disconnect",
     "/v1/workspaces/{wid}/billing/portal",
+    "/v1/workspaces/{wid}/billing/start",
   ]);
   for (const [url, path] of Object.entries(paths)) {
     for (const op of [path.post, path.patch, path.put]) {
@@ -219,6 +223,7 @@ it("documents every request body, signed input and bodyless command", () => {
       "/v1/billing/webhook",
       ["webhook-id", "webhook-timestamp", "webhook-signature"],
     ],
+    ["/v1/billing/stripe", ["stripe-signature"]],
   ] as const)
     expect(paths[url]?.post?.parameters).toEqual(
       expect.arrayContaining(

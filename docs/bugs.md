@@ -228,3 +228,9 @@ Reproduced four issues in workflow enrollment, paused customer suppression, memb
 
 - Studio blamed the file when the server had a problem: an upload during an outage said "Use a static PNG, JPEG or WebP". Reproduced by stopping a storage server during an upload. Studio now shows the reason of the server. Covered in tests/instagram.spec.ts.
 - `media-check --clean` stopped when somebody had put a file with another name into the bucket. Reproduced with media/logo.png. Such a file is now reported and stays. Covered in tests/pictures.test.ts.
+
+## Monthly plans
+
+- The API document asked for a sign-in and offered an Idempotency-Key at the new address for Stripe messages. The list of public receivers knew only addresses that end in /webhook. Covered in tests/integration.test.ts.
+- The first test for late answers passed although the protection was taken out. It held back the wrong one of two answers. It now fails without the protection.
+- The test for erased workspaces gave one round of the cleanup a second and failed while three test groups ran together. It now waits up to 20 seconds for the same result.

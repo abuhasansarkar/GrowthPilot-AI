@@ -4,7 +4,8 @@ export function usesSession(path: string, method: string) {
   if (
     !path.startsWith("/v1/") ||
     path.endsWith("/callback") ||
-    path.endsWith("/webhook")
+    path.endsWith("/webhook") ||
+    path === "/v1/billing/stripe"
   )
     return false;
   if (

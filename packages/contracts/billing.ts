@@ -6,6 +6,10 @@ export const plans = {
 };
 export type Plan = keyof typeof plans;
 export const dayMs = 86400000;
+// Free, once for each workspace, and without a card.
+export const trialDays = 7;
+// Access goes on this long after a failed payment.
+export const graceDays = 3;
 export const eraseDays = 7;
 export const usd = (cents: number) => "$" + (cents / 100).toFixed(2);
 export type State = {
@@ -31,8 +35,14 @@ export type Event = {
   invoice: Invoice | null;
   action: string;
   // The subscription at the payment service that this state came from.
-  polar?: { subscription: string; at: number };
+  link?: Link;
 };
+// Who takes the money. The owner of the server picks one.
+export const partners = { stripe: "Stripe", polar: "Polar" } as const;
+export type Service = keyof typeof partners;
+export const serviceOf = (env: Record<string, string | undefined>): Service =>
+  env.BILLING_PROVIDER?.trim() === "polar" ? "polar" : "stripe";
+export type Link = { service: Service; subscription: string; at: number };
 export type Checkout = {
   id: string;
   plan: "solo" | "agency";
@@ -65,10 +75,14 @@ export const operation = z.strictObject({
 export type Action = z.infer<typeof operation>;
 // What an owner may still do after the plan has ended.
 export const openAfterEnd = (path: string) =>
-  /\/(billing(\/checkout|\/portal)?|access|render|disconnect|revoke|pause|cancel|close)$/.test(
+  /\/(billing(\/checkout|\/portal|\/start)?|access|render|disconnect|revoke|pause|cancel|close)$/.test(
     path,
   );
-export const purchase = z.strictObject({ plan: z.enum(["solo", "agency"]) });
+export const purchase = z.strictObject({
+  plan: z.enum(["solo", "agency"]),
+  // Pay today and get the credits of the plan, without the rest of the trial.
+  today: z.boolean().optional(),
+});
 export type View = {
   state: State;
   used: number;
@@ -76,6 +90,8 @@ export type View = {
   readonly: boolean;
   // The plan renews by itself through the payment service.
   subscribed: boolean;
+  // There is something to manage there, also after a cancellation.
+  linked: boolean;
   invoices: Invoice[];
   deletion: string | null;
   // Older requests were only recorded, so they have no date.

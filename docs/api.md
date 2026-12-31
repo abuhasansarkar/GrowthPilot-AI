@@ -235,7 +235,7 @@ GET and POST /v1/workspaces/:wid/client-pilot require a local demo owner. POST t
 
 ## Local release review
 
-[Operation inventory](qa/evidence/api.csv) covers 147 operations at 120 paths on 2026-12-31. Every one documents its successful answer: 144 a JSON body or a file, 3 a redirect. JSON request schemas use input validation contracts where available. The Studio image form accepts multipart image and rights. The five simulated channel families share a set of possible actions in Swagger. Only the matching channel action applies, and revoke routes require revoke. The sandbox billing event documents its envelope. Runtime validation, signing, role checks and revision rules still apply.
+[Operation inventory](qa/evidence/api.csv) covers 149 operations at 122 paths on 2026-12-31. Every one documents its successful answer: 146 a JSON body or a file, 3 a redirect. JSON request schemas use input validation contracts where available. The Studio image form accepts multipart image and rights. The five simulated channel families share a set of possible actions in Swagger. Only the matching channel action applies, and revoke routes require revoke. The sandbox billing event documents its envelope. Runtime validation, signing, role checks and revision rules still apply.
 
 GET /v1/workspaces/:wid/billing/automation-export returns automation.json to a local demo owner including during read-only expiry. The regular workspace download remains separate. This archive contains confirmed, non-withdrawn contacts, inbox content, workflow rules, CRM event status, email sequences, report settings and history. It excludes connection credentials, CRM endpoints, contact secrets and pilot notes. Treat user-authored content as private.
 
@@ -278,11 +278,13 @@ Owner routes. All of them need a signed-in owner.
 - POST /v1/channels/:wid/:network takes action select, check or disconnect with the current revision.
 - POST /v1/workspaces/:wid/reviews/website/connect takes platform, site and login. The WordPress route /connect stays.
 - POST /v1/workspaces/:wid/reviews/channel/verify reads a sent post again and never sends one.
-- POST /v1/workspaces/:wid/billing/checkout and /billing/portal return an address at Polar. They answer 404 while BILLING_LIVE is off.
+- POST /v1/workspaces/:wid/billing/checkout takes plan, and today to skip the rest of the trial. It returns an address at Stripe or Polar. /billing/portal returns the page where the customer changes or cancels the plan. Both answer 404 while BILLING_LIVE is off and 409 with a reason when a subscription is already running or the service does not answer.
+- POST /v1/workspaces/:wid/billing/start ends the trial of a chosen plan and takes the first payment. A refused card answers 409 and the trial goes on.
+- GET /v1/workspaces/:wid/billing also returns linked (a subscription runs at the payment service), partner (its name) and test (only test cards work). During a trial with a chosen plan subscribed is true and state.next names the plan.
 
 Public routes.
 
-- POST /v1/billing/webhook accepts signed messages of Polar only.
+- POST /v1/billing/stripe accepts signed messages of Stripe, POST /v1/billing/webhook those of Polar. Only the address of the chosen service answers, the other one returns 404.
 - POST /v1/forms/:wid/:key counts a form as a lead. A repeat of the same message answers "duplicate". The limit is 300 requests a minute for each workspace.
 - GET /v1/media/:token/image.jpg serves one approved image for 45 minutes.
 

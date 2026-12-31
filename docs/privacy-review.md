@@ -35,9 +35,9 @@ This section replaces the statements above about deletion and retention. Qualifi
 - **Tokens.** Logins of websites and networks are encrypted with `TOKEN_KEY` and bound to their workspace. Only the owner can use them. Disconnecting deletes the token here and also asks Google and Pinterest to end it. For the other networks the customer removes the app in the network's settings.
 - **Form link.** The server reads a form message only to compute a keyed digest and keeps no field of it. The workspace address and key are part of the link, so a leaked link can add false leads. The owner can replace it.
 - **Images.** An approved image has a sealed public address for 45 minutes, so that a network can load it.
-- **Payments.** Polar receives the email address of the owner, the workspace ID and the plan. Card data never reaches this server.
-- **Processors to add to the privacy text.** Polar, and each network or website platform that a customer connects. The published text names them and is still a draft.
-- **Open.** Legal review, and a data processing agreement with Polar.
+- **Payments.** Stripe, or Polar if it is chosen, receives the email address of the owner, the workspace ID and the plan. Card data never reaches this server.
+- **Processors to add to the privacy text.** The chosen payment service, and each network or website platform that a customer connects. The published text names them and is still a draft.
+- **Open.** Legal review, and a data processing agreement with the payment service.
 
 ## Phone app - 2026-12-31
 

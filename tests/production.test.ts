@@ -133,6 +133,7 @@ const site: Install = {
   facebook: false,
   publishes: ["WordPress"],
   checkout: false,
+  partner: "Stripe",
   support: "help@growth.test",
   company: "Growth Ltd",
   address: "Dhaka",

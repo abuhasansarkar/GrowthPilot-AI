@@ -226,6 +226,7 @@ const names: Record<string, string> = {
   search_select: "Connected Search Console",
   search_disconnect: "Disconnected Search Console",
   billing_checkout: "Started a checkout",
+  billing_start: "Ended the trial and started the plan",
   billing_confirm: "Changed the plan",
   billing_cancel: "Cancelled the plan",
   billing_delete: "Requested deletion",

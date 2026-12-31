@@ -7,6 +7,7 @@ import {
   type Checkout,
   plans,
   dayMs,
+  trialDays,
   price,
   expired,
 } from "../contracts/billing";
@@ -23,7 +24,7 @@ export function trial(created: number): State {
   return {
     plan: "trial",
     start: created,
-    end: created + 14 * dayMs,
+    end: created + trialDays * dayMs,
     offset: 0,
     next: null,
     status: "trial",

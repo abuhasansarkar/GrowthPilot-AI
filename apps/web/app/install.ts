@@ -1,6 +1,7 @@
 import { channelFlags } from "../../../packages/contracts/channels";
 import { networkIds, networks } from "../../../packages/contracts/demo";
 import { platformIds, platforms } from "../../../packages/contracts/website";
+import { partners, serviceOf } from "../../../packages/contracts/billing";
 import { en } from "./en";
 // What this installation may say about itself. Read on the server for each request.
 export function install() {
@@ -18,6 +19,8 @@ export function install() {
         .map((n) => networks[n].channel as string),
     ],
     checkout: env.BILLING_LIVE === "true",
+    // The payment service by name.
+    partner: partners[serviceOf(env)] as string,
     support: env.SUPPORT_EMAIL ?? "",
     company: env.LEGAL_NAME ?? "",
     address: env.LEGAL_ADDRESS ?? "",
@@ -67,13 +70,18 @@ export function texts(s: Install) {
         [
           "Can I change plans later?",
           s.checkout
-            ? "Yes. Open Billing and choose Manage subscription. Polar, our payment partner, shows the difference before you confirm."
+            ? "Yes. Open Billing and choose Manage subscription. " +
+              s.partner +
+              ", our payment partner, shows the difference before you confirm."
             : "Yes. Write to us and we send an invoice for the new plan. It starts when the invoice is paid.",
         ],
         [
           "Will I be charged now?",
           s.checkout
-            ? "No. The trial needs no card. You pay only after you choose a plan in Billing."
+            ? "No. The trial needs no card. " +
+              (s.partner === "Polar"
+                ? "You pay only after you choose a plan in Billing."
+                : "If you choose a plan during the trial, the first payment is taken when the trial ends.")
             : "No. The trial needs no card. You get an invoice only after you choose a plan.",
         ],
       ]),

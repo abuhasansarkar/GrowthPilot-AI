@@ -160,3 +160,11 @@ A row of `studio_assets` now holds either `image` or the pair `object_key` and `
 - media_due() and media_removed() are for the hourly job of the worker. A file that a picture uses is never returned.
 
 Take a dump, stop the app, then run pnpm migrate and pnpm generate. For rollback set MEDIA_STORE=database, run `pnpm ops media-move database` and wait for its success before the older build starts, because that build cannot read a picture from the bucket. Keep the columns, the table and the functions.
+
+## Migration 0040_stripe
+
+Adds the unique column `stripe_customer` to `subscriptions`. It is empty for every existing row and follows the same row security. It holds the ID of a customer at Stripe, no card and no name.
+
+The trial is now 7 days. A workspace without a row counts from its creation, so a trial that is older than 7 days ends when this build starts. Trials with a row keep the end that they have.
+
+Take a dump, stop the app, then run pnpm migrate and pnpm generate. For rollback set BILLING_LIVE=false first and keep the column. The older build does not know subscriptions at Stripe and cannot stop them when a workspace is deleted, so cancel those in the Dashboard of Stripe.

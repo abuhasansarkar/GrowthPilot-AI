@@ -134,7 +134,9 @@ POST,/v1/workspaces/{wid}/insights/demo,Insights_demo,200,yes,application/json
 GET,/v1/workspaces/{wid}/billing,Billing_read,200,yes,none
 POST,/v1/workspaces/{wid}/billing,Billing_update,201,yes,application/json
 POST,/v1/workspaces/{wid}/billing/checkout,Billing_buy,201,yes,application/json
+POST,/v1/workspaces/{wid}/billing/start,Billing_begin,201,yes,none
 POST,/v1/workspaces/{wid}/billing/portal,Billing_manage,201,yes,none
+POST,/v1/billing/stripe,Billing_stripe,200,yes,application/json
 POST,/v1/billing/webhook,Billing_polar,200,yes,application/json
 GET,/v1/workspaces/{wid}/billing/automation-export,Billing_archive,200,yes,none
 GET,/v1/workspaces/{wid}/billing/export,Billing_export,200,yes,none

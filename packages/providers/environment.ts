@@ -1,6 +1,8 @@
 import { brokenConnections } from "./connections";
 import { senderName, separateSmtp, validPort } from "./smtp";
 import { endpoint, picturesInBucket, validBucket } from "./storage";
+import { partners, serviceOf } from "../contracts/billing";
+import { keyMode, priceOf, wrongMode } from "./stripe";
 // Names what is missing before a server starts. It never prints a value.
 type Env = Record<string, string | undefined>;
 const placeholder = /change.?me|replace|example|your[-_]|<|>/i;
@@ -142,9 +144,33 @@ export function deploymentChecks(env: Env): Finding[] {
       requireFix(name, "must be a positive interval within range");
   }
   findings.push(...brokenConnections(env));
-  if (env.BILLING_LIVE === "true" && env.POLAR_SANDBOX === "true")
-    if (env.APP_ENV === "production")
+  if (
+    env.BILLING_PROVIDER?.trim() &&
+    !(env.BILLING_PROVIDER.trim() in partners)
+  )
+    requireFix("BILLING_PROVIDER", "must be stripe or polar");
+  if (env.BILLING_LIVE === "true" && serviceOf(env) === "polar") {
+    if (env.APP_ENV === "production" && env.POLAR_SANDBOX === "true")
       requireFix("POLAR_SANDBOX", "is true, so nobody really pays");
+  } else if (env.BILLING_LIVE === "true") {
+    if (env.STRIPE_SECRET_KEY && !keyMode(env))
+      requireFix("STRIPE_SECRET_KEY", "starts with sk_live_ or rk_live_");
+    if (wrongMode(env))
+      requireFix("STRIPE_SECRET_KEY", "is a test key, so nobody really pays");
+    if (
+      env.STRIPE_WEBHOOK_SECRET &&
+      !env.STRIPE_WEBHOOK_SECRET.trim().startsWith("whsec_")
+    )
+      requireFix("STRIPE_WEBHOOK_SECRET", "starts with whsec_");
+    for (const plan of ["solo", "agency"] as const)
+      if (priceOf(plan, env) && !priceOf(plan, env).startsWith("price_"))
+        requireFix(
+          "STRIPE_PRICE_" + plan.toUpperCase(),
+          "is the ID of a price and starts with price_",
+        );
+    if (priceOf("solo", env) && priceOf("solo", env) === priceOf("agency", env))
+      requireFix("STRIPE_PRICE_AGENCY", "is the price of the other plan");
+  }
   if (env.CHANNEL_TEST_WORKSPACE && !uuid.test(env.CHANNEL_TEST_WORKSPACE))
     requireFix("CHANNEL_TEST_WORKSPACE", "must be one workspace ID");
   if (

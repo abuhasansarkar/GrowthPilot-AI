@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import { plans, usd } from "../../../../packages/contracts/billing";
+import { plans, trialDays, usd } from "../../../../packages/contracts/billing";
 import { channels } from "../../../../packages/contracts/planner";
 import { install, texts } from "../install";
 import { Start } from "../start";
@@ -14,7 +14,8 @@ export default function Pricing() {
     [
       "Credits",
       ([name, p]) =>
-        p.credits + (name === "trial" ? " for 14 days" : " each month"),
+        p.credits +
+        (name === "trial" ? ` for ${trialDays} days` : " each month"),
     ],
     ["Channels", () => "All " + channels.length],
     ["Team members and reviewers", () => "Included"],
@@ -28,7 +29,9 @@ export default function Pricing() {
               <h2 className="capitalize">{name}</h2>
               <span className="price">
                 {plan.price ? usd(plan.price).replace(".00", "") : "$0"}{" "}
-                <small>{plan.price ? "each month" : "for 14 days"}</small>
+                <small>
+                  {plan.price ? "each month" : `for ${trialDays} days`}
+                </small>
               </span>
               <p>{t.pricing.fits[name as keyof typeof plans]}</p>
             </div>

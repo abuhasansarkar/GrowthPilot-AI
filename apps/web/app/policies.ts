@@ -1,4 +1,5 @@
 import type { Install } from "./install";
+import { trialDays } from "../../../packages/contracts/billing";
 type Part = readonly [title: string, text: string];
 type Policies = Record<"terms" | "privacy" | "disconnect" | "deletion", Part[]>;
 // Both versions describe what the software really does. Change them together with it.
@@ -118,9 +119,12 @@ export function policies(s: Install): Policies {
       ],
       [
         "Plans and payment",
-        "A trial lasts 14 days. " +
+        `A trial lasts ${trialDays} days. ` +
           (s.checkout
-            ? "Paid plans are sold by Polar, our payment partner. They renew each month until you cancel under Manage subscription."
+            ? (s.partner === "Polar"
+                ? "Paid plans are sold by Polar, our payment partner."
+                : "If you choose a plan during the trial, the first payment is taken when the trial ends, unless you cancel before. Stripe, our payment partner, takes the payments.") +
+              " Paid plans renew each month until you cancel under Manage subscription."
             : "Paid plans are billed by invoice for the period named on it.") +
           " When a plan ends the workspace becomes read-only and can still be exported.",
       ],
@@ -157,7 +161,8 @@ export function policies(s: Install): Policies {
         "Who receives data",
         "Our hosting, file storage, email and backup providers process data for us. " +
           (s.checkout
-            ? "Polar receives your email and workspace ID when you buy a plan and handles the payment. "
+            ? s.partner +
+              " receives your email and workspace ID when you choose a plan and handles the payment. "
             : "") +
           "A post goes to a channel only after approval. We do not sell data or use it for advertising.",
       ],

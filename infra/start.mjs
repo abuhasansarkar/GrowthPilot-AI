@@ -23,6 +23,22 @@ const storageKeys = [
   "S3_ACCESS_KEY_ID",
   "S3_SECRET_ACCESS_KEY",
 ];
+// Only the API talks to the payment service.
+const billingKeys = [
+  "BILLING_LIVE",
+  "BILLING_PROVIDER",
+  "STRIPE_SECRET_KEY",
+  "STRIPE_WEBHOOK_SECRET",
+  "STRIPE_PRICE_SOLO",
+  "STRIPE_PRICE_AGENCY",
+  "STRIPE_PORTAL",
+  "STRIPE_API",
+  "POLAR_ACCESS_TOKEN",
+  "POLAR_WEBHOOK_SECRET",
+  "POLAR_PRODUCT_SOLO",
+  "POLAR_PRODUCT_AGENCY",
+  "POLAR_SANDBOX",
+];
 const googleKeys = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"];
 // The API signs in to these networks and the worker posts and renews access.
 const channelKeys = [
@@ -93,6 +109,7 @@ function launch(args, keys) {
     "TOKEN_KEY",
     ...mailKeys,
     ...storageKeys,
+    ...billingKeys,
     "BACKUP_KEY",
     "EXPO_ACCESS_TOKEN",
   ])
@@ -134,12 +151,7 @@ function startService(app) {
             "INBOX_TEST_KEY",
             "SESSION_SECRET",
             "SANDBOX_WEBHOOK_SECRET",
-            "BILLING_LIVE",
-            "POLAR_ACCESS_TOKEN",
-            "POLAR_WEBHOOK_SECRET",
-            "POLAR_PRODUCT_SOLO",
-            "POLAR_PRODUCT_AGENCY",
-            "POLAR_SANDBOX",
+            ...billingKeys,
             "SIGNUP_MODE",
             "SIGNUP_EMAILS",
             "EMAIL_API_USERS",
@@ -225,6 +237,7 @@ launch(
     "META_LIVE",
     ...channelKeys.filter((key) => key.endsWith("_LIVE")),
     "BILLING_LIVE",
+    "BILLING_PROVIDER",
     "DEMO_ENABLED",
     "SIGNUP_MODE",
     "SUPPORT_EMAIL",

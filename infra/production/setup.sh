@@ -105,8 +105,18 @@ PINTEREST_LIVE=false
 # to record the video that a network asks for. Use your own workspace ID.
 CHANNEL_TEST_WORKSPACE=
 
-# Card payments through Polar. While this is false, plans are billed by invoice.
+# Monthly plans by card. While this is false, plans are billed by invoice.
+# Production needs a live key of Stripe. Webhook address: https://DOMAIN/v1/billing/stripe
 BILLING_LIVE=false
+# stripe or polar
+BILLING_PROVIDER=stripe
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+# pnpm ops stripe-setup makes both prices and the customer page and prints their IDs.
+STRIPE_PRICE_SOLO=
+STRIPE_PRICE_AGENCY=
+STRIPE_PORTAL=
+# The other payment service. Only used with BILLING_PROVIDER=polar.
 POLAR_ACCESS_TOKEN=
 POLAR_WEBHOOK_SECRET=
 POLAR_PRODUCT_SOLO=

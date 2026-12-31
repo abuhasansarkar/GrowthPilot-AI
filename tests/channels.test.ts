@@ -502,8 +502,15 @@ it("tells the owner which connections still need settings", () => {
     Instagram: "test",
     LinkedIn: "incomplete",
     Pinterest: "off",
-    "Payments with Polar": "off",
+    "Payments with Stripe": "off",
   });
+  // Only the chosen payment service is asked for.
+  expect(state).not.toHaveProperty("Payments with Polar");
+  expect(
+    connectionReport({ ...env, BILLING_PROVIDER: "polar" })
+      .map((r) => r.name)
+      .filter((n) => n.startsWith("Payments")),
+  ).toEqual(["Payments with Polar"]);
   expect(JSON.stringify(report)).not.toContain("secret-value");
   expect(report.find((r) => r.name === "LinkedIn")!.addresses[0]!.url).toBe(
     "https://app.growth.test/v1/channels/callback",

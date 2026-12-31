@@ -4,6 +4,7 @@ import { Check, Download } from "lucide-react";
 import { Button } from "../../../../../packages/ui/components/button";
 import {
   plans,
+  trialDays,
   usd,
   eraseDays,
   type View,
@@ -15,6 +16,9 @@ type Bill = View & {
   sandbox: boolean;
   // Customers pay on the page of the payment service.
   online: boolean;
+  partner: string;
+  // Only test cards work.
+  test: boolean;
   automationExport: boolean;
   contact: string;
 };
@@ -30,7 +34,8 @@ export function BillingScreen({ id }: { id: string }) {
     [failed, fail] = useState(false),
     [support, show] = useState(""),
     [busy, wait] = useState(false),
-    [delay, hold] = useState(false);
+    [delay, hold] = useState(false),
+    [today, payToday] = useState(false);
   const [returned, back] = useState(false);
   useEffect(() => {
     let mounted = true;
@@ -111,20 +116,56 @@ export function BillingScreen({ id }: { id: string }) {
       const { url } = await request<{ url: string }>(path + "/" + to, body);
       location.assign(url);
     } catch (e) {
+      const message = (e as Error).message;
+      // The payment service may know something newer than this page.
+      set(await request<Bill>(path).catch(() => v));
+      fail(true);
+      notify(message);
+      wait(false);
+    }
+  }
+  async function start() {
+    wait(true);
+    notify("");
+    fail(false);
+    try {
+      await request(path + "/start", {});
+      set(await request<Bill>(path));
+      notify("The plan has started.");
+      wait(false);
+    } catch (e) {
       fail(true);
       notify((e as Error).message);
       wait(false);
     }
   }
+  // The trial goes on until its end, also with a chosen plan.
+  const free = v.online && s.status === "trial" && !readonly,
+    chosen = free && v.subscribed && s.next && s.next !== "trial" && s.next,
+    // A cancelled plan is renewed there, until it has ended.
+    open = v.online && !v.subscribed && (readonly || !v.linked);
   return (
     <main className="page">
       <PageHead title="Billing and usage">
         {sandbox
           ? "This is a local sandbox. Nothing here charges a real card."
           : v.online
-            ? "You pay on the secure page of our payment partner Polar. No card is stored here."
+            ? "You pay on the secure page of our payment partner " +
+              v.partner +
+              ". No card is stored here."
             : "Plans are billed by invoice. No card is stored here."}
       </PageHead>
+      {v.test && (
+        <p className="banner warn">
+          Test mode. Only the test cards of {v.partner} work and no money moves.
+        </p>
+      )}
+      {v.online && s.status === "grace" && (
+        <p className="banner bad" role="alert">
+          The last payment did not go through. Update the card under Manage
+          subscription before {when(date(s.end))} to keep the plan.
+        </p>
+      )}
       {returned && !v.subscribed && (
         <p className="banner pinned" role="status">
           Waiting for the payment to be confirmed. The plan starts here by
@@ -158,10 +199,22 @@ export function BillingScreen({ id }: { id: string }) {
                   ? "Access ends"
                   : s.status === "grace"
                     ? "Grace ends"
-                    : "Period ends"}{" "}
+                    : free
+                      ? "Trial ends"
+                      : "Period ends"}{" "}
               {when(date(s.end))} (UTC)
             </p>
-            {s.next && <p>Next cycle: {title(s.next)}</p>}
+            {chosen ? (
+              <p>
+                {title(chosen)} starts then for {usd(plans[chosen].price)} each
+                month. Cancel before that day and you pay nothing.
+              </p>
+            ) : (
+              s.next && <p>Next cycle: {title(s.next)}</p>
+            )}
+            {free && v.linked && !v.subscribed && (
+              <p>You cancelled the plan, so no payment follows.</p>
+            )}
             <div>
               <p className="mb-2">
                 <strong>
@@ -201,14 +254,17 @@ export function BillingScreen({ id }: { id: string }) {
                   Estimated costs reached the 10% threshold.
                 </p>
               )}
-            {v.online && s.plan !== "trial" && (
-              <Button
-                variant="outline"
-                className="justify-self-start"
-                onClick={() => leave("portal")}
-              >
-                Manage subscription
-              </Button>
+            {v.online && v.linked && (
+              <div className="row">
+                {chosen && (
+                  <Button onClick={start}>
+                    Pay {usd(plans[chosen].price)} and start {chosen} today
+                  </Button>
+                )}
+                <Button variant="outline" onClick={() => leave("portal")}>
+                  Manage subscription
+                </Button>
+              </div>
             )}
             {sandbox && !readonly && ["active", "grace"].includes(s.status) && (
               <Button
@@ -223,7 +279,8 @@ export function BillingScreen({ id }: { id: string }) {
           <section className="card stack">
             <h2>Plans</h2>
             <p>
-              14-day trial with 12 credits. Paid plans run for{" "}
+              {trialDays}-day trial with {plans.trial.credits} credits. Paid
+              plans run for{" "}
               {sandbox
                 ? "30-day sandbox cycles"
                 : v.online
@@ -237,11 +294,14 @@ export function BillingScreen({ id }: { id: string }) {
                   <h3>{title(plan)}</h3>
                   <span className="price my-0!">
                     {usd(plans[plan].price)}{" "}
-                    <small className="block">USD per cycle</small>
+                    <small className="block">
+                      {v.online ? "USD each month" : "USD per cycle"}
+                    </small>
                   </span>
                   <p className="flex items-center gap-1.5">
                     <Check size={15} aria-hidden />
-                    {plans[plan].credits} credits per cycle
+                    {plans[plan].credits} credits{" "}
+                    {v.online ? "each month" : "per cycle"}
                   </p>
                   {s.plan === plan && !readonly && (
                     <span>
@@ -261,8 +321,12 @@ export function BillingScreen({ id }: { id: string }) {
                         Preview {plan}
                       </Button>
                     )}
-                  {v.online && !v.subscribed && (
-                    <Button onClick={() => leave("checkout", { plan })}>
+                  {open && (
+                    <Button
+                      onClick={() =>
+                        leave("checkout", { plan, ...(today && { today }) })
+                      }
+                    >
                       Choose {plan}
                     </Button>
                   )}
@@ -297,10 +361,32 @@ export function BillingScreen({ id }: { id: string }) {
                 </div>
               ))}
             </div>
+            {open && free && v.partner === "Stripe" && (
+              <div className="stack tight">
+                <p>
+                  {today
+                    ? "You pay today and the credits of the plan start today."
+                    : "Your trial stays free until " +
+                      when(date(s.end)) +
+                      ". The first payment is taken after it, and you can cancel before."}
+                </p>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={today}
+                    onChange={(e) => payToday(e.target.checked)}
+                  />
+                  Skip the trial and start today
+                </label>
+              </div>
+            )}
             {!sandbox && (
               <p className="hint">
                 {v.online
-                  ? "Change or cancel at any time under Manage subscription. Taxes are added on the payment page."
+                  ? "Change or cancel at any time under Manage subscription." +
+                    (v.partner === "Polar"
+                      ? " Taxes are added on the payment page."
+                      : "")
                   : contact
                     ? "Write to us, pay the invoice and the plan starts."
                     : "Ask the company that gave you access to change the plan."}

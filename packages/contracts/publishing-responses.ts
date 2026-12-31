@@ -518,6 +518,7 @@ const view = obj({
   }).nullable(),
   readonly: bool,
   subscribed: bool,
+  linked: bool,
   invoices: z.array(
     obj({ number: str, amount: num, at: num, description: str }),
   ),
@@ -529,6 +530,9 @@ const view = obj({
 export const billing = view.extend({
   sandbox: bool,
   online: bool,
+  // The payment service by name, and whether it runs with test cards only.
+  partner: str,
+  test: bool,
   automationExport: bool,
   contact: str,
 });

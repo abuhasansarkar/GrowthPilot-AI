@@ -13,14 +13,14 @@
 | ধাপ | কাজ                                                                     | কেন আগে                                        |
 | --- | ----------------------------------------------------------------------- | ---------------------------------------------- |
 | ১   | ব্যবসার আইনি নাম, ঠিকানা, domain, server ও email (ক অংশ)                 | এগুলো ছাড়া বাকি কোনো আবেদন করা যায় না           |
-| ২   | Polar-এ account ও review (খ অংশ)                                        | পণ্যটি "restricted" তালিকায়, তাই না-ও হতে পারে  |
+| ২   | Stripe না Polar, সেই সিদ্ধান্ত ও account (খ অংশ)                          | Stripe-এ বাংলাদেশ নেই, Polar-এ review লাগে     |
 | ৩   | Meta business verification, Google Business ও LinkedIn আবেদন (গ অংশ)    | তিনটিতেই মানুষ দেখে অনুমোদন দেয়                  |
 | ৪   | নিজের website একটি CMS-এ, আর প্রতিটি network-এ নিজের একটি test account   | আবেদনের video বানাতে আর প্রথম পরীক্ষায় লাগবে     |
 | ৫   | ৫টি agency ও ৫টি local business-এর সঙ্গে কথা ([প্রশ্নমালা](INTERVIEWS.md)) | কোন channel আগে দরকার সেটা customer-ই বলে দেবে |
 
 ## ক. Server ও ব্যবসা: এগুলো ছাড়া live হবে না
 
-- [ ] **ব্যবসার নাম, ঠিকানা ও মালিকের পরিচয়পত্র।** Meta, Google, LinkedIn ও Polar সবাই মিলিয়ে দেখে, তাই সব জায়গায় একই বানান দিন। Setting: `LEGAL_NAME`, `LEGAL_ADDRESS`।
+- [ ] **ব্যবসার নাম, ঠিকানা ও মালিকের পরিচয়পত্র।** Meta, Google, LinkedIn, Stripe ও Polar সবাই মিলিয়ে দেখে, তাই সব জায়গায় একই বানান দিন। Setting: `LEGAL_NAME`, `LEGAL_ADDRESS`।
 - [ ] **Domain।** `app.` অংশের A record server-এর IP-তে দিন। Setting: `DOMAIN`।
 - [ ] **Server।** Ubuntu 24.04, 2 CPU, 4 GB RAM, 60 GB disk, একটি স্থায়ী IPv4।
 - [ ] **Email পাঠানো: SendPulse।** ধাপগুলো পরপর:
@@ -47,19 +47,46 @@
 
 যাচাই: `https://DOMAIN/account` খুলে account বানান, email আসে কিনা দেখুন। Server বসানোর প্রতিটি command আছে [deployment guide](deployment.md)-এ।
 
-## খ. টাকা নেওয়া: Polar
+## খ. টাকা নেওয়া: Stripe অথবা Polar
 
-Polar বাংলাদেশে টাকা পাঠায় ([দেশের তালিকা](https://polar.sh/docs/merchant-of-record/supported-countries))। তবে marketing ও AI content-এর পণ্য তাদের [নিয়মে](https://polar.sh/docs/merchant-of-record/acceptable-use) "restricted", অর্থাৎ আগে review হবে। Lemon Squeezy নতুন account নেয় না এবং [২০২৭-এর ৩১ মার্চ বন্ধ হচ্ছে](https://docs.lemonsqueezy.com/migration)। Paddle [social media marketing automation নেয় না](https://www.paddle.com/help/start/intro-to-paddle/what-am-i-not-allowed-to-sell-on-paddle)।
+Code দুটির জন্যই তৈরি। যেকোনো একটি লাগবে। Setting `BILLING_PROVIDER`-এ `stripe` বা `polar`।
+
+**আগে সিদ্ধান্ত নিন:** [Stripe-এর দেশের তালিকায়](https://stripe.com/global) বাংলাদেশ নেই (৩১ ডিসেম্বর ২০২৬-এ দেখা)। Live টাকা নিতে তালিকার কোনো দেশে নিবন্ধিত কোম্পানি ও bank account লাগবে। একটি পথ [Stripe Atlas](https://stripe.com/atlas), যা আমেরিকায় কোম্পানি খুলে দেয়, এককালীন $500। বাংলাদেশ থেকে আবেদন নেয় কি না তাদের পাতায় স্পষ্ট লেখা নেই, তাই টাকা দেওয়ার আগে লিখিত জেনে নিন। কোম্পানি না খুললে Polar।
+
+### Stripe: মাসিক plan, ৭ দিনের free trial
+
+Test আর live-এর key আলাদা। আগে test দিয়ে পুরোটা একবার চালান, তাতে কোনো টাকা লাগে না।
+
+- [ ] [dashboard.stripe.com](https://dashboard.stripe.com)-এ account খুলুন। Developers > API keys থেকে test key (`sk_test_...`) নিন। Setting: `STRIPE_SECRET_KEY`।
+- [ ] `pnpm ops stripe-setup` চালান। এটি Solo $49, Agency $149 আর customer-এর নিজের plan বদলানোর পাতা বানায়, তারপর তিনটি ID দেখায়। Setting: `STRIPE_PRICE_SOLO`, `STRIPE_PRICE_AGENCY`, `STRIPE_PORTAL`।
+- [ ] নিজের computer-এ webhook: [Stripe CLI](https://docs.stripe.com/stripe-cli) দিয়ে `pnpm ops stripe-check` যে `stripe listen` command দেখায় সেটি চালু রাখুন। সেখানে যে `whsec_...` দেখাবে সেটি বসবে `STRIPE_WEBHOOK_SECRET`-এ।
+- [ ] Server-এ webhook: Stripe-এ Developers > Webhooks-এ `https://DOMAIN/v1/billing/stripe` যোগ করুন, এই ছয়টি event দিয়ে: `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`। তার "Signing secret" বসবে `STRIPE_WEBHOOK_SECRET`-এ।
+- [ ] `BILLING_LIVE=true`, app restart, তারপর `pnpm ops stripe-check`। "Everything here is ready." আসা চাই।
+- [ ] [Test card](https://docs.stripe.com/testing) `4242 4242 4242 4242` দিয়ে একবার plan নিন, "start today" চাপুন, বাতিল করুন, Stripe-এর Dashboard থেকে refund দিন।
+- [ ] Stripe-এর Settings > Billing-এর "Subscriptions and emails" পাতায় customer email চালু করে "Link to a Stripe-hosted page" বেছে নিন। তখন trial শেষের আগে Stripe নিজেই reminder পাঠায়। Card network-এর trial-এর নিয়ম মানা আপনার দায়িত্ব ([Stripe-এর পাতা](https://docs.stripe.com/billing/subscriptions/trials/manage-trial-compliance))। Test mode-এ এই email যায় না।
+- [ ] Live-এ যেতে: একই কাজ live key (`sk_live_...`) দিয়ে, `stripe-setup --live`। Production server test key নেয় না, নিজের computer live key নেয় না।
+
+মনে রাখুন:
+
+- Refund দিলে access বন্ধ হয়, কিন্তু subscription চলতে থাকে। টাকা ফেরত দিয়ে সম্পর্ক শেষ করতে চাইলে Stripe-এ subscription-ও বাতিল করুন।
+- Stripe বিক্রেতা হয় না, বিক্রেতা আপনি। তাই VAT বা sales tax-এর হিসাব আপনার দায়িত্ব। Polar হলে সেটা তারা দেখে।
+- খরচ, আমেরিকার দাম অনুযায়ী: 2.9% + $0.30, বিদেশি card-এ আরও 1.5%, মুদ্রা বদলালে আরও 1%, subscription-এর জন্য 0.7% ([দাম](https://stripe.com/pricing))।
+- কোনো message হারিয়ে গেলে `pnpm ops stripe-sync` Stripe থেকে পড়ে plan ঠিক করে।
+
+### Polar: Stripe না হলে
+
+Setting: `BILLING_PROVIDER=polar`। Polar বাংলাদেশে টাকা পাঠায় ([দেশের তালিকা](https://polar.sh/docs/merchant-of-record/supported-countries))। তবে marketing ও AI content-এর পণ্য তাদের [নিয়মে](https://polar.sh/docs/merchant-of-record/acceptable-use) "restricted", অর্থাৎ আগে review হবে। Lemon Squeezy নতুন account নেয় না এবং [২০২৭-এর ৩১ মার্চ বন্ধ হচ্ছে](https://docs.lemonsqueezy.com/migration)। Paddle [social media marketing automation নেয় না](https://www.paddle.com/help/start/intro-to-paddle/what-am-i-not-allowed-to-sell-on-paddle)।
 
 - [ ] [polar.sh](https://polar.sh)-এ organization খুলুন। পণ্যের বর্ণনায় সত্যি কথাটাই লিখুন: customer approve করার পর তার নিজের account-এ post যায়।
 - [ ] দুটি মাসিক product: Solo $49, Agency $149। Product ID বসবে `POLAR_PRODUCT_SOLO` ও `POLAR_PRODUCT_AGENCY`-তে।
 - [ ] Organization settings-এ "Allow multiple subscriptions" বন্ধ রাখুন, যাতে কেউ ভুলে একই workspace-এর জন্য দুবার টাকা না দেন।
 - [ ] Organization access token, এই তিনটি scope দিয়ে: `checkouts:write`, `customer_sessions:write`, `subscriptions:write`। Setting: `POLAR_ACCESS_TOKEN`।
 - [ ] Webhook ঠিকানা `https://DOMAIN/v1/billing/webhook`, format "Raw", event: `order.paid`, `order.refunded` এবং সব `subscription.*`। Secret বসবে `POLAR_WEBHOOK_SECRET`-এ।
+- [ ] Trial এখানে app-এর ভিতরের ৭ দিন, card ছাড়া। Plan নিলে সেদিনই টাকা কাটে।
 - [ ] আগে একটি আলাদা staging server-এ `POLAR_SANDBOX=true` দিয়ে test card-এ একবার কিনুন, বাতিল করুন, refund দিন। Production-এ এটি `false` থাকবে, নইলে `deploy.sh` থামিয়ে দেবে।
 - [ ] শেষে `BILLING_LIVE=true`।
 
-যাচাই: Billing পাতায় "Choose solo" চাপুন, টাকা দিন, এক মিনিটের মধ্যে plan বদলায় কিনা দেখুন। Polar না হলে এখনকার invoice পদ্ধতি চলবে, code বদলাতে হবে না।
+যাচাই: Billing পাতায় "Choose solo" চাপুন, টাকা দিন, এক মিনিটের মধ্যে plan বদলায় কিনা দেখুন। কোনোটাই না হলে এখনকার invoice পদ্ধতি চলবে, code বদলাতে হবে না।
 
 ## গ. Social channel
 
@@ -151,4 +178,4 @@ API আর app-এর জন্য client তৈরি আছে, app নিজ�
 
 ## এখনো যা প্রমাণ হয়নি
 
-Code official documentation মেনে লেখা এবং নকল উত্তর দিয়ে পরীক্ষা করা। Shopify, Webflow, Ghost, Wix, Polar, Expo বা কোনো social network-এর আসল account-এ একবারও চালানো হয়নি, কারণ account নেই। তাই প্রতিটির প্রথম আসল পরীক্ষায় ছোটখাটো সমস্যা ধরা পড়তে পারে। সেজন্যই উপরের ক্রমে আগে নিজের workspace, পরে customer।
+Code official documentation মেনে লেখা এবং নকল উত্তর দিয়ে পরীক্ষা করা। Shopify, Webflow, Ghost, Wix, Stripe, Polar, Expo বা কোনো social network-এর আসল account-এ একবারও চালানো হয়নি, কারণ account নেই। তাই প্রতিটির প্রথম আসল পরীক্ষায় ছোটখাটো সমস্যা ধরা পড়তে পারে। সেজন্যই উপরের ক্রমে আগে নিজের workspace, পরে customer।

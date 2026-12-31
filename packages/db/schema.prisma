@@ -1015,6 +1015,7 @@ model subscriptions {
   checkout           Json?
   deletion_requested DateTime? @db.Timestamptz(6)
   erase_after        DateTime? @db.Timestamptz(6)
+  stripe_customer    String?   @unique
   updated_at         DateTime  @default(now()) @db.Timestamptz(6)
   workspaces         Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }

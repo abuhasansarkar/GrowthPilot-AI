@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { button, email, register, root } from "./helpers";
+import { button, email, patient, register, root, waiting } from "./helpers";
 const site = "https://shop.growthpilot-fixture.com";
 const catalog = {
   site,
@@ -103,8 +103,16 @@ test("a member can delete the account with the right password", async ({
   expect((await p.request.get(root)).status()).toBe(401);
   await p.getByLabel("Email address").fill(address);
   await p.getByLabel("Password", { exact: true }).fill(password);
-  await button(p, "Sign in").click();
-  await expect(p.getByRole("alert")).toBeVisible();
+  // The limit for sign-ins is shared by all local tests and proves nothing here.
+  const answer = await patient(async () => {
+    const result = p.waitForResponse((r) =>
+      r.url().endsWith("/api/auth/sign-in/email"),
+    );
+    await button(p, "Sign in").click();
+    return result;
+  }, waiting);
+  expect(answer.status()).toBe(401);
+  await expect(p.getByText("Invalid email or password")).toBeVisible();
 });
 test("every page runs only scripts with its own nonce", async ({ page: p }) => {
   const problems: string[] = [];

@@ -254,3 +254,13 @@ Added optional value branches for internal B2B and B2C tasks, role-aware replay 
 - Files of erased workspaces and unfinished uploads are removed by the worker. The backup job copies pictures to the offsite bucket.
 - Studio shows the reason of the server when an upload fails for another reason than the file.
 - Migration 0039_picture_storage. No new package. Decision [0045](adr/0045-picture-storage.md), [evidence](evidence/Picture-Storage/README.md).
+
+## Monthly plans with Stripe, 2026-12-31
+
+- Solo for $49 and Agency for $149 a month through Stripe, off until `BILLING_LIVE=true`. Polar stays available with `BILLING_PROVIDER=polar`.
+- The trial has 7 days, before it had 14. An owner can choose a plan during the trial and pays after it, or start and pay today.
+- Every signed message leads to a fresh look at Stripe, so late, repeated and mixed messages end in the right plan. A second subscription for one workspace is refused.
+- New credits come with the paid invoice. A failed payment leaves three days. Deleting a workspace stops the renewal first.
+- `pnpm ops stripe-setup` makes the prices and the customer page, `stripe-check` finds missing settings and `stripe-sync` repairs plans after lost messages.
+- Billing names the test mode, the day and amount of the first payment, a failed payment and a cancelled plan.
+- Migration 0040_stripe. No new package. Decision [0046](adr/0046-stripe.md), [evidence](evidence/Stripe/README.md).

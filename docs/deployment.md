@@ -49,7 +49,7 @@ sh infra/production/setup.sh app.example.com
 | `META_APP_ID`, `META_APP_SECRET`, `META_LIVE`                                      | পরে   | Meta app review পাসের পর                                                                                  |
 | `INSTAGRAM_LIVE`, `LINKEDIN_*`, `GOOGLE_BUSINESS_LIVE`, `THREADS_*`, `PINTEREST_*` | পরে   | প্রতিটির অনুমোদনের পর। বিস্তারিত [মালিকের তালিকায়](OWNER-CHECKLIST.md)                                       |
 | `CHANNEL_TEST_WORKSPACE`                                                           | ইচ্ছা  | অনুমোদনের আগে নিজের একটি workspace-এর ID                                                                   |
-| `BILLING_LIVE`, `POLAR_*`                                                          | পরে   | Polar-এর review ও sandbox পরীক্ষার পর                                                                      |
+| `BILLING_LIVE`, `BILLING_PROVIDER`, `STRIPE_*` বা `POLAR_*`                        | পরে   | Staging-এ test card দিয়ে পরীক্ষার পর। ধাপগুলো [মালিকের তালিকার খ অংশে](OWNER-CHECKLIST.md)                  |
 
 পুরনো `.env.production`-এ `SMTP_URL` ও `MAIL_FROM` থাকলে সেগুলোও চলবে। দুটোই ভরা থাকলে `SMTP_URL` ব্যবহার হবে।
 
@@ -67,7 +67,8 @@ Google ও Meta-তে এই ঠিকানাগুলো বসাবেন:
 - Search Console: `https://DOMAIN/v1/google-search/callback`
 - Facebook: `https://DOMAIN/v1/facebook/callback`
 - Instagram, LinkedIn, Google Business, Threads ও Pinterest: `https://DOMAIN/v1/channels/callback`
-- Polar webhook: `https://DOMAIN/v1/billing/webhook`
+- Stripe webhook: `https://DOMAIN/v1/billing/stripe`
+- Polar webhook, শুধু `BILLING_PROVIDER=polar` হলে: `https://DOMAIN/v1/billing/webhook`
 - Meta-র Data deletion instructions: `https://DOMAIN/deletion`
 
 ## ৪. চালু করা
@@ -98,7 +99,15 @@ gp logs --tail 50 api worker
 
 ## ৬. Customer ও টাকা
 
-`BILLING_LIVE=true` থাকলে customer নিজেই Polar-এর পাতায় card দিয়ে plan নেয়, আর Billing পাতা থেকে বদলায় বা বাতিল করে। এটি বন্ধ থাকলে, বা কেউ invoice চাইলে, টাকা এলে নিজে plan চালু করুন:
+`BILLING_LIVE=true` থাকলে customer নিজেই Stripe-এর পাতায় card দিয়ে plan নেয়, ৭ দিনের trial শেষে প্রথম টাকা কাটে, আর Billing পাতা থেকে সে নিজেই plan বদলায় বা বাতিল করে।
+
+```sh
+gp run --rm operator stripe-setup --live     # একবার: দুটি price ও customer-এর পাতা
+gp run --rm operator stripe-check            # সব setting ও webhook ঠিক আছে কি না
+gp run --rm operator stripe-sync             # Stripe-এর সাথে প্রতিটি plan মিলিয়ে নেয়
+```
+
+Billing বন্ধ থাকলে বা invoice-এ টাকা নিলে:
 
 ```sh
 gp run --rm operator list

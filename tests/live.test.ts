@@ -94,6 +94,7 @@ const flags = {
   PINTEREST_APP_ID: "app",
   PINTEREST_APP_SECRET: "app-secret",
   BILLING_LIVE: "true",
+  BILLING_PROVIDER: "polar",
   POLAR_ACCESS_TOKEN: "token",
   POLAR_WEBHOOK_SECRET: "webhook-secret",
   POLAR_PRODUCT_SOLO: "solo-id",

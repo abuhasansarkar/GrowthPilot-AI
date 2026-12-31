@@ -218,17 +218,21 @@ it("removes the files of an erased workspace and of no other", async () => {
     [gone.workspace_id],
   );
   const run = () => admin.query("SELECT maintain()");
-  await vi.waitFor(async () => {
-    await run();
-    expect(await picture(a.id)).toBeUndefined();
-  });
+  // One round goes through every table and can take over a second.
+  await vi.waitFor(
+    async () => {
+      await run();
+      expect(await picture(a.id)).toBeUndefined();
+    },
+    { timeout: 20000, interval: 200 },
+  );
   await sweepPictures();
   expect(store.files.has(a.key)).toBe(false);
   expect(store.files.has(b.key)).toBe(true);
   expect(JSON.stringify([...store.files.keys()])).not.toContain(
     gone.workspace_id,
   );
-});
+}, 30000);
 it("moves pictures to the bucket and back without losing one", async () => {
   const at = await company(owner);
   vi.stubEnv("MEDIA_STORE", "database");

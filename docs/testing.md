@@ -211,6 +211,8 @@ These tests use recorded answers. No request leaves the computer.
 
 - tests/cms.test.ts drives a small copy of Shopify, Webflow, Ghost and Wix through draft, comparison, publication and refusal.
 - tests/channels.test.ts covers sign-in, posting, renewal and failure of the five networks, the image address, the form digest and the connection report.
+- tests/stripe.test.ts covers the keys, signatures, forms, page addresses, unusual orders of events and the three operator commands without a database.
+- tests/payments.test.ts runs the real API and database against tests/stripe-server.ts, a small copy of Stripe on this computer: trial, first payment, renewal, refused card, change, refund, cancellation, deletion, forged, repeated and late messages.
 - tests/polar.test.ts covers signatures, a subscription from first payment to refund, and late messages.
 - tests/live.test.ts runs the API and the worker with live settings and a real database: isolation, sign-in, approval, sending, a lost answer, renewal, a paid plan and the form link.
 - tests/live.spec.ts checks the Channels and Billing screens of a live server in the browser with an accessibility scan and at 320 px.
@@ -252,3 +254,7 @@ First test with SendPulse, after part ক of [the owner list](OWNER-CHECKLIST.md
 To run the whole app with a bucket on this computer, start any S3 server at `http://127.0.0.1:PORT` with the region auto, make a bucket and set the five names in `.env`. Only local mode accepts such an address.
 
 First test with R2, after part ক of [the owner list](OWNER-CHECKLIST.md): run `pnpm ops media-check`, upload a picture in Studio, send it for review and open it there. The file appears in the bucket under `media/`.
+
+## Monthly plans
+
+First test with a Stripe test key, after part খ of [the owner list](OWNER-CHECKLIST.md): open Billing in a new workspace, choose Solo and pay with card 4242 4242 4242 4242. Expect a trial with "Solo starts then for $49.00 each month". Press "Pay $49.00 and start solo today", then cancel under "Manage subscription". Refund the payment in the Dashboard of Stripe and expect "Read only".

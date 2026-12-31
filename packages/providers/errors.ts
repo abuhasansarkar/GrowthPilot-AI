@@ -20,3 +20,13 @@ export function report(error: unknown, where: string, trace = randomUUID()) {
   );
   return trace;
 }
+// The payment service refused or did not answer. The message is for the customer.
+export class BillingError extends Error {
+  constructor(
+    message: string,
+    public status = 0,
+    public code = "",
+  ) {
+    super(message);
+  }
+}

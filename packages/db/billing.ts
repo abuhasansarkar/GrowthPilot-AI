@@ -6,6 +6,7 @@ import {
   type Event,
   type Checkout,
   type Action,
+  type Link,
   type View,
   plans,
   expired,
@@ -19,7 +20,6 @@ import {
   quote,
   transition,
 } from "../providers/billing";
-import { settle, type PolarEvent } from "../providers/polar";
 type Tx = Prisma.TransactionClient;
 export async function entitlement(tx: Tx, workspace_id: string) {
   const result = await tx.$queryRaw<
@@ -82,34 +82,45 @@ async function subscription(tx: Tx, workspace_id: string) {
     data: { workspace_id, entitlement: state, provider_state: { state } },
   });
 }
-// The subscription that may still charge the customer.
-export function subscribed(row: {
-  entitlement: unknown;
-  provider_state: unknown;
-}) {
-  const link = (row.provider_state as Partial<Event>).polar;
-  const { status } = row.entitlement as State;
-  return link && ["active", "grace"].includes(status) ? link : null;
+type Row = { entitlement: unknown; provider_state: unknown };
+export const linked = (row: Row) =>
+  (row.provider_state as Partial<Event>).link ?? null;
+// The subscription that renews by itself. During the trial it has a next plan.
+export function subscribed(row: Row) {
+  const { status, next } = row.entitlement as State;
+  return ["active", "grace"].includes(status) || (status === "trial" && next)
+    ? linked(row)
+    : null;
 }
 export const billingRow = (tx: Tx, workspace_id: string) =>
   subscription(tx, workspace_id);
-// Records one confirmed message of the payment service, once.
-export async function applyPolar(
+// Records one confirmed change of the payment service, once. The caller reads the
+// service before this transaction, so it names the state that it knew.
+export async function applyPaid(
   tx: Tx,
   workspace_id: string,
-  message: PolarEvent,
   id: string,
+  settle: (
+    old: State,
+    link: Link | undefined,
+    recorded: ReadonlySet<string>,
+  ) => Event | null,
+  known?: number,
 ) {
   const row = await subscription(tx, workspace_id);
   if (
     await tx.billing_events.findFirst({ where: { workspace_id, event_id: id } })
   )
     return "duplicate";
+  if (known !== undefined && row.sequence !== known) return "stale";
+  const past = await tx.billing_events.findMany({
+    where: { workspace_id },
+    select: { payload: true },
+  });
   const event = settle(
     row.entitlement as State,
-    message,
-    id,
-    (row.provider_state as Partial<Event>).polar,
+    linked(row) ?? undefined,
+    new Set(past.flatMap((e) => (e.payload as Event).invoice?.number ?? [])),
   );
   if (!event) return "ignored";
   await tx.billing_events.create({
@@ -146,6 +157,7 @@ export async function view(tx: Tx, workspace_id: string): Promise<View> {
     used,
     readonly: expired(state),
     subscribed: !!subscribed(row),
+    linked: !!linked(row),
     checkout: row.checkout as Checkout | null,
     deletion: row.deletion_requested?.toISOString() ?? null,
     erases: row.erase_after?.toISOString() ?? null,

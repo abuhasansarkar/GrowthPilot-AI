@@ -33,10 +33,25 @@ Date: 2026-12-31. Path: sign in → Studio → Graphics & image rights → Uploa
 | Migration check, restore of a dump with stored pictures                    | PASS                                                                                                    |
 | Deployment and backup rehearsal in three shells, compose file, secret scan | PASS                                                                                                    |
 
+## The real R2 bucket, 2026-12-31
+
+Local preview at http://127.0.0.1:3100 with the bucket of the owner and `MEDIA_STORE=r2`.
+
+| Check                                                  | Expected                                         | Actual                                                                    |
+| ------------------------------------------------------ | ------------------------------------------------ | ------------------------------------------------------------------------- |
+| `pnpm ops media-check` with a token that may only read | Stops and names the reason                       | "Could not write a test file. Cloudflare answered HTTP 403 AccessDenied." |
+| The same with "Object Read & Write"                    | Test file written, read and removed              | PASS                                                                      |
+| Upload through the API as the demo owner               | File in the bucket, no picture in the database   | PASS, 0.6 s                                                               |
+| Draw that picture, and an older one from the database  | Both appear, with the right colour               | PASS, 0.2 s for the one in R2                                             |
+| Remove the row, then run the sweep of the worker       | File leaves the bucket                           | PASS, bucket empty again                                                  |
+| 9 MB there and back                                    | Same checksum, below the limits of 25 s and 12 s | PASS, 1.3 s and 1.1 s                                                     |
+| Login in the logs or in the files for the browser      | None                                             | None                                                                      |
+
+GitHub Actions passed for 75c4030 and 8446b83.
+
 ## Not checked
 
-- A real R2 bucket: the login, the limits, the speed and the bill.
+- The bill of R2, and posting a picture from R2 to a real channel.
 - An offsite copy at Cloudflare. The rehearsal used RustFS as the second storage.
-- GitHub Actions with this version.
 
 Undo: set `MEDIA_STORE=database` and restart. Before going back to a build without migration 0039, also run `pnpm ops media-move database`.
