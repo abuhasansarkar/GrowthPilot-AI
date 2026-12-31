@@ -1,11 +1,14 @@
-import { JsonBody, inputSchema } from "./api-body";
-import { ApiBody } from "@nestjs/swagger";
+import * as reply from "../../packages/contracts/publishing-responses";
+import { JsonBody, inputSchema, Returns, FileReply, Creates } from "./api-body";
+
+import { ApiBody, ApiQuery } from "@nestjs/swagger";
 
 import {
   Controller,
   Get,
   Post,
   Param,
+  Query,
   Body,
   Req,
   Header,
@@ -56,6 +59,7 @@ import {
 } from "../../packages/providers/cms";
 import { opens } from "../../packages/providers/cms/base";
 import { mediaLink } from "../../packages/providers/media";
+import { smaller } from "../../packages/providers/photo";
 import {
   logins,
   platformName,
@@ -113,6 +117,7 @@ import { limits } from "./limits";
 import { pack } from "../../packages/contracts/studio";
 import type { Snapshot } from "../../packages/contracts/planner";
 type Tx = Prisma.TransactionClient;
+const widths = ["320", "640", "1080"] as const;
 async function conflict<T>(run: () => Promise<T>) {
   try {
     return await run();
@@ -221,6 +226,7 @@ const inspectRequest = z.strictObject({
 @Controller("v1/workspaces/:wid/reviews")
 export class Reviews {
   @Get()
+  @Returns(reply.reviews)
   @Header("Cache-Control", "private, no-store")
   async read(@Req() req: Request, @Param("wid") id: string) {
     const actor = await principal(req);
@@ -274,22 +280,39 @@ export class Reviews {
     });
   }
   @Get(":rid/image")
+  @FileReply(["image/png", "image/jpeg"], 200)
+  @ApiQuery({
+    name: "width",
+    enum: widths,
+    required: false,
+    description: "A smaller JPEG for a phone. Without it, the full PNG.",
+  })
   @Header("Cache-Control", "private, no-store")
   async image(
     @Req() req: Request,
     @Param("wid") id: string,
     @Param("rid") rid: string,
+    @Query() query: unknown,
   ) {
     const actor = await principal(req);
+    const { width } = parse(
+      z.strictObject({ width: z.enum(widths).optional() }),
+      query,
+    );
     return scoped(actor, id, async (tx) => {
       await member(tx, actor, id);
       const r = await getRow(tx, id, parse(z.uuid(), rid));
       const png = await conflict(() => graphic(tx, id, r));
       if (!png) throw new NotFoundException();
-      return new StreamableFile(png, { type: "image/png" });
+      return width
+        ? new StreamableFile(await smaller(png, Number(width)), {
+            type: "image/jpeg",
+          })
+        : new StreamableFile(png, { type: "image/png" });
     });
   }
   @Post(networkIds.flatMap((n) => [n, n + "/revoke"]))
+  @Creates(reply.message)
   @ApiBody({
     description:
       "Use the matching network action. Revocation paths require the revoke action.",
@@ -322,6 +345,7 @@ export class Reviews {
     });
   }
   @Post("connect")
+  @Creates(reply.catalog)
   @JsonBody(connectInput)
   async connect(
     @Req() req: Request,
@@ -354,6 +378,7 @@ export class Reviews {
   }
   // The same step for every website platform.
   @Post("website/connect")
+  @Creates(reply.catalog)
   @JsonBody(websiteInput)
   async website(
     @Req() req: Request,
@@ -378,6 +403,7 @@ export class Reviews {
   }
   // Deletes the saved login here. The key itself stays valid on the platform.
   @Post("wordpress/disconnect")
+  @Creates(reply.changed)
   async disconnect(@Req() req: Request, @Param("wid") id: string) {
     const actor = await principal(req);
     return scoped(actor, id, async (tx) => {
@@ -389,6 +415,7 @@ export class Reviews {
     });
   }
   @Post("submit")
+  @Creates(reply.saved)
   @JsonBody(submit)
   async start(
     @Req() req: Request,
@@ -576,6 +603,7 @@ export class Reviews {
     });
   }
   @Post("facebook/verify")
+  @Creates(reply.receipt)
   @JsonBody(verifyFacebookRequest)
   async verifyFacebook(
     @Req() req: Request,
@@ -642,6 +670,7 @@ export class Reviews {
   }
   // Reads the published post again. It never changes or repeats it.
   @Post("channel/verify")
+  @Creates(reply.verifiedPost)
   @JsonBody(channelSend)
   async verifyChannel(
     @Req() req: Request,
@@ -714,6 +743,7 @@ export class Reviews {
     });
   }
   @Post("facebook")
+  @Creates(reply.deliveryResult)
   @JsonBody(facebookRequest)
   async facebook(
     @Req() req: Request,
@@ -811,6 +841,7 @@ export class Reviews {
     return delivery.receipt ?? { reason: delivery.reason };
   }
   @Post("batch")
+  @Creates(reply.changed)
   @JsonBody(approveAllRequest)
   async approveAll(
     @Req() req: Request,
@@ -850,6 +881,7 @@ export class Reviews {
     });
   }
   @Post("wordpress/inspect")
+  @Creates(reply.inspection)
   @JsonBody(inspectRequest)
   async inspect(
     @Req() req: Request,
@@ -954,6 +986,7 @@ export class Reviews {
     });
   }
   @Post("reconcile")
+  @Creates(reply.changed)
   @JsonBody(reconcile)
   async reconcile(
     @Req() req: Request,
@@ -1058,6 +1091,7 @@ export class Reviews {
     });
   }
   @Post()
+  @Creates(reply.changed)
   @JsonBody(decision)
   async act(
     @Req() req: Request,

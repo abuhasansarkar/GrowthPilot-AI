@@ -1,4 +1,7 @@
-import { JsonBody } from "./api-body";
+import { ApiQuery } from "@nestjs/swagger";
+import * as reply from "../../packages/contracts/publishing-responses";
+import { JsonBody, Returns, Creates } from "./api-body";
+
 import {
   BadRequestException,
   Body,
@@ -72,6 +75,9 @@ async function place(
 @Controller("v1/workspaces/:wid/calendar")
 export class Calendar {
   @Get()
+  @Returns(reply.calendar)
+  @ApiQuery({ name: "from", type: String, format: "date" })
+  @ApiQuery({ name: "to", type: String, format: "date" })
   @Header("Cache-Control", "private, no-store")
   async read(
     @Req() req: Request,
@@ -206,6 +212,7 @@ export class Calendar {
     });
   }
   @Post()
+  @Creates(reply.changed)
   @JsonBody(command)
   async change(
     @Req() req: Request,

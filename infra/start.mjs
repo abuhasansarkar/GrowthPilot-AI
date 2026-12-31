@@ -75,6 +75,7 @@ function launch(args, keys) {
     "TOKEN_KEY",
     "SMTP_URL",
     "BACKUP_KEY",
+    "EXPO_ACCESS_TOKEN",
   ])
     delete env[key];
   for (const key of keys) if (config[key] !== undefined) env[key] = config[key];
@@ -124,6 +125,14 @@ function startService(app) {
             "SIGNUP_EMAILS",
             "SUPPORT_EMAIL",
             "TRUST_PROXY",
+            "APP_SCHEME",
+            "APP_MIN_IOS",
+            "APP_MIN_ANDROID",
+            "APP_STORE_URL",
+            "PLAY_STORE_URL",
+            "IOS_APP_ID",
+            "ANDROID_PACKAGE",
+            "ANDROID_CERT_SHA256",
           ]
         : ["WP_STAGING_ORIGIN"]),
       // Both services deliver to the allowlisted test Page.
@@ -137,6 +146,8 @@ function startService(app) {
       "GSC_LIVE",
       "META_LIVE",
       ...channelKeys,
+      "PUSH_LIVE",
+      "EXPO_ACCESS_TOKEN",
       "TOKEN_KEY",
       "SMTP_URL",
       "MAIL_FROM",

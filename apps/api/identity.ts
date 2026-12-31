@@ -1,10 +1,12 @@
 import { openAfterEnd } from "../../packages/contracts/billing";
+import { browserStart } from "../../packages/contracts/app";
 import { ownerAccess } from "../../packages/contracts/owner-security";
 import { betterAuth } from "better-auth";
 import { createAuthMiddleware, APIError } from "better-auth/api";
 import { googleConfig, googleIssue } from "./google";
 import { twoFactor } from "better-auth/plugins";
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
+import { createHmac } from "node:crypto";
 import { Pool } from "pg";
 import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import type { Request, Response } from "express";
@@ -53,6 +55,7 @@ export const pool = new Pool({
 // Without a listener, a database restart would stop the whole API.
 pool.on("error", (e) => report(e, "database pool"));
 const google = googleConfig(process.env);
+export const googleReady = !!google;
 export const auth = betterAuth({
   socialProviders: google ? { google } : {},
   account: { accountLinking: { enabled: false }, updateAccountOnSignIn: false },
@@ -140,6 +143,55 @@ async function isGoogle(id: string) {
     )
   ).rowCount;
 }
+export async function cookieNames() {
+  const { authCookies, createAuthCookie } = await auth.$context;
+  return {
+    session: authCookies.sessionToken.name,
+    challenge: createAuthCookie("two_factor").name,
+  };
+}
+// An app sends its token in a header. A website cannot do that for a visitor.
+async function appCookie(req: Pick<Request, "headers">) {
+  const token = /^Bearer ([\w%.+/=-]{40,400})$/i.exec(
+    req.headers.authorization ?? "",
+  )?.[1];
+  return token && (await cookieNames()).session + "=" + token;
+}
+// A new session for a person who is already signed in on the website.
+export async function createToken(user: { id: string; mfa: boolean }) {
+  const { internalAdapter, secret } = await auth.$context;
+  const { id, token } = await internalAdapter.createSession(user.id, false, {
+    userAgent: "GrowthPilot app",
+  });
+  // That person has passed the second step of this sign-in on the website.
+  if (user.mfa)
+    await pool.query(
+      'UPDATE "session" SET google_mfa_verified=true WHERE id=$1',
+      [id],
+    );
+  // The same signature that the session cookie of a browser has.
+  const signature = createHmac("sha256", secret).update(token).digest("base64");
+  return encodeURIComponent(token + "." + signature);
+}
+export const sessionOf = async (token: string) =>
+  sessionInfo(
+    new Headers({ Cookie: (await cookieNames()).session + "=" + token }),
+  );
+export const profileOf = (s: {
+  user: {
+    id: string;
+    email: string;
+    createdAt: Date;
+    twoFactorEnabled?: boolean | null;
+  };
+  google: boolean;
+}) => ({
+  id: s.user.id,
+  email: s.user.email,
+  mfa: !!s.user.twoFactorEnabled,
+  mfaReminder: !ownerAccess(s.user),
+  google: s.google,
+});
 async function sessionInfo(headers: Headers) {
   const s = await auth.api.getSession({ headers });
   if (!s?.user.emailVerified) return null;
@@ -156,6 +208,7 @@ async function sessionInfo(headers: Headers) {
   return {
     user: s.user,
     sessionId: s.session.id,
+    expiresAt: s.session.expiresAt,
     google: social,
     challenge: !!challenge,
   };
@@ -166,6 +219,15 @@ const allowed =
 export async function identityHandler(req: Request, res: Response) {
   req.headers["x-local-peer"] = visitor(req);
   res.setHeader("Cache-Control", "private, no-store");
+  const cookie = await appCookie(req);
+  if (cookie) {
+    req.headers.cookie = cookie;
+    delete req.headers.authorization;
+  }
+  // A browser names the calling site in every write. An app sends no origin and
+  // no cookie, so there is nothing that another website could misuse.
+  if (cookie || (!req.headers.origin && !req.headers.cookie))
+    req.headers.origin = origin;
   if (req.method !== "GET" && req.headers.origin !== origin)
     return res.sendStatus(403);
   if (req.method === "GET" && req.path === "/api/auth/status") {
@@ -175,26 +237,19 @@ export async function identityHandler(req: Request, res: Response) {
       googleIssue: local ? googleIssue(process.env) : null,
       googleCallback: origin + "/api/auth/callback/google",
       challenge: session?.challenge ?? false,
-      user:
-        session && !session.challenge
-          ? {
-              id: session.user.id,
-              email: session.user.email,
-              mfa: !!session.user.twoFactorEnabled,
-              mfaReminder: !ownerAccess(session.user),
-              google: session.google,
-            }
-          : null,
+      user: session && !session.challenge ? profileOf(session) : null,
     });
   }
   if (google && req.path === "/api/auth/google" && req.method === "POST") {
+    // An app that waits for this sign-in gets its person back on this page.
+    const app = browserStart.shape.challenge.safeParse(req.query.app).data;
     const result = await auth.api.signInSocial({
       headers: fromNodeHeaders(req.headers),
       asResponse: true,
       body: {
         provider: "google",
         disableRedirect: true,
-        callbackURL: origin + "/workspace",
+        callbackURL: origin + (app ? "/account?app=" + app : "/workspace"),
         errorCallbackURL: origin + "/account?google=error",
       },
     });
@@ -223,16 +278,21 @@ export async function identityHandler(req: Request, res: Response) {
   return handle(req, res);
 }
 export async function principal(req: Request) {
-  if (req.method !== "GET" && req.headers.origin !== origin)
+  const cookie = await appCookie(req);
+  if (!cookie && req.method !== "GET" && req.headers.origin !== origin)
     throw new ForbiddenException();
   const headers = fromNodeHeaders(req.headers);
+  // The token replaces any cookie that the phone kept.
+  if (cookie) headers.set("cookie", cookie);
   const session = await sessionInfo(headers);
   if (!session || session.challenge) throw new UnauthorizedException();
   return {
     ...session.user,
     checkWrite: req.method !== "GET" && !openAfterEnd(req.path),
     sessionId: session.sessionId,
+    expiresAt: session.expiresAt,
     google: session.google,
+    app: !!cookie,
     headers,
   };
 }

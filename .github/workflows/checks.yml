@@ -20,6 +20,7 @@ jobs:
       - name: Refuse to start with missing settings
         run: |
           ! docker run --rm -e APP_ENV=production growthpilot:ci node dist/apps/api/main.js
+  # The same steps as pnpm verify, in parts that run next to each other.
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -35,18 +36,18 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm audit
       - run: docker run --rm -v "$PWD:/src:ro" zricethezav/gitleaks:v8.24.3 dir /src --redact
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm format:check
+      - run: pnpm lint
       - run: pnpm run setup
+      - run: pnpm typecheck
+      - run: pnpm test
       - run: pnpm migrate
       - run: node infra/migration-check.mjs
-      - run: pnpm verify
+      - run: pnpm test:integration
+      - run: pnpm build
+      - run: pnpm restore:check
       - run: node infra/load.mjs --quick
       - run: pnpm release:scale
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: wordpress-staging-evidence-${{ github.sha }}
-          path: docs/evidence/WordPress-Staging/
       - name: Prepare reviewed release source
         if: github.event_name == 'workflow_dispatch'
         run: |
@@ -59,3 +60,34 @@ jobs:
           path: |
             candidate.tar.gz
             candidate.sha256
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    env:
+      # Real answers are compared with the API document.
+      CONTRACT_LOG: /tmp/answers.log
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm run setup
+      - run: pnpm migrate
+      - run: pnpm build
+      - run: pnpm exec playwright test --shard=${{ matrix.part }}/3
+      - run: node infra/contract-report.mjs /tmp/answers.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wordpress-staging-evidence-${{ github.sha }}-${{ matrix.part }}
+          path: docs/evidence/WordPress-Staging/

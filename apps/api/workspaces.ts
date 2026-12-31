@@ -1,3 +1,4 @@
+import { ApiQuery } from "@nestjs/swagger";
 import { JsonBody, Creates, Returns } from "./api-body";
 import { ownerAccess } from "../../packages/contracts/owner-security";
 import {
@@ -38,10 +39,24 @@ const digest = (token: string) =>
   createHash("sha256").update(token).digest("hex");
 export function parse<T>(shape: z.ZodType<T>, input: unknown) {
   const result = shape.safeParse(input);
-  if (!result.success)
-    throw new BadRequestException("Check the form fields and try again.");
+  if (!result.success) {
+    // Names of fields only, never what somebody typed.
+    const fields = [
+      ...new Set(result.error.issues.map((i) => i.path.join("."))),
+    ].filter(Boolean);
+    throw new BadRequestException({
+      code: "invalid_fields",
+      message: "Check the form fields and try again.",
+      ...(fields.length ? { field: fields[0], fields } : {}),
+    });
+  }
   return result.data;
 }
+// The size of one page, from 1 to 50.
+export const limited = z
+  .string()
+  .regex(/^(?:[1-9]|[1-4][0-9]|50)$/)
+  .optional();
 export function scoped<T>(
   actor: Actor,
   id: string,
@@ -60,13 +75,15 @@ export function scoped<T>(
     return run(tx);
   });
 }
+export const mfaNeeded = (message: string) =>
+  new ForbiddenException({ code: "mfa_required", message });
 export async function member(tx: Tx, actor: Actor, id: string) {
   const row = await tx.memberships.findUnique({
     where: { workspace_id_user_id: { workspace_id: id, user_id: actor.id } },
   });
   if (!row) throw new NotFoundException("Workspace unavailable");
   if (row.role === "owner" && !ownerAccess(actor))
-    throw new ForbiddenException("Enable MFA first");
+    throw mfaNeeded("Enable MFA first");
   return row;
 }
 // Money, customers and strategy stay with the owner.
@@ -266,6 +283,11 @@ export class Accounts {
 export class Workspaces {
   @Get()
   @Returns(shape.workspaceList)
+  @ApiQuery({
+    name: "q",
+    required: false,
+    schema: { type: "string", maxLength: 80 },
+  })
   @Header("Cache-Control", "private, no-store")
   async list(@Req() req: Request, @Query("q") query?: string) {
     const actor = await principal(req);
@@ -291,7 +313,7 @@ export class Workspaces {
   async create(@Req() req: Request, @Body() body: unknown) {
     const actor = await principal(req);
     if (!ownerAccess(actor))
-      throw new ForbiddenException("Enable MFA before creating a workspace");
+      throw mfaNeeded("Enable MFA before creating a workspace");
     const data = parse(brand, body),
       id = randomUUID();
     return scoped(actor, id, async (tx) => {

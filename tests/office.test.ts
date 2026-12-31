@@ -7,9 +7,16 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { db, transaction } from "../packages/db";
 import { redis } from "../apps/api/limits";
 import { Strategy } from "../apps/api/strategy";
+import * as replies from "../packages/contracts/publishing-responses";
+import { BrandHub } from "../apps/api/hub";
+import { Planner } from "../apps/api/planner";
+import { Reviews } from "../apps/api/reviews";
+import { Insights } from "../apps/api/insights";
+import { Calendar } from "../apps/api/calendar";
 import { Tasks } from "../apps/api/tasks";
 import { AdPreviews, EconomicsApi } from "../apps/api/economics";
 import { ClientReports, ReportsHub } from "../apps/api/client-reports";
+import { Sales } from "../apps/api/sales";
 import { Journeys } from "../apps/api/journeys";
 import { Billing } from "../apps/api/billing";
 import { Agency } from "../apps/api/agency";
@@ -26,8 +33,14 @@ import {
 import { day } from "../packages/contracts/planner";
 import { desk } from "../packages/contracts/strategy";
 import { readCosts, economics } from "../packages/contracts/economics";
-import { portfolio, reportDesk, taskBoard } from "../packages/contracts/office";
+import {
+  taskPage,
+  portfolio,
+  reportDesk,
+  taskBoard,
+} from "../packages/contracts/office";
 import { read } from "../packages/db/sales-book";
+import { documented } from "./documented";
 import { publishedPosts, siteEvent, website } from "./helpers";
 const fixture = vi.hoisted(() => ({ actor: "", ip: "1" }));
 vi.mock("../apps/api/identity", () => ({
@@ -121,12 +134,12 @@ afterAll(async () => {
   await admin.end();
   await db.$disconnect();
 });
-const strategy = new Strategy(),
-  tasks = new Tasks(),
-  money = new EconomicsApi(),
-  ads = new AdPreviews(),
-  reports = new ClientReports(),
-  hub = new ReportsHub();
+const strategy = documented(new Strategy()),
+  tasks = documented(new Tasks()),
+  money = documented(new EconomicsApi()),
+  ads = documented(new AdPreviews()),
+  reports = documented(new ClientReports()),
+  hub = documented(new ReportsHub());
 const goal = {
   market: "B2B",
   metric: "leads",
@@ -134,6 +147,109 @@ const goal = {
   horizon: 30,
   target: 10,
 };
+it("checks published response shapes after HTTP serialization", async () => {
+  const wire = (v: unknown): unknown => JSON.parse(JSON.stringify(v));
+  const brand = documented(new BrandHub()),
+    dates = { from: today, to: today };
+  try {
+    await as("owner", async () => {
+      replies.brand.parse(wire(await brand.read(req, wid)));
+      replies.campaigns.parse(
+        wire(await documented(new Planner()).list(req, second)),
+      );
+      replies.reviews.parse(
+        wire(await documented(new Reviews()).read(req, second)),
+      );
+      replies.insights.parse(
+        wire(await documented(new Insights()).read(req, wid, dates)),
+      );
+      replies.calendar.parse(
+        wire(await documented(new Calendar()).read(req, second, dates)),
+      );
+      replies.billing.parse(
+        wire(await documented(new Billing()).read(req, second)),
+      );
+      replies.archive.parse(
+        wire(await documented(new Billing()).export(req, second)),
+      );
+    });
+    const safe = replies.brand.parse(
+      wire(await as("editor", () => brand.read(req, wid))),
+    );
+    expect(safe.sites.length).toBeGreaterThan(0);
+    for (const site of safe.sites) expect(site).not.toHaveProperty("challenge");
+  } finally {
+    await brand.onModuleDestroy();
+  }
+});
+it("pages mobile tasks by due date and id and checks revision and seat on updates", async () => {
+  const id1 = randomUUID(),
+    id2 = randomUUID();
+  // Seed directly so this pagination check creates no assignment notices.
+  await admin.query(
+    "INSERT INTO office_tasks(id,workspace_id,title,note,assignee,due) VALUES ($1,$3,'Mobile check','Private details',$4,$6),($2,$3,'Mobile check','Private details',$5,$6)",
+    [id1, id2, wid, seats.owner, seats.editor, today],
+  );
+  try {
+    const first = taskPage.parse(
+      await as("owner", () => tasks.open(req, wid, { limit: "1" })),
+    );
+    expect(first.items.map((t) => t.id)).toEqual([[id1, id2].sort()[0]]);
+    expect(first.items[0]).not.toHaveProperty("note");
+    const next = await as("owner", () =>
+      tasks.open(req, wid, { limit: "1", cursor: first.nextCursor }),
+    );
+    expect(next.items.map((t) => t.id)).toEqual([[id1, id2].sort()[1]]);
+    expect(next.nextCursor).toBeNull();
+    const mine = await as("editor", () => tasks.open(req, wid, {}));
+    expect(mine.items.map((t) => t.id)).toEqual([id2]);
+    for (const bad of [
+      { limit: "0" },
+      { limit: "51" },
+      { cursor: "broken" },
+      { limit: "1.5" },
+      { cursor: "2026-02-31." + id1 },
+    ]) {
+      await expect(
+        as("owner", () => tasks.open(req, wid, bad)),
+      ).rejects.toMatchObject({ status: 400 });
+    }
+    for (const [who, status] of [
+      ["viewer", 403],
+      ["reviewer", 403],
+      ["rival", 404],
+    ] as const)
+      await expect(
+        as(who, () => tasks.open(req, wid, {})),
+      ).rejects.toMatchObject({ status });
+    const finish = { action: "finish", revision: 1, id: id2 };
+    await expect(
+      as("editor", () => tasks.status(req, wid, { ...finish, id: id1 })),
+    ).rejects.toMatchObject({ status: 409 });
+    const closed = await as("editor", () => tasks.status(req, wid, finish));
+    expect(closed).toMatchObject({
+      id: id2,
+      revision: 2,
+      done: expect.any(String),
+    });
+    await expect(
+      as("editor", () => tasks.status(req, wid, finish)),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(
+      (await as("editor", () => tasks.open(req, wid, {}))).items,
+    ).toHaveLength(0);
+    expect(
+      await as("editor", () =>
+        tasks.status(req, wid, { id: id2, revision: 2, action: "reopen" }),
+      ),
+    ).toMatchObject({ revision: 3, done: null });
+  } finally {
+    await admin.query(
+      "DELETE FROM office_tasks WHERE workspace_id=$1 AND id=ANY($2::uuid[])",
+      [wid, [id1, id2]],
+    );
+  }
+});
 it("keeps strategy, costs, ads and the portfolio with the owner", async () => {
   for (const who of ["editor", "reviewer", "viewer"] as const) {
     for (const call of [
@@ -141,7 +257,7 @@ it("keeps strategy, costs, ads and the portfolio with the owner", async () => {
       () => strategy.post(req, wid, { action: "goal", id: randomUUID(), goal }),
       () => money.get(req, wid, { from: today, to: today }),
       () => ads.get(req, wid),
-      () => new Journeys().get(req, wid),
+      () => documented(new Journeys()).get(req, wid),
       () =>
         reports.post(req, wid, {
           action: "create",
@@ -762,7 +878,7 @@ it("asks the model only after 20 good ratings and rejects invented numbers", asy
   }
 });
 it("exports sales and strategy records without secrets", async () => {
-  const billing = new Billing();
+  const billing = documented(new Billing());
   for (const who of ["editor", "reviewer", "viewer"] as const)
     await expect(as(who, () => billing.growth(req, wid))).rejects.toMatchObject(
       { status: 403 },
@@ -803,9 +919,9 @@ it("exports sales and strategy records without secrets", async () => {
   expect(Object.values(other.tables).flat()).toEqual([]);
 });
 it("answers every role in the documented shape", async () => {
-  const app = new Workspaces(),
-    tools = new Tools(),
-    agency = new Agency();
+  const app = documented(new Workspaces()),
+    tools = documented(new Tools()),
+    agency = documented(new Agency());
   const json = (value: unknown) => JSON.parse(JSON.stringify(value));
   const idea = {
     action: "create",
@@ -824,7 +940,7 @@ it("answers every role in the documented shape", async () => {
     expect(detail.members.length).toBe(who === "owner" ? 4 : 0);
     shape.overview.parse(json(await tools.overview(req, wid)));
     shape.found.parse(json(await tools.search(req, wid, "response")));
-    shape.notices.parse(json(await agency.notices(req, wid)));
+    shape.notices.parse(json(await agency.notices(req, wid, {})));
   }
   fixture.actor = user.owner;
   const log = shape.activity.parse(json(await tools.activity(req, wid, {})));
@@ -833,7 +949,7 @@ it("answers every role in the documented shape", async () => {
   shape.done.parse(await agency.settle(req, wid, { action: "read" }));
 });
 it("gives an editor the workflow task without the customer and stops for a new owner", async () => {
-  const flows = new Journeys(),
+  const flows = documented(new Journeys()),
     id = randomUUID();
   const post = async (body: object) =>
     journeyBoard.parse(await as("owner", () => flows.post(req, wid, body)));
@@ -908,4 +1024,212 @@ it("gives an editor the workflow task without the customer and stops for a new o
     ["FLOW-2", "cancelled"],
   ]);
   expect(await as("editor", () => flows.mine(req, wid))).toEqual([]);
+});
+it("immediately retires an editor's active workflows even without another sale", async () => {
+  const flows = documented(new Journeys()),
+    id = randomUUID();
+  const clientId = randomUUID();
+  await admin.query(
+    "INSERT INTO sales_customers(id,workspace_id,segment,name,decision) VALUES($1,$2,'B2B','Role change example','Lead')",
+    [clientId, wid],
+  );
+  await admin.query(
+    "INSERT INTO sales_deals(workspace_id,customer,ref,title,value,history) VALUES($1,$2,'ROLE-CHANGE','Proposal',5000,$3)",
+    [
+      wid,
+      clientId,
+      JSON.stringify([
+        { stage: "Proposal", day: day(today, -9), reason: null },
+      ]),
+    ],
+  );
+  const auth = (body: object) => as("owner", () => flows.post(req, wid, body));
+  await auth({
+    action: "save",
+    id,
+    revision: 0,
+    design: { ...preset("proposal", seats.editor!), approval: false },
+  });
+  await auth({ action: "enable", id, revision: 1 });
+  await processTask(await claim("journey"), {} as never);
+  const snapshot = async () =>
+    journeyBoard.parse(await as("owner", () => flows.get(req, wid)));
+  const before = await snapshot();
+  expect(before.runs.some((r) => r.flow === id && r.state === "assigned")).toBe(
+    true,
+  );
+  const spaces = documented(new Workspaces());
+  try {
+    await as("owner", () =>
+      spaces.access(req, wid, {
+        action: "role",
+        id: seats.editor,
+        role: "viewer",
+      }),
+    );
+    const after = await snapshot();
+    expect(after.flows.find((f) => f.id === id)?.active).toBe(false);
+    expect(
+      after.runs
+        .filter((r) => r.flow === id)
+        .every((r) => r.state === "cancelled"),
+    ).toBe(true);
+  } finally {
+    await as("owner", () =>
+      spaces.access(req, wid, {
+        action: "role",
+        id: seats.editor,
+        role: "editor",
+      }),
+    );
+  }
+});
+it("cancels existing tasks on opt-out even while their workflow is paused", async () => {
+  const flows = documented(new Journeys()),
+    id = randomUUID(),
+    cust = randomUUID();
+  const auth = (body: object) => as("owner", () => flows.post(req, wid, body));
+  const crm = documented(new Sales());
+  const profile = {
+    id: cust,
+    name: "Redwood",
+    decision: "Director",
+    email: null,
+    due: null,
+    blocked: false,
+  };
+  const submit = (body: object) => as("owner", () => crm.post(req, wid, body));
+  await submit({ ...profile, action: "create", segment: "B2B" });
+  await submit({
+    action: "open",
+    customer: cust,
+    ref: "HOLD",
+    day: day(today, -2),
+    title: "Account",
+    value: 3500,
+    currency: "USD",
+    campaign: null,
+  });
+  await auth({
+    action: "save",
+    id,
+    revision: 0,
+    design: preset("lead", seats.owner!),
+  });
+  await auth({ action: "enable", id, revision: 1 });
+  await processTask(await claim("journey"), {} as never);
+  const paused = journeyBoard.parse(
+    await auth({ action: "pause", id, revision: 2 }),
+  );
+  expect(
+    paused.runs.find((r) => r.flow === id && r.ref === "HOLD")?.state,
+  ).toBe("review");
+  await submit({ ...profile, action: "edit", revision: 1, blocked: true });
+  const after = journeyBoard.parse(
+    await as("owner", () => flows.get(req, wid)),
+  );
+  expect(after.runs.find((r) => r.flow === id && r.ref === "HOLD")?.state).toBe(
+    "cancelled",
+  );
+});
+it("releases a single consumer review after quiet hours, respects the weekly cap and cancels both on refund", async () => {
+  const flows = documented(new Journeys()),
+    crm = documented(new Sales()),
+    cust = randomUUID(),
+    dayOfSale = day(today, -3);
+  const submit = (body: object) => as("owner", () => crm.post(req, wid, body));
+  const flow = (body: object) => as("owner", () => flows.post(req, wid, body));
+  const currentRuns = async () =>
+    journeyBoard
+      .parse(await as("owner", () => flows.get(req, wid)))
+      .runs.filter((r) => r.ref === "RETURN-TEST");
+  await submit({
+    action: "create",
+    id: cust,
+    name: "Sample buyer",
+    segment: "B2C",
+    email: null,
+    due: null,
+    blocked: false,
+    decision: "",
+  });
+  const { id } = await submit({
+    action: "open",
+    ref: "RETURN-TEST",
+    customer: cust,
+    day: dayOfSale,
+    title: "Sample",
+    value: 1000,
+    currency: "USD",
+    campaign: null,
+  });
+  await submit({
+    action: "advance",
+    id,
+    revision: 1,
+    stage: "Ordered",
+    day: dayOfSale,
+    reason: null,
+  });
+  const payment = {
+    action: "record",
+    sale: "RETURN-TEST",
+    currency: "USD",
+    day: dayOfSale,
+    amount: 1000,
+  };
+  await submit({ ...payment, ref: "CHECKOUT", kind: "payment" });
+  for (const t of ["welcome", "reorder"] as const) {
+    const key = randomUUID();
+    await flow({
+      action: "save",
+      id: key,
+      revision: 0,
+      design: {
+        ...preset(t, seats.owner!),
+        days: 0,
+        branches: [
+          {
+            atLeast: t === "welcome" ? 1000 : 800,
+            task: "Prepare order care instructions",
+          },
+        ],
+      },
+    });
+    await flow({ action: "enable", id: key, revision: 1 });
+  }
+  const morning = Date.parse(today + "T09:00:00Z");
+  const early = await claim("journey");
+  await processTask(early, {} as never, morning - 60000);
+  expect((await currentRuns()).map((r) => r.state)).toEqual([
+    "waiting",
+    "waiting",
+  ]);
+  await processTask(early, {} as never, morning);
+  expect((await currentRuns()).every((r) => r.state === "waiting")).toBe(true);
+  await processTask(await claim("journey"), {} as never, morning);
+  const open = await currentRuns();
+  expect(open.map((r) => r.state)).toEqual(["review", "waiting"]);
+  expect(open.map((r) => r.task)).toEqual([
+    "Prepare order care instructions",
+    "Prepare order care instructions",
+  ]);
+  expect(Date.parse(open[1]!.due)).toBe(morning + 7 * 86400000);
+  // A partial refund can select a different branch without voiding the purchase.
+  await submit({ ...payment, ref: "ADJUST", kind: "refund", amount: 1 });
+  await processTask(await claim("journey"), {} as never, morning + 30000);
+  const afterChange = await currentRuns();
+  expect(afterChange).toHaveLength(2);
+  expect(afterChange.find((r) => r.trigger === "welcome")?.state).toBe(
+    "cancelled",
+  );
+  expect(afterChange.find((r) => r.trigger === "reorder")?.state).not.toBe(
+    "cancelled",
+  );
+  await submit({ ...payment, ref: "CREDIT", kind: "refund", amount: 999 });
+  await processTask(await claim("journey"), {} as never, morning + 60000);
+  expect((await currentRuns()).map((r) => r.state)).toEqual([
+    "cancelled",
+    "cancelled",
+  ]);
 });

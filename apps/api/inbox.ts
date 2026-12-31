@@ -1,4 +1,8 @@
-import { JsonBody } from "./api-body";
+import {
+  inboxView,
+  inboxReceipt,
+} from "../../packages/contracts/automation-responses";
+import { Creates, Returns, JsonBody } from "./api-body";
 import {
   Controller,
   Header,
@@ -16,6 +20,7 @@ import { member, parse, scoped } from "./workspaces";
 @Controller("v1/workspaces/:wid/inbox")
 export class InboxApi {
   @Get()
+  @Returns(inboxView)
   @Header("Cache-Control", "private, no-store")
   async read(@Req() req: Request, @Param("wid") wid: string) {
     const actor = await principal(req);
@@ -24,6 +29,7 @@ export class InboxApi {
     );
   }
   @Post()
+  @Creates(inboxReceipt)
   @JsonBody(inboxAction)
   async change(
     @Req() req: Request,

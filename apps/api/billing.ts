@@ -1,9 +1,16 @@
+import * as reply from "../../packages/contracts/publishing-responses";
+import {
+  JsonBody,
+  inputSchema,
+  Returns,
+  Creates,
+  ArchiveReply,
+} from "./api-body";
 import { ApiHeader, ApiOkResponse } from "@nestjs/swagger";
 import { automationArchive } from "../../packages/contracts/automation-archive";
 import { growthArchive } from "../../packages/contracts/growth-archive";
 import { readGrowth } from "../../packages/db/growth-archive";
 
-import { JsonBody, inputSchema } from "./api-body";
 import {
   Get,
   Post,
@@ -69,6 +76,7 @@ const billingEnvelope = z.object({
 @Controller("v1")
 export class Billing {
   @Get("workspaces/:wid/billing")
+  @Returns(reply.billing)
   @Header("Cache-Control", "private, no-store")
   async read(@Req() req: Request, @Param("wid") id: string) {
     const actor = await principal(req);
@@ -85,6 +93,7 @@ export class Billing {
     });
   }
   @Post("workspaces/:wid/billing")
+  @Creates(reply.billingUpdate)
   @JsonBody(operation)
   async update(
     @Req() req: Request,
@@ -111,6 +120,7 @@ export class Billing {
   }
   // Opens the payment page. The plan changes only after a signed message.
   @Post("workspaces/:wid/billing/checkout")
+  @Creates(reply.link)
   @JsonBody(purchase)
   async buy(
     @Req() req: Request,
@@ -132,6 +142,7 @@ export class Billing {
     return { url: await pay(() => checkout(id, email, plan, back)) };
   }
   @Post("workspaces/:wid/billing/portal")
+  @Creates(reply.link)
   async manage(@Req() req: Request, @Param("wid") id: string) {
     if (!online()) throw new NotFoundException();
     await owned(req, id, async (tx) => {
@@ -144,6 +155,7 @@ export class Billing {
     return { url: await pay(() => portal(id, back)) };
   }
   @Post("billing/webhook")
+  @Returns(reply.result)
   @JsonBody(
     z.looseObject({
       type: z.string(),
@@ -284,6 +296,7 @@ export class Billing {
     });
   }
   @Get("workspaces/:wid/billing/export")
+  @ArchiveReply(reply.archive)
   @Header("Cache-Control", "private, no-store")
   @Header("Content-Disposition", 'attachment; filename="workspace.json"')
   async export(@Req() req: Request, @Param("wid") id: string) {
@@ -315,6 +328,7 @@ export class Billing {
     });
   }
   @Post("billing/sandbox/webhook")
+  @Creates(reply.result)
   @JsonBody(billingEnvelope)
   @ApiHeader({ name: "x-signature", required: true })
   async webhook(@Req() req: RawBodyRequest<Request>) {

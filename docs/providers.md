@@ -330,3 +330,24 @@ Prices were not found for any of these interfaces. Check them again at the appli
 | Polar, chosen | [Pays out to Bangladesh](https://polar.sh/docs/merchant-of-record/supported-countries) through Stripe Connect Express. [Marketing and AI content tools are restricted](https://polar.sh/docs/merchant-of-record/acceptable-use) and need a review. Starter fee 5% and 50 cents, 1.5% more for cards from outside the US, 15 dollars for a dispute |
 | Lemon Squeezy | [Closes on 2027-03-31](https://docs.lemonsqueezy.com/migration) and takes no new stores. This settles the open question above                                                                                                                                                                                                                     |
 | Paddle        | [Does not accept automated social media marketing](https://www.paddle.com/help/start/intro-to-paddle/what-am-i-not-allowed-to-sell-on-paddle)                                                                                                                                                                                                     |
+
+## Workflow and retention review
+
+Retention produces internal assignments only. The worker uses CRM dates and the workspace timezone. Neither a purchase nor owner approval is consent to marketing. No provider switches, keys or paid services were enabled in this review.
+
+## Expo notifications, read on 2026-12-30
+
+| Point      | Finding                                                                                                                                                                                                                                                                     |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Interface  | [Expo push service](https://docs.expo.dev/push-notifications/sending-notifications/): POST https://exp.host/--/api/v2/push/send with up to 100 messages of 4 KiB each. Receipts follow about 15 minutes later and stay for 24 hours. 600 messages a second for each project |
+| Access     | An access token of the Expo account. Enhanced push security has to be switched on there, otherwise anybody who knows a push address can send to it                                                                                                                          |
+| Data       | Expo, Apple and Google can read a message. It holds the kind of news and three identifiers, never a client, title or text                                                                                                                                                   |
+| Needs      | A signed app, an Apple developer account with a push key and a Firebase project for Android. Remote notifications need a development build                                                                                                                                  |
+| Price      | The page names no price for sending. Check it again before the launch                                                                                                                                                                                                       |
+| State here | Adapter with recorded answers only. No message was sent                                                                                                                                                                                                                     |
+
+The app functions for the browser, secure store, hash and monorepo were read in the SDK 58 documentation on 2026-12-31. [Phone app guide](MOBILE.md).
+
+## Workflow branches and mobile reliability
+
+No live adapters were opened. The latest phone tests exercised local sign-in, device sessions and browser handoff, with local test data for billing, redirects, approved images and the mail queue. Expo push, production OAuth, store identity and live billing still need separate verification.

@@ -10,6 +10,7 @@ import {
   headers,
   origin,
 } from "./helpers";
+import { followupView } from "../packages/contracts/automation-responses";
 import type { FlowView } from "../packages/contracts/followups";
 
 test("separate email consent, confirmed Mailpit sequence, opt-out and CRM stop", async ({
@@ -27,7 +28,7 @@ test("separate email consent, confirmed Mailpit sequence, opt-out and CRM stop",
   const read = async (): Promise<FlowView> => {
     const res = await p.request.get(api);
     expect(res.ok()).toBeTruthy();
-    return res.json();
+    return followupView.parse(await res.json());
   };
   await p.goto("/workspace/automation/" + w);
   await p.getByRole("link", { name: "Email follow-up" }).click();

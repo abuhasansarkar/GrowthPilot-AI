@@ -1,5 +1,6 @@
 import { ApiHeader } from "@nestjs/swagger";
-import { JsonBody } from "./api-body";
+import { inboxReceipt } from "../../packages/contracts/automation-responses";
+import { Creates, JsonBody } from "./api-body";
 import {
   Controller,
   Post,
@@ -22,6 +23,7 @@ const inbound = z.strictObject({ workspace: z.uuid(), message: sample });
 @Controller("v1/workspaces/:wid/inbox")
 export class InboxHook {
   @Post("webhook")
+  @Creates(inboxReceipt)
   @JsonBody(inbound)
   @ApiHeader({ name: "x-gp-time", required: true })
   @ApiHeader({ name: "x-gp-signature", required: true })

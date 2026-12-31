@@ -218,3 +218,23 @@ Added a sales and strategy download, response contracts for more API operations 
 - Website scans read pages up to 2 MB.
 - Planned work is listed as "Coming soon" on the landing page and under Channels.
 - Pinned minimatch 11.0.25 because of GHSA-p9q2-3w37-w9wr. It is a development tool and not part of the product.
+
+## Workflow and retention review
+
+Added immediate workflow cancellation on opt-out and assignee access changes. Aligned retention filters with historical CRM purchase counts. Batched worker writes and extended API response contracts for workflows, inbox, CRM, follow-ups and the client portal.
+
+## API for the phone app, 2026-12-31
+
+- Every one of the 146 API operations documents its answer, and the browser tests compare real answers with these documents.
+- Sign-in with a token, with an authenticator code or through the website, and a list of signed-in devices under Settings.
+- Small answers for home, approvals, calendar, tasks and notices, and smaller pictures.
+- One shape for all errors, with a code and a hint whether a repeat helps.
+- Safe repeats after a lost connection with `Idempotency-Key`.
+- Notifications through Expo behind `PUSH_LIVE`, with quiet hours and without private text.
+- Provider sign-ins that return to the app, links that open the app, and the oldest accepted app version.
+- A client for React Native in packages/mobile and [a guide](MOBILE.md). The app itself is not built.
+- GitHub Actions runs the browser tests in three parts next to the other checks.
+
+## Workflow branches and mobile reliability
+
+Added optional value branches for internal B2B and B2C tasks, role-aware replay of mobile writes, Brand Hub edits with revision checks and typed mobile methods for monthly sales and workflows. Applied migration 0038 to local QA after a backup. The release review adds real response checks for the simulated payment webhook, media, file downloads and redirects. [Evidence](evidence/Release-Review/README.md).

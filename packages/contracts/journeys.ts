@@ -42,6 +42,7 @@ export const recipes = {
   },
 } as const;
 export const isBusiness = (t: Trigger) => t === "lead" || t === "proposal";
+const instruction = z.string().trim().min(1).max(380);
 export const design = z
   .strictObject({
     name: z.string().trim().min(1).max(72),
@@ -51,7 +52,16 @@ export const design = z
     days: z.int().min(0).max(365),
     assignee: z.uuid(),
     approval: z.boolean(),
-    task: z.string().trim().min(1).max(380),
+    task: instruction,
+    branches: z
+      .array(
+        z.strictObject({
+          atLeast: z.int().positive().max(999999999999),
+          task: instruction,
+        }),
+      )
+      .max(3)
+      .optional(),
   })
   .refine(
     (d) =>
@@ -59,6 +69,19 @@ export const design = z
         ? d.approval && !(d.trigger === "welcome" && d.audience === "repeat")
         : d.audience === "any",
     { message: "Review the buyer filter and approval policy." },
+  )
+  .refine(
+    (d) => {
+      const list = d.branches ?? [];
+      return (
+        list.every((b, i) => b.atLeast > (list[i - 1]?.atLeast ?? d.minimum)) &&
+        new Set([d.task, ...list.map((b) => b.task)]).size === list.length + 1
+      );
+    },
+    {
+      message:
+        "Use increasing amounts above the minimum and distinct instructions.",
+    },
   );
 export type Design = z.infer<typeof design>;
 export function preset(trigger: Trigger, assignee: string): Design {
@@ -140,6 +163,8 @@ const candidate = z.strictObject({
   day: z.string(),
   reason: z.string(),
   due: z.number(),
+  branch: z.int().min(0).max(3),
+  task: instruction,
 });
 export type Candidate = z.infer<typeof candidate>;
 export const journeyPreview = z.strictObject({
@@ -174,8 +199,16 @@ export function retentionWindow(
   timezone: string,
   previous: number | null,
 ) {
-  const earliest = Math.max(now, (previous ?? -Infinity) + 7 * 86400000);
-  return quietUntil(earliest, timezone);
+  return windowFor(timezone, now)(now, previous ?? undefined);
+}
+export function windowFor(zone: string, now: number) {
+  const windows = new Map<number, number>();
+  return (due: number, previous?: number) => {
+    const earliest = Math.max(now, due, (previous ?? -Infinity) + 7 * 86400000);
+    if (!windows.has(earliest))
+      windows.set(earliest, quietUntil(earliest, zone));
+    return windows.get(earliest)!;
+  };
 }
 export function previewRows(
   data: Book,
@@ -185,18 +218,13 @@ export function previewRows(
   used: Set<string>,
   recent: Map<string, number>,
 ): Preview {
+  const release = windowFor(zone, now);
   const names = new Map(data.customers.map((c) => [c.id, c.name]));
   const rows = candidates(data, d, zone).map((c) => ({
     ...c,
     name: names.get(c.customer)!,
     reason: c.reason || (used.has(c.sale) ? "Already enrolled" : ""),
-    due: isBusiness(d.trigger)
-      ? c.due
-      : retentionWindow(
-          Math.max(c.due, now),
-          zone,
-          recent.get(c.customer) ?? null,
-        ),
+    due: isBusiness(d.trigger) ? c.due : release(c.due, recent.get(c.customer)),
   }));
   const eligible = rows.filter((r) => !r.reason);
   return {
@@ -212,6 +240,12 @@ export function candidates(
   zone: string,
 ) {
   const result: Candidate[] = [];
+  // All matches in this invocation share a zone and a delay.
+  const dates = new Map<string, number>();
+  const scheduled = (day: string) => {
+    if (!dates.has(day)) dates.set(day, dueTime(day, d.days, zone));
+    return dates.get(day)!;
+  };
   const business = isBusiness(d.trigger);
   const byCustomer = new Map<string, Book["sales"]>(),
     bySale = new Map<string, Book["entries"]>();
@@ -225,7 +259,14 @@ export function candidates(
   }
   for (const c of data.customers) {
     if (c.erased || c.segment !== (business ? "B2B" : "B2C")) continue;
-    const valid = (byCustomer.get(c.id) ?? [])
+    const history = byCustomer.get(c.id) ?? [];
+    // Returned purchases still count toward acquisition history, but cannot trigger a new task.
+    const purchases = business
+      ? 0
+      : history.filter((s) =>
+          bySale.get(s.ref)?.some((e) => e.kind === "payment"),
+        ).length;
+    const valid = history
       .flatMap((s) => {
         const last = current(s);
         if (business)
@@ -250,18 +291,23 @@ export function candidates(
         : value < d.minimum
           ? "Below minimum"
           : (d.trigger === "welcome" || d.audience === "first") &&
-              valid.length !== 1
+              purchases !== 1
             ? "Existing buyer"
-            : d.audience === "repeat" && valid.length < 2
+            : d.audience === "repeat" && purchases < 2
               ? "First purchase"
               : "";
+      // Match at most one instruction, after checking the common eligibility rules.
+      const branches = d.branches ?? [];
+      const branch = branches.filter((b) => value >= b.atLeast).length;
       result.push({
+        branch,
+        task: branches[branch - 1]?.task ?? d.task,
         customer: c.id,
         sale: s.id,
         ref: s.ref,
         day,
         reason,
-        due: dueTime(day, d.days, zone),
+        due: scheduled(day),
       });
     }
   }

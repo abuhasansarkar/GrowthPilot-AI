@@ -1,4 +1,12 @@
-import { JsonBody } from "./api-body";
+import * as reply from "../../packages/contracts/publishing-responses";
+import {
+  JsonBody,
+  Creates,
+  BrowserReturn,
+  Returns,
+  FileReply,
+} from "./api-body";
+
 import {
   BadRequestException,
   Body,
@@ -41,6 +49,7 @@ import { ChannelError, channels } from "../../packages/providers/channels";
 import { mediaTicket } from "../../packages/providers/media";
 import { photo } from "../../packages/providers/photo";
 import { origin, principal, type Actor } from "./identity";
+import { providerReturn } from "./connect";
 import { redis, throttle } from "./limits";
 import { audit, member, parse, scoped } from "./workspaces";
 type Tx = Prisma.TransactionClient;
@@ -70,9 +79,49 @@ const saved = z.object({
   campaign: z.string().optional(),
   slot: z.number().optional(),
 });
+const finished = providerReturn("channel:state:", async (actor, raw, code) => {
+  const s = saved.parse(raw),
+    { w, network: n } = s;
+  await owned(actor, w, (tx) => audit(tx, actor, w, "channel_callback", n));
+  let notice = "";
+  try {
+    if (!code)
+      throw new ChannelError(networks[n].channel + " access was not allowed.");
+    if (!channelReady(n, w))
+      throw new ChannelError("Invalid provider configuration.");
+    const grant = await channels[n].exchange(code, callback);
+    await owned(actor, w, async (tx) => {
+      await saveGrant(tx, w, n, actor.id, grant);
+      await audit(tx, actor, w, "channel_connect", n);
+    });
+  } catch (e) {
+    notice =
+      e instanceof ChannelError
+        ? e.message
+        : "Connection failed. Connect " + networks[n].channel + " again.";
+  }
+  if (notice)
+    await redis.set(
+      note(w, actor),
+      JSON.stringify({ network: n, notice }),
+      "EX",
+      300,
+    );
+  const query = new URLSearchParams({
+    ...(s.campaign ? { campaign: s.campaign, slot: String(s.slot ?? 0) } : {}),
+    view: "channels",
+  });
+  return {
+    workspace: w,
+    channel: networks[n].channel,
+    notice,
+    path: "/workspace/reviews/" + w + "?" + query,
+  };
+});
 @Controller("v1/channels")
 export class Channels {
   @Post(":wid/:network/start")
+  @Creates(reply.link)
   @JsonBody(channelStart)
   async start(
     @Req() req: Request,
@@ -97,6 +146,7 @@ export class Channels {
         w,
         owner: actor.id,
         session: actor.sessionId,
+        app: actor.app,
       }),
       "EX",
       600,
@@ -104,53 +154,14 @@ export class Channels {
     return { url: channels[n].authorize(state, callback) };
   }
   @Get("callback")
+  @BrowserReturn()
   @Header("Referrer-Policy", "no-referrer")
   @Header("Cache-Control", "no-store")
-  async callback(@Req() req: Request, @Res() res: Response) {
-    const actor = await principal(req);
-    const state = parse(z.string().regex(/^[a-f0-9]{64}$/), req.query.state);
-    const raw = await redis.getdel("channel:state:" + state);
-    if (!raw) throw new BadRequestException("Expired or used OAuth state.");
-    const s = saved.parse(JSON.parse(raw)),
-      { w, network: n } = s;
-    if (s.owner !== actor.id || s.session !== actor.sessionId)
-      throw new ForbiddenException();
-    await owned(actor, w, (tx) => audit(tx, actor, w, "channel_callback", n));
-    let notice = "";
-    try {
-      if (req.query.error || typeof req.query.code !== "string")
-        throw new ChannelError(
-          networks[n].channel + " access was not allowed.",
-        );
-      if (!channelReady(n, w))
-        throw new ChannelError("Invalid provider configuration.");
-      const grant = await channels[n].exchange(req.query.code, callback);
-      await owned(actor, w, async (tx) => {
-        await saveGrant(tx, w, n, actor.id, grant);
-        await audit(tx, actor, w, "channel_connect", n);
-      });
-    } catch (e) {
-      notice =
-        e instanceof ChannelError
-          ? e.message
-          : "Connection failed. Connect " + networks[n].channel + " again.";
-    }
-    if (notice)
-      await redis.set(
-        note(w, actor),
-        JSON.stringify({ network: n, notice }),
-        "EX",
-        300,
-      );
-    const query = new URLSearchParams({
-      ...(s.campaign
-        ? { campaign: s.campaign, slot: String(s.slot ?? 0) }
-        : {}),
-      view: "channels",
-    });
-    res.redirect(303, origin + "/workspace/reviews/" + w + "?" + query);
+  callback(@Req() req: Request, @Res() res: Response) {
+    return finished(req, res);
   }
   @Get(":wid")
+  @Returns(reply.channels)
   @Header("Cache-Control", "private, no-store")
   async read(
     @Req() req: Request,
@@ -164,6 +175,7 @@ export class Channels {
     );
   }
   @Post(":wid/:network")
+  @Creates(reply.channelHealth)
   @JsonBody(channelChange)
   async change(
     @Req() req: Request,
@@ -244,6 +256,7 @@ export class Channels {
 @Controller("v1/media")
 export class Media {
   @Get(":token/image.jpg")
+  @FileReply("image/jpeg", 200)
   @Header("Cache-Control", "private, max-age=300")
   @Header("X-Robots-Tag", "noindex")
   async image(@Param("token") token: string) {

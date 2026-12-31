@@ -1,4 +1,6 @@
 import "dotenv/config";
+import { finishChannelFixture } from "./finish-demo";
+let uncertainFixture: string | undefined;
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import type { RawBodyRequest } from "@nestjs/common";
 import type { Request, Response } from "express";
@@ -24,6 +26,7 @@ import {
   ChannelError,
   type Grant,
 } from "../packages/providers/channels";
+import sharp from "sharp";
 import { mediaLink } from "../packages/providers/media";
 import { compile } from "../packages/providers/planner";
 import type { Item } from "../packages/contracts/studio";
@@ -31,6 +34,7 @@ import { Calendar } from "../apps/api/calendar";
 import { Reviews } from "../apps/api/reviews";
 import { StudioApi } from "../apps/api/studio";
 import { shop, site as store } from "./fakes";
+import { documented } from "./documented";
 import { website } from "./helpers";
 // Live settings with recorded answers. No request leaves this computer.
 const fixture = vi.hoisted(() => ({ actor: "", opens: false }));
@@ -169,6 +173,11 @@ afterAll(async () => {
     "UPDATE outbox SET state='done' WHERE workspace_id=ANY($1::uuid[])",
     [[w, other]],
   );
+  if (uncertainFixture) {
+    expect(await finishChannelFixture(admin, other, uncertainFixture)).toBe(0);
+    expect(await finishChannelFixture(admin, w, uncertainFixture)).toBe(1);
+    expect(await finishChannelFixture(admin, w, uncertainFixture)).toBe(0);
+  }
   redis.disconnect();
   await admin.end();
   await db.$disconnect();
@@ -237,7 +246,7 @@ it("opens a network for customers only after its approval", async () => {
 });
 it("signs in, asks for an account, checks it and disconnects", async () => {
   live({ PINTEREST_LIVE: "true" });
-  const api = new Channels(),
+  const api = documented(new Channels()),
     req = {} as Request;
   fixture.actor = editor;
   await expect(api.start(req, w, "pinterest", {})).rejects.toMatchObject({
@@ -258,6 +267,7 @@ it("signs in, asks for an account, checks it and disconnects", async () => {
       { query } as unknown as Request,
       { redirect } as unknown as Response,
     );
+    expect(redirect).toHaveBeenCalledWith(303, expect.any(String));
     return redirect.mock.calls[0]![1] as string;
   };
   const exchange = vi.spyOn(channels.pinterest, "exchange").mockResolvedValue(
@@ -495,6 +505,7 @@ it("asks to reconnect after a refused login and never repeats a lost answer", as
   });
   const lost = await deliver(await post());
   expect(lost).toMatchObject({ status: "uncertain", state: "done" });
+  uncertainFixture = lost.id;
   expect(await claim(w)).toEqual([]);
   expect(tries).toBe(1);
   const control = await one(
@@ -560,12 +571,43 @@ it("renews access before it ends and reports a refusal", async () => {
 it("serves only the approved image of a valid address", async () => {
   live();
   const id = await post();
-  const api = new Media();
+  const api = documented(new Media());
   const token = (hash: string) =>
     mediaLink(w, { id, hash })!.split("/").at(-2)!;
   // This item has no image and the other addresses are wrong.
   for (const t of [token("fixture"), token("changed"), "x", "a".repeat(2000)])
     await expect(api.image(t)).rejects.toMatchObject({ status: 404 });
+  const png = await sharp({
+    create: { width: 1300, height: 1300, channels: 3, background: "#185a43" },
+  })
+    .png()
+    .toBuffer();
+  const asset = await one(
+    "INSERT INTO studio_assets(workspace_id,campaign_id,author,rights,image) VALUES($1,$2,$3,true,$4) RETURNING id",
+    [w, campaign, owner, png],
+  );
+  const linked = await post(
+    {},
+    {
+      assetIds: [asset.id],
+      graphic: {
+        photo: asset.id,
+        logo: null,
+        color: "#185a43",
+        alt: "Green square",
+        x: 50,
+        y: 50,
+        zoom: 1,
+        layout: "square",
+      },
+    },
+  );
+  const address = mediaLink(w, { id: linked, hash: "fixture" })!;
+  const file = await api.image(address.split("/").at(-2)!);
+  expect(file.getHeaders().type).toBe("image/jpeg");
+  const parts: Buffer[] = [];
+  for await (const part of file.getStream()) parts.push(part);
+  expect((await sharp(Buffer.concat(parts)).metadata()).format).toBe("jpeg");
 });
 it("takes an article and a post from draft to receipt", async () => {
   live();
@@ -597,14 +639,14 @@ it("takes an article and a post from draft to receipt", async () => {
     );
   const req = { params: { wid: w, cid }, method: "POST", path: "/x" };
   const call = req as unknown as Request;
-  const { snapshot } = await new StudioApi().save(call, {
+  const { snapshot } = await documented(new StudioApi()).save(call, {
     revision: 0,
     campaignRevision: 1,
   });
   const { items } = snapshot as unknown as { items: Item[] };
   const at = (channel: string) => items.findIndex((i) => i.channel === channel);
-  const reviews = new Reviews(),
-    calendar = new Calendar();
+  const reviews = documented(new Reviews()),
+    calendar = documented(new Calendar());
   // Connect both destinations the way an owner does.
   await as(owner, w, (tx) => saveGrant(tx, w, "threads", owner, grant()));
   const s = shop();
@@ -767,7 +809,7 @@ function message(type: string, data: object, at: number, key?: string) {
 it("activates a paid plan once from a signed message", async () => {
   live();
   fixture.actor = owner;
-  const api = new Billing(),
+  const api = documented(new Billing()),
     req = {} as Request;
   const sub = {
     id: "sub-1",
@@ -834,8 +876,8 @@ it("lets an owner pay and disconnect after the plan has ended", async () => {
     saveGrant(tx, other, "threads", rival, grant()),
   );
   fixture.actor = rival;
-  const billing = new Billing(),
-    api = new Channels();
+  const billing = documented(new Billing()),
+    api = documented(new Channels());
   const at = (path: string, method = "POST") => ({ path, method }) as Request;
   const root = "/v1/workspaces/" + other + "/billing",
     channel = "/v1/channels/" + other + "/threads";
@@ -867,12 +909,12 @@ it("lets an owner pay and disconnect after the plan has ended", async () => {
 it("counts a lead from a form tool once", async () => {
   live();
   fixture.actor = owner;
-  const { form } = await new Insights().key({} as Request, w, {
+  const { form } = await documented(new Insights()).key({} as Request, w, {
     replace: false,
   });
   const [, scope, key] = /\/v1\/forms\/([^/]+)\/([^/]+)$/.exec(form)!;
   expect(scope).toBe(w);
-  const link = new FormLink();
+  const link = documented(new FormLink());
   const send = (body: string, k = key!, at: string = w) =>
     link.receive(
       { rawBody: Buffer.from(body) } as RawBodyRequest<Request>,

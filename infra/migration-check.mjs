@@ -293,7 +293,14 @@ INSERT INTO conversion_events(workspace_id,source_event_id,type,digest,occurred_
   assert.equal(count("office_tasks", "review", first), "1");
   for (const table of ["goals", "decisions", "ad_costs", "report_shares"])
     assert.equal(count(table, "review", first), "0", table);
+  sql(`UPDATE journeys SET active=true,design=jsonb_build_object('assignee',(SELECT id FROM memberships WHERE user_id='review' AND workspace_id='${first}'));
+ UPDATE journey_runs SET assignee=(SELECT id FROM memberships WHERE user_id='review' AND workspace_id='${first}');`);
   sql("UPDATE memberships SET role='reviewer' WHERE user_id='review'");
+  assert.equal(sql("SELECT count(*) FROM journeys WHERE active"), "0");
+  assert.equal(
+    sql("SELECT count(*) FROM journey_runs WHERE state='cancelled'"),
+    "1",
+  );
   assert.equal(count("office_tasks", "review", first), "0");
   console.log(
     "Upgraded through",
@@ -302,6 +309,46 @@ INSERT INTO conversion_events(workspace_id,source_event_id,type,digest,occurred_
     privateTables.length,
     "tenant tables.",
   );
+  // People see their own phones only. One address belongs to one session.
+  sql(`INSERT INTO "session"(id,"expiresAt",token,"updatedAt","userId") VALUES('s1',now()+interval '1 day','t1',now(),'test'),('s2',now()+interval '1 day','t2',now(),'review');
+  INSERT INTO app_devices(session_id,user_id,name,platform,version) VALUES('s1','test','Phone','ios','1.0.0'),('s2','review','Phone','android','1.0.0');`);
+  assert.equal(count("app_devices", "test", first), "1");
+  assert.equal(count("app_devices", "review", first), "1");
+  assert.equal(count("app_devices", "nonmember", first), "0");
+  assert.equal(
+    count("app_devices", "", first, "SET app.dispatcher='on';"),
+    "0",
+  );
+  const claim = (actor, session) =>
+    sql(
+      `SET ROLE gp_runtime;SET app.actor='${actor}';SELECT claim_push('${session}','ExponentPushToken[example]');`,
+    )
+      .split(/\r?\n/)
+      .at(-1);
+  const reachable = (actor) =>
+    sql(`SET ROLE gp_runtime;SELECT has_phone('${actor}')`)
+      .split(/\r?\n/)
+      .at(-1);
+  assert.equal(claim("review", "s1"), "f");
+  assert.equal(claim("review", "s2"), "t");
+  assert.equal(reachable("review"), "t");
+  assert.equal(claim("test", "s1"), "t");
+  assert.equal(reachable("review"), "f");
+  assert.equal(reachable("test"), "t");
+  // A message to a phone is planned only for somebody who has one.
+  sql(
+    `DELETE FROM automation_queue WHERE kind IN ('notify','push');SELECT notify_members('${first}',ARRAY['test','review'],'approved','Example',NULL)`,
+  );
+  assert.equal(
+    sql(
+      "SELECT string_agg(kind||':'||subject,',' ORDER BY kind,subject) FROM automation_queue WHERE kind IN ('notify','push')",
+    ),
+    "notify:review,notify:test,push:test",
+  );
+  sql("DELETE FROM \"session\" WHERE id='s1'");
+  assert.equal(count("app_devices", "test", first), "0");
+  assert.equal(reachable("test"), "f");
+  console.log("Phones stay private and leave together with their session.");
   // The worker learns which connection to renew, but cannot read it.
   assert.equal(
     sql("SET ROLE gp_runtime;SELECT network FROM channel_renewals()")

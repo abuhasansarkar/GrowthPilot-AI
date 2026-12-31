@@ -121,6 +121,19 @@ Polar বাংলাদেশে টাকা পাঠায় ([দেশে
 5. একবার backup restore, একবার `control/outbound.pause` দিয়ে সব থামানো।
 6. সব ঠিক থাকলে `OUTBOUND_CANARY` খালি করুন এবং প্রথম customer নিন।
 
+## ছ. Mobile app: app বানানো হলে
+
+API আর app-এর জন্য client তৈরি আছে, app নিজে এখনো বানানো হয়নি। [Developer-এর জন্য guide](MOBILE.md)। নিচের কোনোটা website live করতে লাগে না।
+
+- [ ] [Expo](https://expo.dev) account ও একটি project। App বানানোর সময়ই লাগবে।
+- [ ] Apple Developer account (বছরে টাকা দিতে হয়) ও Google Play Console account। দুটিতেই ব্যবসার নামে খুলুন, পরিচয় যাচাইয়ে সময় লাগে।
+- [ ] Notification চালু করতে: Expo-তে "Enhanced push security" চালু করে একটি access token নিন, Apple-এর push key আর Firebase project Expo-তে যোগ করুন। Setting: `EXPO_ACCESS_TOKEN`, শেষে `PUSH_LIVE=true`।
+- [ ] Website-এর link app-এ খুলতে: `IOS_APP_ID` (Team ID ও bundle ID একসঙ্গে), `ANDROID_PACKAGE`, `ANDROID_CERT_SHA256`।
+- [ ] Store-এ প্রকাশের পর: `APP_STORE_URL`, `PLAY_STORE_URL`। পুরোনো version বন্ধ করতে হলে `APP_MIN_IOS`, `APP_MIN_ANDROID`।
+- [ ] iOS app-এ plan বিক্রি বা checkout-এর link রাখার আগে Apple-এর 3.1 নিয়ম দেখে নিন। Google sign-in রাখলে "Sign in with Apple"-ও লাগবে, সেটা এখনো বানানো হয়নি।
+
+যাচাই: নিজের phone-এ sign in করুন, website-এর Settings → Devices-এ phone-টি দেখা যায় কিনা দেখুন, তারপর সেখান থেকে sign out করুন।
+
 ## এখনো যা প্রমাণ হয়নি
 
-Code official documentation মেনে লেখা এবং নকল উত্তর দিয়ে পরীক্ষা করা। Shopify, Webflow, Ghost, Wix, Polar বা কোনো social network-এর আসল account-এ একবারও চালানো হয়নি, কারণ account নেই। তাই প্রতিটির প্রথম আসল পরীক্ষায় ছোটখাটো সমস্যা ধরা পড়তে পারে। সেজন্যই উপরের ক্রমে আগে নিজের workspace, পরে customer।
+Code official documentation মেনে লেখা এবং নকল উত্তর দিয়ে পরীক্ষা করা। Shopify, Webflow, Ghost, Wix, Polar, Expo বা কোনো social network-এর আসল account-এ একবারও চালানো হয়নি, কারণ account নেই। তাই প্রতিটির প্রথম আসল পরীক্ষায় ছোটখাটো সমস্যা ধরা পড়তে পারে। সেজন্যই উপরের ক্রমে আগে নিজের workspace, পরে customer।

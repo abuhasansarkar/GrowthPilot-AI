@@ -14,3 +14,10 @@ export async function photo(item: Item, png?: Uint8Array) {
     throw new ConflictException("Use a Studio image under 8 MB.");
   return { alt: item.graphic.alt, jpeg: data };
 }
+// The same picture for a small screen. It is never made larger.
+export const smaller = (png: Uint8Array, width: number) =>
+  sharp(png)
+    .resize({ width, withoutEnlargement: true })
+    .flatten({ background: "#fff" })
+    .jpeg({ quality: 80 })
+    .toBuffer();

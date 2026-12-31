@@ -1,4 +1,6 @@
-import { JsonBody } from "./api-body";
+import * as reply from "../../packages/contracts/publishing-responses";
+import { JsonBody, Creates, BrowserReturn, Returns } from "./api-body";
+
 import {
   Controller,
   Get,
@@ -17,6 +19,7 @@ import { randomBytes, createHash } from "node:crypto";
 import { z } from "zod";
 import { principal, origin, type Actor } from "./identity";
 import { member, scoped, parse, audit } from "./workspaces";
+import { providerReturn } from "./connect";
 import { redis } from "./limits";
 import { settings } from "../../packages/providers";
 import {
@@ -83,9 +86,56 @@ const changeRequest = z.strictObject({
   page: z.string().max(80),
   revision: z.int().nonnegative(),
 });
+const saved = z.object({
+  w: z.uuid(),
+  simulated: z.boolean(),
+  campaign: z.string().optional(),
+  slot: z.number().optional(),
+});
+const finished = providerReturn("fb:state:", async (actor, raw, code) => {
+  const { w, campaign, slot, simulated } = saved.parse(raw);
+  await owned(actor, w, (tx) => audit(tx, actor, w, "facebook_callback"));
+  const k = picker(w, actor);
+  let notice = "";
+  await redis.del(k);
+  try {
+    if (!code) throw new FacebookError("Facebook consent denied");
+    if (simulated ? !demo || code !== "demo" : !configured(w))
+      throw new FacebookError("Invalid provider configuration");
+    const accounts = simulated
+      ? fixtures()
+      : (await exchange(code, callback)).filter((a) => pageOpen(a.id));
+    if (!accounts.length)
+      throw new FacebookError(
+        "Wrong account. Select a Page that this server may use.",
+      );
+    await redis.set(
+      k,
+      JSON.stringify({
+        simulated,
+        sealed: lock(accounts, k, key(simulated)),
+      }),
+      "EX",
+      300,
+    );
+  } catch (e) {
+    notice = error(e);
+    await redis.set(k, JSON.stringify({ notice }), "EX", 300);
+  }
+  return {
+    workspace: w,
+    channel: "Facebook",
+    notice,
+    path:
+      "/workspace/reviews/" +
+      w +
+      (campaign ? "?campaign=" + campaign + "&slot=" + (slot ?? 0) : ""),
+  };
+});
 @Controller("v1/facebook")
 export class Social {
   @Post(":wid/start")
+  @Creates(reply.link)
   @JsonBody(startRequest)
   async start(
     @Req() req: Request,
@@ -105,6 +155,7 @@ export class Social {
         w,
         owner: actor.id,
         session: actor.sessionId,
+        app: actor.app,
       }),
       "EX",
       600,
@@ -123,54 +174,14 @@ export class Social {
     };
   }
   @Get("callback")
+  @BrowserReturn()
   @Header("Referrer-Policy", "no-referrer")
   @Header("Cache-Control", "no-store")
-  async callback(@Req() req: Request, @Res() res: Response) {
-    const actor = await principal(req);
-    const state = parse(z.string().regex(/^[a-f0-9]{64}$/), req.query.state);
-    const raw = await redis.getdel("fb:state:" + state);
-    if (!raw) throw new BadRequestException("Expired or used OAuth state.");
-    const { w, owner, session, campaign, slot, simulated } = JSON.parse(raw);
-    if (owner !== actor.id || session !== actor.sessionId)
-      throw new ForbiddenException();
-    await owned(actor, w, (tx) => audit(tx, actor, w, "facebook_callback"));
-    const k = picker(w, actor);
-    await redis.del(k);
-    try {
-      if (req.query.error || typeof req.query.code !== "string")
-        throw new FacebookError("Facebook consent denied");
-      if (simulated ? !demo || req.query.code !== "demo" : !configured(w))
-        throw new FacebookError("Invalid provider configuration");
-      const accounts = simulated
-        ? fixtures()
-        : (await exchange(req.query.code, callback)).filter((a) =>
-            pageOpen(a.id),
-          );
-      if (!accounts.length)
-        throw new FacebookError(
-          "Wrong account. Select a Page that this server may use.",
-        );
-      await redis.set(
-        k,
-        JSON.stringify({
-          simulated,
-          sealed: lock(accounts, k, key(simulated)),
-        }),
-        "EX",
-        300,
-      );
-    } catch (e) {
-      await redis.set(k, JSON.stringify({ notice: error(e) }), "EX", 300);
-    }
-    res.redirect(
-      303,
-      origin +
-        "/workspace/reviews/" +
-        w +
-        (campaign ? "?campaign=" + campaign + "&slot=" + (slot ?? 0) : ""),
-    );
+  callback(@Req() req: Request, @Res() res: Response) {
+    return finished(req, res);
   }
   @Get(":wid")
+  @Returns(reply.facebook)
   @Header("Cache-Control", "private, no-store")
   async read(@Req() req: Request, @Param("wid") w: string) {
     const actor = await principal(req);
@@ -206,6 +217,7 @@ export class Social {
     };
   }
   @Post(":wid")
+  @Creates(reply.health)
   @JsonBody(changeRequest)
   async change(
     @Req() req: Request,

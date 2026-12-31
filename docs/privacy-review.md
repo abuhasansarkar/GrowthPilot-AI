@@ -38,3 +38,12 @@ This section replaces the statements above about deletion and retention. Qualifi
 - **Payments.** Polar receives the email address of the owner, the workspace ID and the plan. Card data never reaches this server.
 - **Processors to add to the privacy text.** Polar, and each network or website platform that a customer connects. The published text names them and is still a draft.
 - **Open.** Legal review, and a data processing agreement with Polar.
+
+## Phone app - 2026-12-31
+
+- **On the phone.** The session token lies in the secure store. The client stores nothing else.
+- **On the server.** Name, platform and version of the phone and its push address. They go with the session. The person sees every device under Settings and can end it.
+- **Notifications.** Expo, Apple and Google pass a message on. It says what kind of news waits and holds identifiers, never a client, title or text.
+- **Kept answers.** Redis keeps the answer to a repeatable change for 24 hours, encrypted with a key from SESSION_SECRET. Sign-in answers are never kept.
+- **Processors to add to the privacy text when the app opens.** Expo, Apple and Google for notifications.
+- **Open.** The published privacy text does not name them yet, because PUSH_LIVE is off.

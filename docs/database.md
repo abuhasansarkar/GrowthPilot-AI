@@ -136,3 +136,16 @@ infra/migration-check.mjs upgrades an older database with data and checks 28 ten
 Adds channel_connections with one row for each workspace and network, and the function channel_renewals(). Forced RLS lets only the current owner read a row. The grant is encrypted by the application with TOKEN_KEY. The function runs with the rights of its owner and returns only workspace and network of the rows that need a new token. No existing row changes. Deleting a workspace removes its rows.
 
 To roll back, pause deliveries and stop the worker. Reviews that are bound to a channel account are unknown to the older build, which treats them as export only, so cancel their schedules first. Keep the table. The older build does not read it.
+
+## Workflow and retention review
+
+Migration 0037_journey_guards adds triggers to memberships, sales_customers and followup_contacts. They act on future changes and preserve completed tasks. Back up before applying. For rollback keep the additive guards with compatible builds. If the triggers themselves must be removed, pause workflows first and use a reviewed forward migration after checking a restored backup. Removing a trigger cannot reverse a cancelled task.
+
+## Migration 0038_app_devices
+
+Adds `app_devices` with one row for each signed-in phone. The row references its session, so sign-out, expiry, password reset and account deletion remove it. Forced RLS lets a person read only their own phones. Adds `notices.pushed_at` and the kind `push` in automation_queue. No existing row changes.
+
+- claim_push() moves a push address to the session of the caller and takes it from any other session.
+- has_phone() answers only yes or no. notify_members() uses it to plan a phone message for people who have a phone.
+
+Take a dump, stop the app, then run pnpm migrate and pnpm generate. For rollback set PUSH_LIVE=false, stop the worker and run `DELETE FROM automation_queue WHERE kind='push'` as the migration role, because an older worker does not know this job. notify_members() keeps planning such jobs while phones are signed in, so also run `DELETE FROM app_devices`, which signs nobody out of the website. Keep the table and the functions. The older build ignores them.

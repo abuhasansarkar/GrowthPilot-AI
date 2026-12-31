@@ -76,7 +76,7 @@ Verified accounts previously had no New workspace button without MFA. Account ag
 
 ## QA audit · 2026-12-27
 
-See [BUG-001 through BUG-009](qa/BUG-REPORT.md) for reproduction, fixes and retests. The remaining API documentation review is tracked separately.
+See [BUG-001 through BUG-009](qa/BUG-REPORT.md) for reproduction, fixes and retests. The [response review](evidence/Release-Review/README.md) covers the full API inventory.
 
 ## Interface refresh
 
@@ -197,3 +197,22 @@ The initial performance comparison used its reload counter before declaration. M
 - New unit tests compared error texts with a pattern inside `toMatchObject`. That check passes for any text in the installed Vitest version. They now use `expect.stringMatching`. No older test had this mistake.
 - After a plan ended the workspace became read-only, which also refused the payment that would reopen it and the removal of a channel. Both now stay open to the owner. Covered in tests/live.test.ts.
 - A refund of an older invoice closed the month that the customer had already paid. Only a refund of the current month closes it now, and such a refund stays closed when an older one follows. Found by reading the code before any real payment. Covered in tests/polar.test.ts.
+- `pnpm verify` failed in GitHub Actions at the type check. next-env.d.ts, which declares the style modules, exists only after a build, and a clean checkout has none. apps/web/types.d.ts now declares them. Reproduced in a clean copy with 11 errors, then none.
+
+## Workflow and retention review
+
+Reproduced four issues in workflow enrollment, paused customer suppression, membership changes and purchase history. Provider test cleanup now closes only the simulated Threads delivery created by the test, preventing spurious monitoring alerts. Regression tests and the 0037 transaction guards are documented in [the review](evidence/Workflow-Review/README.md).
+
+## API for the phone app
+
+- The document check found one wrong document in 3,398 real answers: the picture ID of a WordPress article is 0 without a picture, and the document asked for a positive number. Corrected in packages/contracts/publishing-responses.ts.
+- The same check found incomplete rows in test fixtures, which the documents rightly refused. tests/helpers.ts now writes complete ones.
+- After too many sign-ins the API always named 60 seconds, although the sign-in service knew the real time. It now passes that time on. Found when a browser test met the limit. Covered in tests/app-api.test.ts.
+
+## Workflow branches and mobile reliability
+
+- The phone transport used the latest token after a network interruption. Reproduced a retry across account changes and a late 401 clearing a newer session. Both now have regression tests.
+- A repeated write could expose the prior response after a new sign-in or a role change. The encrypted response now records a scope, and a changed scope receives a refresh instruction. The action is not repeated.
+- Fixed duplicate header declarations for CRM and Brand Hub. The phone can send the required quoted fact revision. Reusing a key for a new revision now returns a mismatch. Stale revisions return 412.
+- A local follow-up test assumed the first dispatcher query always returned a job. The fixture now waits up to two seconds for the expected contact and keeps the immediate no-job assertions after opt-out and uncertain delivery.
+- See the [local evidence](evidence/Release-Review/README.md).

@@ -126,3 +126,14 @@ See decisions [0034](adr/0034-journeys.md), [0035](adr/0035-cmo-desk.md), [0036]
 - `packages/contracts/coming.ts` is the only list of planned work. It has no links or buttons.
 
 See decisions [0038](adr/0038-website-platforms.md), [0039](adr/0039-live-channels.md) and [0040](adr/0040-payments.md).
+
+## Phone app
+
+- apps/api/setup.ts configures the server once for main.ts and the tests: errors, repeats, the document check and the API document.
+- apps/api/sessions.ts signs phones in. identity.ts turns a token into the session cookie that Better Auth reads, so all rules have one place.
+- apps/api/phone.ts holds the small answers. Rules of visibility come from the same functions as the website.
+- apps/api/idempotency.ts keeps first answers in Redis. apps/api/connect.ts finishes provider sign-ins for browser and app.
+- apps/worker/push.ts sends notifications from automation_queue. packages/providers/push.ts is the only file that talks to Expo.
+- packages/mobile is the client for the app. It imports zod and packages/contracts only.
+
+See decision [0042](adr/0042-phone-app.md) and [the guide](MOBILE.md).

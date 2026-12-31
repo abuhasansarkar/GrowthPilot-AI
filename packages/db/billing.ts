@@ -35,9 +35,10 @@ export async function entitlement(tx: Tx, workspace_id: string) {
 export async function writable(tx: Tx, id: string) {
   const s = await entitlement(tx, id);
   if (expired(s))
-    throw new ForbiddenException(
-      "Read-only workspace. Export or renew from Billing.",
-    );
+    throw new ForbiddenException({
+      code: "plan_ended",
+      message: "Read-only workspace. Export or renew from Billing.",
+    });
   return s;
 }
 export async function usage(tx: Tx, workspace_id: string, cycle: string) {

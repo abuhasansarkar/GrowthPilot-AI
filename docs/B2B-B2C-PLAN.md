@@ -6,14 +6,15 @@ Start with owner-led service businesses and agencies. Keep each workspace isolat
 
 ## Inventory and gaps
 
-| Area                  | Available today                                                                 | Missing evidence or functionality                                                                                                       |
-| --------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Business setup        | Team roles, workspaces, ownership, Brand Hub, verified facts, SEO and ideas     | Audience-specific playbooks, account hierarchy, consent lifecycle and onboarding for agency clients                                     |
-| Planning and creation | Four-week plans, editing, local assistant, versions, assets                     | Human-rated quality, broader templates, experiment controls, source and cost evaluation with live models                                |
-| Operations            | Approvals, client portal, queue, calendar, delivery recovery, weekly conditions | Cross-channel workflow editor, idempotent replay across integrations, validated publishing and disconnect                               |
-| Customer journeys     | Local opt-in email, contact stages, custom webhook, inbox moderation            | B2B qualification and deal stages, B2C purchase and retention, live sender reputation and suppression                                   |
-| Measurement           | Tracked clicks, form events, search fixtures, weekly summaries                  | Owner revenue and spend, margin, refunds, acquisition cohorts, paid attribution and reconciliation                                      |
-| Release               | Local build and tests, tenant checks, alerts, isolated restore, pilot rehearsal | Private configuration check, remaining API responses, manual keyboard and screen-reader tests, production monitoring and rollback proof |
+| Area                  | Available locally                                                                                                                                   | Still to verify or build                                                                                        |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Business setup        | Team roles, client portal, ownership, pilot readiness, Brand Hub, facts, SEO and ideas                                                              | Owner acceptance for client onboarding, broader industry playbooks and deeper account hierarchy                 |
+| Planning and creation | Four-week plans, editing, assistant, versions, experiments, assets and decision evidence                                                            | Human ratings, larger template library and evaluation with live models                                          |
+| Operations            | Approval queue, calendar, recovery, internal workflow branches and scheduled checks                                                                 | Provider permissions, publishing and disconnection in live environments, cross-channel sends                    |
+| Customer journeys     | B2B opportunities, proposal stages and tasks, B2C purchases, returns, cohort filters, retention tasks, opt-in quote follow-up, custom CRM and inbox | Live sender tests and a separate consent model before promotional messages                                      |
+| Measurement           | First-party tracking, CRM revenue records, manual reconciliation, USD ad costs, attribution comparisons and client reports                          | Approved connectors, exchange rates, live ingestion and reconciliation                                          |
+| Mobile access         | 146 documented operations, phone sessions, compact pages and images, workflow and revenue helpers, local push simulations                           | Expo screens and device tests, store IDs, approved signing, real notifications and platform review              |
+| Release               | Build, automated accessibility, tenant checks, 0038 migration, local restore and pilot rehearsal                                                    | Human keyboard and screen-reader checks, private deployment settings, hosted recovery and production monitoring |
 
 ## Execution order and acceptance
 
@@ -36,16 +37,16 @@ Step 3 has a [local owner workflow](qa/SALES.md) and [validation notes](evidence
 
 ## Progress on 2026-12-30
 
-| Step                             | Local state | Evidence                                                                                                                                           |
-| -------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Private pilot safeguards      | Done        | [Client pilot](qa/CLIENT-PILOT.md)                                                                                                                 |
-| 2. Owner performance dashboard   | Done        | [Performance](qa/BUSINESS-PERFORMANCE.md)                                                                                                          |
-| 3. Revenue records and CRM       | Done        | [Sales CRM](qa/SALES.md), with repeat purchase groups                                                                                              |
-| 4. Workflow and retention        | Done        | [Guide](qa/JOURNEYS.md) and [decision](adr/0034-journeys.md)                                                                                       |
-| 5. Marketing decisions           | Done        | [Guide](qa/CMO-DESK.md), [decision](adr/0035-cmo-desk.md) and [checks](evidence/CMO/README.md)                                                     |
-| 6. Campaign economics and agency | Done        | [Ad costs](qa/AD-COSTS.md), [client reports](qa/CLIENT-REPORTS.md) and [checks](evidence/Growth/README.md)                                         |
-| 7. Release hardening             | Ongoing     | [Checks](evidence/CMO/README.md). Open: screen-reader test by a person, hosted recovery exercise, response contracts of the remaining older routes |
-| 8. Live gate                     | Blocked     | Needs the owner: hosting, domain, mail, secrets, legal copy, provider approvals, billing provider, backups, invited users                          |
+| Step                             | Local state | Evidence                                                                                                                                     |
+| -------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Private pilot safeguards      | Done        | [Client pilot](qa/CLIENT-PILOT.md)                                                                                                           |
+| 2. Owner performance dashboard   | Done        | [Performance](qa/BUSINESS-PERFORMANCE.md)                                                                                                    |
+| 3. Revenue records and CRM       | Done        | [Sales CRM](qa/SALES.md), with repeat purchase groups                                                                                        |
+| 4. Workflow and retention        | Done        | [Guide](qa/JOURNEYS.md) and [value branches](adr/0043-branches-and-retries.md)                                                               |
+| 5. Marketing decisions           | Done        | [Guide](qa/CMO-DESK.md), [decision](adr/0035-cmo-desk.md) and [checks](evidence/CMO/README.md)                                               |
+| 6. Campaign economics and agency | Done        | [Ad costs](qa/AD-COSTS.md), [client reports](qa/CLIENT-REPORTS.md) and [checks](evidence/Growth/README.md)                                   |
+| 7. Release hardening             | Ongoing     | [146 API operations and device support](evidence/Mobile-API/README.md). A human screen-reader test and hosted recovery exercise remain open. |
+| 8. Live gate                     | Blocked     | Needs the owner: hosting, domain, mail, secrets, legal copy, provider approvals, billing provider, backups, invited users                    |
 
 "Done" means that the local checks pass. The owner has not accepted steps 4 to 7 yet, and no live check has run.
 
@@ -55,3 +56,7 @@ Step 3 has a [local owner workflow](qa/SALES.md) and [validation notes](evidence
 - **Ad costs come from files.** A direct connection to an ad account needs an approved developer token for each platform. The importer covers the same reports without account access.
 - **AI explains and never decides.** Fixed rules create the recommendations. The model needs 20 human ratings with a median of 4 before it can be turned on.
 - **Reports are printed to PDF by the browser.** This avoids a second renderer on the server.
+
+## Workflow and retention review
+
+Steps 3, 4 and 7 received an additional [local regression and scale review](evidence/Workflow-Review/README.md). Live and human acceptance gates are unchanged.

@@ -67,8 +67,23 @@ test("visual workflow • dry run, owner approval, pause, deduplication and canc
   await click("Dry run");
   await expect(p.getByText("Below minimum")).toBeVisible();
   await p.getByLabel("Minimum opportunity value (USD)").fill("500");
+  await click("Add branch");
+  await p.getByLabel("Branch 1 minimum (USD)").fill("850");
+  await p.getByLabel("Branch 1 instructions").fill("Prepare a priority review");
+  await click("Add branch");
+  await p.getByLabel("Branch 2 minimum (USD)").fill("800");
+  await p
+    .getByLabel("Branch 2 instructions")
+    .fill("Escalate to the account lead");
+  await click("Dry run");
+  await expect(p.getByText(/in increasing order/)).toBeVisible();
+  await p.getByLabel("Branch 2 minimum (USD)").fill("1500");
+  await capture(p, "journey-branches");
   await click("Dry run");
   await expect(p.getByText("Ready now")).toBeVisible();
+  await expect(
+    p.getByText("Branch 1 · Prepare a priority review"),
+  ).toBeVisible();
   expect((await read()).flows).toHaveLength(0);
   await click("Save draft");
   await expect(p.getByText("Draft saved")).toBeVisible();
@@ -95,6 +110,7 @@ test("visual workflow • dry run, owner approval, pause, deduplication and canc
   await click("Enable workflow");
   await expect(button(p, "Approve task")).toBeVisible({ timeout: 20000 });
   const before = (await read()).runs[0]!;
+  expect(before.task).toBe("Prepare a priority review");
   await click("Pause workflow");
   await expect(button(p, "Enable workflow")).toBeVisible();
   expect(
@@ -225,10 +241,16 @@ test("retention • paid orders reschedule and withdrawals cancel pending review
     })
     .toEqual(["cancelled", "waiting"]);
   await post({ ...profile, action: "edit", revision: 1, blocked: true });
+  // Suppression is transactional. The worker clears its workspace lease asynchronously.
+  expect((await read()).runs.map((r) => r.state)).toEqual([
+    "cancelled",
+    "cancelled",
+  ]);
   await expect
-    .poll(async () => (await read()).runs.map((r) => r.state), {
-      timeout: 15000,
-    })
-    .toEqual(["cancelled", "cancelled"]);
-  expect((await read()).next).toBeNull();
+    .poll(async () => (await read()).next, { timeout: 15000 })
+    .toBeNull();
+  expect((await read()).runs.map((r) => r.state)).toEqual([
+    "cancelled",
+    "cancelled",
+  ]);
 });

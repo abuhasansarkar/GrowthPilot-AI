@@ -54,6 +54,7 @@ export function JourneyScreen({ wid }: { wid: string }) {
     [version, stamp] = useState(0),
     [draft, write] = useState<Design>(),
     [step, select] = useState(0),
+    [branches, setBranches] = useState<{ amount: string; task: string }[]>([]),
     [amount, cash] = useState("0"),
     [days, delay] = useState("0"),
     [preview, show] = useState<Preview>(),
@@ -63,6 +64,12 @@ export function JourneyScreen({ wid }: { wid: string }) {
   function populate(d: Design, f?: Flow) {
     write(d);
     cash(String(d.minimum / 100));
+    setBranches(
+      (d.branches ?? []).map((b) => ({
+        amount: String(b.atLeast / 100),
+        task: b.task,
+      })),
+    );
     delay(String(d.days));
     pick(f?.id ?? crypto.randomUUID());
     stamp(f?.revision ?? 0);
@@ -103,11 +110,22 @@ export function JourneyScreen({ wid }: { wid: string }) {
     fail("");
     mark(true);
   }
+  function editBranches(next: typeof branches) {
+    if (locked || busy) return;
+    setBranches(next);
+    change({});
+  }
   const check =
     draft &&
     design.safeParse({
       ...draft,
       minimum: readNumber(amount, true),
+      branches: branches.length
+        ? branches.map((b) => ({
+            atLeast: readNumber(b.amount, true),
+            task: b.task,
+          }))
+        : undefined,
       days: readNumber(days, false),
     });
   const name = (seat: string) =>
@@ -133,7 +151,9 @@ export function JourneyScreen({ wid }: { wid: string }) {
       if (action === "preview" || action === "save") {
         if (!check?.success)
           throw Error(
-            "Check the workflow name, minimum amount, days, assignee and task instructions.",
+            branches.length
+              ? "Check each step. Enter branch amounts in increasing order above the minimum and use different instructions for each."
+              : "Check the workflow name, minimum amount, days, assignee and task instructions.",
           );
         if (action === "preview") {
           show(
@@ -250,7 +270,8 @@ export function JourneyScreen({ wid }: { wid: string }) {
           ? "Repeat buyers"
           : draft.audience === "first" || draft.trigger === "welcome"
             ? "First purchase"
-            : "All buyers"),
+            : "All buyers") +
+      (branches.length ? " · " + (branches.length + 1) + " task paths" : ""),
     days === "0" ? "On the event day" : days + " days later",
     name(draft.assignee),
     draft.approval ? "Owner review" : "Assign directly",
@@ -426,7 +447,8 @@ export function JourneyScreen({ wid }: { wid: string }) {
                       value={draft.trigger}
                       onChange={(e) => {
                         const d = preset(e.target.value as Trigger, owner);
-                        change(d);
+                        change({ ...d, branches: undefined });
+                        setBranches([]);
                         cash("0");
                         delay(String(d.days));
                       }}
@@ -445,7 +467,7 @@ export function JourneyScreen({ wid }: { wid: string }) {
                   <p>
                     {business
                       ? "Checks the current opportunity stage."
-                      : "Uses the first payment date of the most recent paid order with a positive balance. Returns and cancellations are excluded."}
+                      : "Uses the first payment date of the most recent paid order with a positive balance. Returned and cancelled orders cannot start a task. Past paid orders still count toward purchase history."}
                   </p>
                 </>
               ) : step === 1 ? (
@@ -483,6 +505,90 @@ export function JourneyScreen({ wid }: { wid: string }) {
                     Zero accepts any amount. Do not contact and removed profiles
                     always stop here.
                   </p>
+                  <div className="stack">
+                    <h4>Task branches</h4>
+                    <p className="hint">
+                      The highest matching amount selects one task. All paths
+                      use the same wait, assignee and approval settings.
+                    </p>
+                    <div className={css.route}>
+                      <small>Default task</small>
+                      <p>{draft.task}</p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => select(3)}
+                      >
+                        Edit default task
+                      </Button>
+                    </div>
+                    {branches.map((b, i) => (
+                      <div className={css.route} key={i}>
+                        <div className={css.bar}>
+                          <small>Branch {i + 1}</small>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            aria-label={"Remove branch " + (i + 1)}
+                            onClick={() =>
+                              editBranches(branches.filter((_, j) => j !== i))
+                            }
+                          >
+                            Remove
+                          </Button>
+                        </div>
+                        <label>
+                          Branch {i + 1} minimum (USD)
+                          <input
+                            inputMode="decimal"
+                            value={b.amount}
+                            onChange={(e) =>
+                              editBranches(
+                                branches.map((v, j) =>
+                                  i === j
+                                    ? { ...v, amount: e.target.value }
+                                    : v,
+                                ),
+                              )
+                            }
+                          />
+                        </label>
+                        <label>
+                          Branch {i + 1} instructions
+                          <textarea
+                            rows={3}
+                            maxLength={380}
+                            value={b.task}
+                            onChange={(e) =>
+                              editBranches(
+                                branches.map((v, j) =>
+                                  i === j ? { ...v, task: e.target.value } : v,
+                                ),
+                              )
+                            }
+                          />
+                        </label>
+                      </div>
+                    ))}
+                    {branches.length < 3 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() =>
+                          editBranches([...branches, { amount: "", task: "" }])
+                        }
+                      >
+                        <Plus aria-hidden />
+                        Add branch
+                      </Button>
+                    )}
+                    {branches.length > 0 && (
+                      <p className="hint">
+                        Use increasing amounts above the minimum. Keep
+                        instructions distinct and leave customer details out.
+                      </p>
+                    )}
+                  </div>
                 </>
               ) : step === 2 ? (
                 <>
@@ -529,7 +635,9 @@ export function JourneyScreen({ wid }: { wid: string }) {
                     </select>
                   </label>
                   <label>
-                    Task instructions
+                    {branches.length
+                      ? "Default task instructions"
+                      : "Task instructions"}
                     <textarea
                       rows={5}
                       maxLength={380}
@@ -606,6 +714,12 @@ export function JourneyScreen({ wid }: { wid: string }) {
                 <b>
                   {row.name} · {row.ref}
                 </b>
+                {!row.reason && branches.length > 0 && (
+                  <span className={css.choice}>
+                    {row.branch ? "Branch " + row.branch : "Default"} ·{" "}
+                    {row.task}
+                  </span>
+                )}
                 <span>
                   {row.reason ||
                     (row.due > Date.now() ? date(row.due) : "Ready now")}

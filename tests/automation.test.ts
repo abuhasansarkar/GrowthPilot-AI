@@ -146,16 +146,28 @@ async function localContact() {
     expect(await enroll(tx, workspace, owner, event, email)).toBe("duplicate");
   });
   const row = async () => dbContact(email);
+  const contact = await row();
   const claimMail = async () =>
-    (await claimTasks(workspace)).find((t) => t.kind === "followup")!;
+    (await claimTasks(workspace)).find((t) => t.kind === "followup");
+  // The dispatcher skips locked jobs. Wait only for the exact expected job.
+  const dueMail = () =>
+    vi.waitFor(
+      async () => {
+        const job = await claimMail();
+        if (!job) throw Error("Expected a due confirmation or follow-up job");
+        expect(job.subject).toBe(contact.id);
+        return job;
+      },
+      { timeout: 2000, interval: 50 },
+    );
   const force = async () => {
     await admin.query(
       "UPDATE automation_queue SET next_at=now() WHERE workspace_id=$1 AND kind='followup'",
       [workspace],
     );
-    return claimMail();
+    return dueMail();
   };
-  return { row, claimMail, force };
+  return { row, claimMail, dueMail, force };
 }
 async function dbContact(email: string) {
   return transaction(owner, workspace, (tx) =>
@@ -165,7 +177,7 @@ async function dbContact(email: string) {
   );
 }
 it("captures a separate opt-in, verifies confirmation once and blocks all remaining mail on withdrawal", async () => {
-  const { claimMail, row, force } = await localContact();
+  const { claimMail, dueMail, row, force } = await localContact();
   const contact = await row();
   expect(
     await transaction(client, workspace, (tx) => tx.followup_contacts.count()),
@@ -173,7 +185,7 @@ it("captures a separate opt-in, verifies confirmation once and blocks all remain
   expect(
     await transaction(owner, other, (tx) => tx.followup_contacts.count()),
   ).toBe(0);
-  const first = await claimMail();
+  const first = await dueMail();
   await Promise.all([processTask(first, mail), processTask(first, mail)]);
   expect(sent).toHaveLength(1);
   expect(sent[0]?.subject).toContain("Confirm");
@@ -193,7 +205,7 @@ it("captures a separate opt-in, verifies confirmation once and blocks all remain
     "UPDATE followup_flows SET active=false WHERE workspace_id=$1",
     [workspace],
   );
-  await processTask(await claimMail(), never);
+  await processTask(await dueMail(), never);
   expect((await row()).status).toBe("queued");
   await admin.query(
     "UPDATE followup_flows SET active=true,steps=$1 WHERE workspace_id=$2",
@@ -229,7 +241,7 @@ it("captures a separate opt-in, verifies confirmation once and blocks all remain
 });
 it("expires a stale confirmation and never repeats an uncertain send", async () => {
   const one = await localContact();
-  await processTask(await one.claimMail(), mail);
+  await processTask(await one.dueMail(), mail);
   const r = await one.row();
   await processTask(await one.force(), never, Date.now() + 86401000);
   expect((await one.row()).status).toBe("expired");
@@ -242,21 +254,21 @@ it("expires a stale confirmation and never repeats an uncertain send", async () 
     }),
   ).rejects.toThrow();
   const two = await localContact();
-  await processTask(await two.claimMail(), async () => {
+  await processTask(await two.dueMail(), async () => {
     throw Error("missing receipt");
   });
   expect((await two.row()).status).toBe("uncertain");
   expect(await two.claimMail()).toBeUndefined();
 });
 it("retries a refused connection at most twice and does not re-send a lost lease", async () => {
-  const { row, claimMail, force } = await localContact();
+  const { row, claimMail, dueMail, force } = await localContact();
   let attempts = 0;
   const refused = async () => {
     attempts++;
     throw Error("refused", { cause: { code: "ECONNREFUSED" } });
   };
   const now = Date.now();
-  await processTask(await claimMail(), refused, now + 1000);
+  await processTask(await dueMail(), refused, now + 1000);
   expect((await row()).status).toBe("pending");
   await processTask(await force(), refused, now + 31001);
   await processTask(await force(), refused, now + 91002);
@@ -268,7 +280,7 @@ it("retries a refused connection at most twice and does not re-send a lost lease
     "UPDATE followup_contacts SET status='sending' WHERE id=$1",
     [(await next.row()).id],
   );
-  await processTask(await next.claimMail(), mail);
+  await processTask(await next.dueMail(), mail);
   expect((await next.row()).status).toBe("uncertain");
   expect(sent).toHaveLength(0);
 });
@@ -691,9 +703,9 @@ it("groups mail, respects quiet hours and stops after removal", async () => {
 });
 
 it("keeps the latest CRM stage, retries the same ID and withdraws without an address even on pause", async () => {
-  const { row, claimMail } = await localContact();
+  const { row, dueMail } = await localContact();
   const contact = await row();
-  await processTask(await claimMail(), mail);
+  await processTask(await dueMail(), mail);
   await preference({
     workspace,
     id: contact.id,

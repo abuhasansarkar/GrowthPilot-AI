@@ -23,6 +23,10 @@ import { StudioApi } from "./studio";
 import { Planner } from "./planner";
 import { BrandHub } from "./hub";
 import { Accounts, Workspaces } from "./workspaces";
+import { AppInfo } from "./app-info";
+import { Connect } from "./connect";
+import { Phone } from "./phone";
+import { Sessions } from "./sessions";
 import { Tools } from "./tools";
 import { pool } from "./identity";
 import {
@@ -34,29 +38,25 @@ import {
   Res,
 } from "@nestjs/common";
 import { ApiOkResponse, ApiServiceUnavailableResponse } from "@nestjs/swagger";
+import { inputSchema } from "./api-body";
 import { redis } from "./limits";
 import { db, readWorkspace } from "../../packages/db";
 import { ids, workspace, probe } from "../../packages/contracts";
 import { settings, demoDestinations } from "../../packages/providers";
 import { z } from "zod";
 const env = settings();
-const schema = (shape: z.ZodType) => {
-  const result = z.toJSONSchema(shape, { target: "openapi-3.0" });
-  delete result.$schema;
-  return result as import("@nestjs/swagger").SchemaObject;
-};
 @Controller()
 class Api {
   @Get("health")
   @ApiOkResponse({
-    schema: schema(z.strictObject({ status: z.literal("alive") })),
+    schema: inputSchema(z.strictObject({ status: z.literal("alive") })),
   })
   health() {
     return { status: "alive" };
   }
   @Get("ready")
-  @ApiOkResponse({ schema: schema(probe) })
-  @ApiServiceUnavailableResponse({ schema: schema(probe) })
+  @ApiOkResponse({ schema: inputSchema(probe) })
+  @ApiServiceUnavailableResponse({ schema: inputSchema(probe) })
   async ready(
     @Res({ passthrough: true }) response: { status: (code: number) => void },
   ) {
@@ -83,7 +83,7 @@ class Api {
     });
   }
   @Get("v1/demo/:slug")
-  @ApiOkResponse({ schema: schema(workspace) })
+  @ApiOkResponse({ schema: inputSchema(workspace) })
   async demo(@Param("slug") slug: string) {
     if (!env.DEMO_ENABLED || !Object.hasOwn(ids, slug))
       throw new NotFoundException();
@@ -93,7 +93,7 @@ class Api {
   }
   @Get("v1/destinations")
   @ApiOkResponse({
-    schema: schema(
+    schema: inputSchema(
       z.array(
         z.strictObject({
           name: z.string(),
@@ -115,6 +115,10 @@ class Api {
 }
 @Module({
   controllers: [
+    AppInfo,
+    Sessions,
+    Phone,
+    Connect,
     Api,
     Accounts,
     Workspaces,

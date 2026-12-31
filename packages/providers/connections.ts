@@ -75,6 +75,14 @@ export const connections: Connection[] = [
     addresses: [{ label: "Webhook address", path: "/v1/billing/webhook" }],
     before: "Polar approval of the business and one paid test in its sandbox.",
   },
+  {
+    name: "Phone notifications with Expo",
+    keys: ["EXPO_ACCESS_TOKEN"],
+    flag: "PUSH_LIVE",
+    addresses: [],
+    before:
+      "The phone app in both stores and enhanced push security switched on at Expo.",
+  },
 ];
 export type ConnectionState = "off" | "incomplete" | "test" | "live";
 export function connectionReport(env: Env) {

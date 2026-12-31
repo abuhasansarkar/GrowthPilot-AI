@@ -96,6 +96,21 @@ POLAR_PRODUCT_AGENCY=
 # true uses the test system of Polar with test cards.
 POLAR_SANDBOX=false
 
+# Phone app. Notifications need the access token of your Expo account.
+PUSH_LIVE=false
+EXPO_ACCESS_TOKEN=
+APP_SCHEME=growthpilot
+# Ask for an update below these versions. Empty accepts every version.
+APP_MIN_IOS=
+APP_MIN_ANDROID=
+APP_STORE_URL=
+PLAY_STORE_URL=
+# Lets phones open links of this site in the app: TEAMID.bundle.id, then the
+# Android package and the SHA-256 prints of its signing keys.
+IOS_APP_ID=
+ANDROID_PACKAGE=
+ANDROID_CERT_SHA256=
+
 # Optional paid reading of campaign commands.
 PLANNER_LIVE=false
 AI_DAILY_CENTS=0

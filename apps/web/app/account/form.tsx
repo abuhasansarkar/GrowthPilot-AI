@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Navigation, ArrowRight, Mail, Eye, EyeOff } from "lucide-react";
 import { Button } from "../../../../packages/ui/components/button";
 import { request, rememberInvite } from "../request";
+import { OpenApp } from "./open-app";
 const titles = {
   login: "Welcome back",
   signup: "Create your account",
@@ -55,11 +56,20 @@ export function AccountForm({
   const [setup, setSetup] = useState({ message: "", callback: "" });
   const [challenge, setChallenge] = useState(false);
   const [reveal, setReveal] = useState(false);
+  // The challenge of a phone app that waits for this sign-in.
+  const [app, setApp] = useState(""),
+    [person, setPerson] = useState("");
+  // The app gets its answer on this page. Everybody else goes to the workspace.
+  const leave = (waiting = app) =>
+    location.replace(waiting ? "/account?app=" + waiting : "/workspace");
   async function signInGoogle() {
     setBusy(true);
     setError("");
     try {
-      const { url } = await request<{ url: string }>("/api/auth/google", {});
+      const { url } = await request<{ url: string }>(
+        "/api/auth/google" + (app ? "?app=" + app : ""),
+        {},
+      );
       if (new URL(url).origin !== "https://accounts.google.com")
         throw Error("Unexpected Google redirect");
       location.assign(url);
@@ -73,6 +83,8 @@ export function AccountForm({
     function handleLink() {
       rememberInvite();
       const query = new URLSearchParams(location.search);
+      const waiting = /^[\w-]{43}$/.exec(query.get("app") ?? "")?.[0] ?? "";
+      setApp(waiting);
       const reset = new URLSearchParams(location.hash.slice(1)).get("reset");
       if (reset) {
         switchMode("reset");
@@ -92,7 +104,7 @@ export function AccountForm({
       else if (sessionStorage.getItem("invitation"))
         setMessage("Sign in with the invited email to review your invitation.");
       void request<{
-        user: unknown;
+        user: { email: string } | null;
         googleEnabled: boolean;
         googleIssue: keyof typeof googleMessages | null;
         googleCallback: string;
@@ -110,7 +122,9 @@ export function AccountForm({
             switchMode("totp");
             return;
           }
-          if (s?.user) location.replace("/workspace");
+          if (!s.user) return;
+          if (waiting) setPerson(s.user.email);
+          else leave("");
         })
         .catch(() => setError("Cannot reach the server. Please reload."));
     }
@@ -169,7 +183,7 @@ export function AccountForm({
           data,
         );
         if (result.twoFactorRedirect) switchMode("totp");
-        else location.replace("/workspace");
+        else leave();
       }
     } catch (e) {
       setError((e as Error).message);
@@ -178,6 +192,7 @@ export function AccountForm({
     }
   }
   const second = mode === "totp" || mode === "backup";
+  if (person) return <OpenApp challenge={app} email={person} />;
   if (!ready)
     return (
       <main className="wrap py-10" aria-busy="true">
@@ -351,7 +366,7 @@ export function AccountForm({
               className="link text-sm"
               onClick={async () => {
                 await request("/api/auth/sign-out", {});
-                location.replace("/account");
+                location.replace(app ? "/account?app=" + app : "/account");
               }}
             >
               Cancel and sign out
