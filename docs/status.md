@@ -199,6 +199,6 @@ Local PASS on phase/ui-refresh, 2026-12-31. `sendEmail` and `/api/send-email` se
 
 ## Pictures in Cloudflare R2
 
-Local PASS on phase/ui-refresh, 2026-12-31. Uploaded pictures can go to a private R2 bucket with `MEDIA_STORE=r2`. The default stays the database. [Evidence](evidence/Picture-Storage/README.md), [decision](adr/0045-picture-storage.md) and [server steps](deployment.md). Migration 0039_picture_storage is not applied to the `growthpilot` QA database yet.
+Local PASS on phase/ui-refresh, 2026-12-31. Uploaded pictures can go to a private R2 bucket with `MEDIA_STORE=r2`. The default stays the database. [Evidence](evidence/Picture-Storage/README.md), [decision](adr/0045-picture-storage.md) and [server steps](deployment.md). After a local backup, migration 0039_picture_storage was applied to the `growthpilot` QA database. A rehearsal on a restored copy came first, and the row counts of 83 tables and all 34 pictures were the same before and after. The local preview runs this build with `MEDIA_STORE=database`.
 
 - **Live gate BLOCKED:** no Cloudflare account is connected. The owner makes the bucket and the token, fills in four settings and runs `pnpm ops media-check`. The steps are in part ক of [the owner list](OWNER-CHECKLIST.md). Owner acceptance is open.
