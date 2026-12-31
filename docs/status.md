@@ -195,7 +195,8 @@ The [latest review](evidence/Release-Review/README.md) includes the local 0038 u
 
 Local PASS on phase/ui-refresh, 2026-12-31. `sendEmail` and `/api/send-email` send HTML or text through SMTP, prepared for SendPulse. [Evidence](evidence/Email/README.md), [decision](adr/0044-transactional-email.md) and [API guide](api.md#single-emails). No migration.
 
-- **Live gate BLOCKED:** SendPulse accepted one real test email to the owner's own address. Arrival is not confirmed, and customers need a sender at a verified domain. The local settings still use a Gmail sender. The steps are in part ক of [the owner list](OWNER-CHECKLIST.md). Owner acceptance is open.
+- **Verification code, local PASS, 2026-12-31:** a new account is confirmed with a six-digit code, with a button for a new one. [Evidence](evidence/Email/README.md#verification-code).
+- **Live gate BLOCKED:** the sender now has an own domain, and its SPF, DKIM and DMARC records are public. SendPulse accepted a real verification email and a plain test email. The owner did not find the first one. The arrival of the second and the state under SMTP > Sending history are not confirmed. The steps are in part ক of [the owner list](OWNER-CHECKLIST.md). Owner acceptance is open.
 
 ## Pictures in Cloudflare R2
 
@@ -210,3 +211,10 @@ Local PASS on phase/ui-refresh, 2026-12-31. Solo and Agency can be sold by the m
 
 - After a local backup, migration 0040_stripe was applied to the `growthpilot` QA database. The rows of every table and all 123 plans were the same before and after. The local preview runs this build with `BILLING_LIVE=false`, so Billing shows the sandbox there.
 - **Live gate BLOCKED:** no Stripe account is connected, and Bangladesh is not in Stripe's list of countries. The owner decides between a company in a listed country and Polar. Owner acceptance is open.
+
+## Nine fixes after a check of the whole product
+
+**Local PASS** on phase/ui-refresh, 2026-12-31. The whole backend and website were tested, and nine defects were found and fixed, most of them about lost text and short outages. [Evidence](evidence/Bug-Check/README.md), [defects](bugs.md#whole-product-check-2026-12-31). No migration and no new setting.
+
+- 273 unit, 181 integration and 68 browser tests, and the preview with a Redis outage. Every new test failed on the old code first.
+- **Live gate:** unchanged. No live service was called. Owner acceptance is open.

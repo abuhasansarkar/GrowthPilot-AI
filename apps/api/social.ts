@@ -20,7 +20,7 @@ import { z } from "zod";
 import { principal, origin, type Actor } from "./identity";
 import { member, scoped, parse, audit } from "./workspaces";
 import { providerReturn } from "./connect";
-import { redis } from "./limits";
+import { recall, redis } from "./limits";
 import { settings } from "../../packages/providers";
 import {
   version,
@@ -189,7 +189,7 @@ export class Social {
       tx.social_connections.findUnique({ where: { workspace_id: w } }),
     );
     const k = picker(w, actor);
-    const pending = JSON.parse((await redis.get(k)) ?? "{}");
+    const pending = JSON.parse((await recall(k)) ?? "{}");
     const options = pending.sealed
       ? unlock<Account[]>(pending.sealed, k, key(pending.simulated)).map(
           identity,

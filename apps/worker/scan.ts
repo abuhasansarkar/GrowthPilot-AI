@@ -6,6 +6,7 @@ import { auditSeo } from "../../packages/providers/seo";
 import type { Report } from "../../packages/contracts/seo";
 import { crawl } from "../../packages/providers/crawl";
 import {
+  NoAnswer,
   reason,
   verifyOwner,
   validateUrl,
@@ -132,7 +133,8 @@ export async function processScan(input: unknown) {
   } catch (error) {
     const message = reason(error);
     await transaction(actor, workspace_id, async (tx) => {
-      if (!verified)
+      // An outage ends this scan only. The proof itself was not refuted.
+      if (!verified && !(error instanceof NoAnswer))
         await tx.sites.updateMany({
           where: { workspace_id, id: site.id, revision: site.revision },
           data: { verified_at: null, reason: message, ...changed() },

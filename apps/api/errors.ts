@@ -57,7 +57,9 @@ export class Errors implements ExceptionFilter {
         ? e.getResponse()
         : e instanceof StorageError
           ? e.message
-          : "This request could not be read.";
+          : status === 413
+            ? "This is too large to save at once. Shorten it and try again."
+            : "This request could not be read.";
     res.status(status).json({
       statusCode: status,
       code: codeOf(status),

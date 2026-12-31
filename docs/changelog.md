@@ -246,6 +246,19 @@ Added optional value branches for internal B2B and B2C tasks, role-aware replay 
 - `POST /v1/emails` and `/api/send-email` for listed accounts, with a limit and safe repeats. Real email from a developer's computer needs `SMTP_LIVE=true`.
 - A password is never sent over a connection without encryption. ESLint keeps mail and provider code out of the website. [Decision](adr/0044-transactional-email.md).
 
+## Verification code, 2026-12-31
+
+- A new account is confirmed with a six-digit code from the email. The link still works on a real server. The person is signed in right after the code.
+- "Send a new code" on the page, and a new code for somebody who signs up again before the confirmation.
+- The page says when no email can be sent. The sender shows the name GrowthPilot.
+- No migration and no new package. [Decision](adr/0044-transactional-email.md), [evidence](evidence/Email/README.md#verification-code).
+
+## Postman collection, 2026-12-31
+
+- [postman/](../postman/README.md) has one file to import. It covers all 146 documented operations, the new email routes and the website sign-in, also with the verification code.
+- The routes for the phone app have their own folder and a mark. Every request says whether an app uses it.
+- The first folder creates its own test account and business. The last folder cleans up and stops for any other account.
+
 ## Pictures in Cloudflare R2, 2026-12-31
 
 - Uploaded pictures can go to a private R2 bucket with `MEDIA_STORE=r2`. Off by default. Pictures in the database keep working, and `pnpm ops media-move` moves them in both directions.
@@ -264,3 +277,12 @@ Added optional value branches for internal B2B and B2C tasks, role-aware replay 
 - `pnpm ops stripe-setup` makes the prices and the customer page, `stripe-check` finds missing settings and `stripe-sync` repairs plans after lost messages.
 - Billing names the test mode, the day and amount of the first payment, a failed payment and a cancelled plan.
 - Migration 0040_stripe. No new package. Decision [0046](adr/0046-stripe.md), [evidence](evidence/Stripe/README.md).
+
+## Nine fixes after a check of the whole product, 2026-12-31
+
+- Studio saves in the background while you write. The planner asks before it drops edits. Forms survive a short loss of the connection.
+- A comment goes out with "Request changes" and "Reject", on the website and from the phone app. Approve waits until the box is empty.
+- Large content packs and cost imports can be saved, up to 1 MB for one request.
+- Read pages open without Redis. A verified website stays verified while it does not answer.
+- Each account gets at most 3 verification emails a minute, 6 an hour and 15 a day, and at most 3 reset emails a minute and 6 an hour. The reset page says when no email can be sent.
+- No migration, no new package and no new setting. [Defects](bugs.md#whole-product-check-2026-12-31), [evidence](evidence/Bug-Check/README.md).

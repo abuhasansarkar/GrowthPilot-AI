@@ -15,8 +15,8 @@ node infra/start.mjs --preview
 
 ## প্রথমবার পরীক্ষা
 
-1. [Sign in](http://127.0.0.1:3000/account) থেকে **Create an account**। Full name-এ Demo Owner, Email address-এ নিজস্ব নতুন `owner-27a@example.test` এবং একটি অনন্য test password লিখে **Create account** চাপুন। Check your inbox দেখবেন। ঠিকানাটি আগে ব্যবহৃত হলে suffix বদলান।
-2. [Mailpit](http://127.0.0.1:58025)-এ ওই ঠিকানার Verify message খুলে link চাপুন। Email verified দেখলে **Sign in** করুন। My workspaces আসবে। কেবল local test email ব্যবহার করুন।
+1. [Sign in](http://127.0.0.1:3000/account) থেকে **Create an account**। Full name-এ Demo Owner, Email address-এ নিজস্ব নতুন `owner-27a@example.test` এবং একটি অনন্য test password লিখে **Create account** চাপুন। Check your inbox আর code লেখার ঘর দেখবেন। ঠিকানাটি আগে ব্যবহৃত হলে suffix বদলান।
+2. [Mailpit](http://127.0.0.1:58025)-এ ওই ঠিকানার Verify message থেকে ৬ সংখ্যার code নিয়ে page-এ লিখুন, তারপর **Confirm email** চাপুন। My workspaces আসবে। Message-এর link চাপলেও চলবে, তখন Email verified দেখে **Sign in** করুন। কেবল local test email ব্যবহার করুন।
 3. **New workspace** → Business name **Harbor Wash**, City **Tampa**, Time zone **America/New_York** → **Create workspace**। একইভাবে North Studio ও London বানিয়ে Active workspace বদলান। প্রথমটিতে ফিরে Tampa দেখতে হবে।
 4. **Open Brand Hub** → **Use local demo site** → **Add site** → **Verify ownership**। Consent checkbox দিয়ে **Scan website**। Driveway cleaning ও Tampa দেখা উচিত। Offer, Location ও /quote-এর পাশে **Confirm** দিন। Location-এ **Lock** দিয়ে rescan করুন। Tampa বদলানো উচিত নয়।
 5. **SEO audit** খুলুন। Noindex-এ **Ignore** দিন। Rescan-এর পর একই issue-তে Ignored থাকবে। Demo site-এর blocked page প্রত্যাশিত।

@@ -37,70 +37,100 @@ export function Editor({ wid, cid }: { wid: string; cid: string }) {
   const root = "/v1/workspaces/" + wid + "/campaigns/" + cid + "/studio";
   const [data, setData] = useState<Studio>(),
     [draft, setDraft] = useState<Pack>(),
+    [saved, setSaved] = useState<Pack>(),
     [index, choose] = useState(0),
     [busy, setBusy] = useState(false),
+    [saving, setSaving] = useState(false),
     [error, fail] = useState(""),
     [compare, select] = useState(0),
     [proposal, propose] = useState<Item>();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const writing = useRef(false);
+  // A save ends while somebody keeps writing, so it needs the newest values.
+  const live = useRef<{ open: boolean; revision: number; draft?: Pack }>({
+    open: false,
+    revision: 0,
+  });
+  function put(next: Pack | undefined) {
+    live.current.draft = next;
+    setDraft(next);
+  }
   useEffect(() => {
+    const now = live.current;
     let active = true;
+    now.open = true;
     request<Studio>(root)
       .then((d) => {
         if (active) {
+          const last = d.versions[0];
+          now.revision = last?.revision ?? 0;
           setData(d);
-          setDraft(
-            d.versions[0]?.campaign_revision === d.revision
-              ? d.versions[0].snapshot
-              : undefined,
-          );
+          const start =
+            last?.campaign_revision === d.revision ? last.snapshot : undefined;
+          put(start);
+          setSaved(start);
         }
       })
       .catch((e) => fail(e.message));
     return () => {
       active = false;
+      now.open = false;
       clearTimeout(timer.current);
     };
   }, [root]);
   const latest = data?.versions[0];
   const item = draft?.items[index];
-  const pending = draft !== latest?.snapshot;
+  const pending = draft !== saved;
   useGuard(
     !!draft && pending,
     "This draft has changes that are not saved yet. Leave without them?",
   );
   const problem = data && draft ? validatePack(draft, data.campaign) : "";
-  async function save(snapshot?: Pack) {
+  // The text of the page is saved in the background and stays as it is, because
+  // somebody may still be writing. Only another text locks and fills the form.
+  async function save(snapshot?: Pack, replace = !snapshot) {
     clearTimeout(timer.current);
     if (!data || writing.current) return;
     writing.current = true;
-    setBusy(true);
+    (replace ? setBusy : setSaving)(true);
     fail("");
     try {
       const v = await request<Version>(root, {
-        revision: latest?.revision ?? 0,
+        revision: live.current.revision,
         campaignRevision: data.revision,
         snapshot,
       });
-      setData({ ...data, versions: [v, ...data.versions].slice(0, 30) });
-      setDraft(v.snapshot);
-      select(0);
-      propose(undefined);
+      live.current.revision = v.revision;
+      setData((d) => d && { ...d, versions: [v, ...d.versions].slice(0, 30) });
+      if (replace) {
+        put(v.snapshot);
+        setSaved(v.snapshot);
+        select(0);
+        propose(undefined);
+      } else {
+        setSaved(snapshot);
+        // What was written in the meantime follows with the next version.
+        if (live.current.draft !== snapshot) later();
+      }
     } catch (e) {
       fail((e as Error).message);
     } finally {
       writing.current = false;
       setBusy(false);
+      setSaving(false);
     }
   }
+  function later() {
+    clearTimeout(timer.current);
+    const { open, draft: next } = live.current;
+    if (open && data && next && !validatePack(next, data.campaign))
+      timer.current = setTimeout(() => void save(next), 1200);
+  }
   function update(next: Pack) {
-    setDraft(next);
+    put(next);
     fail("");
     propose(undefined);
-    clearTimeout(timer.current);
-    if (data && !validatePack(next, data.campaign))
-      timer.current = setTimeout(() => void save(next), 1200);
+    later();
   }
   function edit(patch: Partial<Item>) {
     if (draft)
@@ -180,7 +210,7 @@ export function Editor({ wid, cid }: { wid: string; cid: string }) {
           <div className="savebar">
             <strong role="status">
               <Pill tone={pending ? "warn" : "good"}>
-                {busy
+                {busy || saving
                   ? "Saving…"
                   : pending
                     ? "Unsaved changes"
@@ -188,19 +218,22 @@ export function Editor({ wid, cid }: { wid: string; cid: string }) {
               </Pill>
             </strong>
             {pending && (
-              <Button disabled={!!problem} onClick={() => save(draft)}>
+              <Button
+                disabled={saving || !!problem}
+                onClick={() => save(draft)}
+              >
                 Save now
               </Button>
             )}
             <Button
               variant="outline"
-              disabled={!pending && !data.versions[1]}
+              disabled={saving || (!pending && !data.versions[1])}
               onClick={() => {
                 clearTimeout(timer.current);
                 if (pending) {
-                  setDraft(latest?.snapshot);
+                  put(saved);
                   fail("");
-                } else void save(data.versions[1]?.snapshot);
+                } else void save(data.versions[1]?.snapshot, true);
               }}
             >
               <Undo2 aria-hidden />
@@ -257,30 +290,34 @@ export function Editor({ wid, cid }: { wid: string; cid: string }) {
               ))}
             </nav>
             <div className="stack">
-              {latest && !pending && !busy && !proposal && (
-                <Assistant
-                  key={cid + ":" + index + ":" + latest.revision}
-                  endpoint={
-                    "/v1/workspaces/" + wid + "/campaigns/" + cid + "/assist"
-                  }
-                  revision={data.revision}
-                  paid={!!data.marketingAI && current?.role === "owner"}
-                  drafts={{
-                    items: draft.items,
-                    slot: index,
-                    version: latest.revision,
-                  }}
-                  onApply={(result) => {
-                    if (result.kind === "copy")
-                      edit({
-                        title: result.title,
-                        description: result.description,
-                        excerpt: result.excerpt,
-                        outline: result.outline,
-                        blocks: blocks(result.paragraphs.join("\n\n")),
-                      });
-                  }}
-                />
+              {/* It works on the saved text. It keeps its place meanwhile, so the
+                  draft below does not jump while somebody is writing. */}
+              {latest && !proposal && (
+                <div inert={pending || busy}>
+                  <Assistant
+                    key={cid + ":" + index + ":" + latest.revision}
+                    endpoint={
+                      "/v1/workspaces/" + wid + "/campaigns/" + cid + "/assist"
+                    }
+                    revision={data.revision}
+                    paid={!!data.marketingAI && current?.role === "owner"}
+                    drafts={{
+                      items: draft.items,
+                      slot: index,
+                      version: latest.revision,
+                    }}
+                    onApply={(result) => {
+                      if (result.kind === "copy")
+                        edit({
+                          title: result.title,
+                          description: result.description,
+                          excerpt: result.excerpt,
+                          outline: result.outline,
+                          blocks: blocks(result.paragraphs.join("\n\n")),
+                        });
+                    }}
+                  />
+                </div>
               )}
               <section className="card stack">
                 <h2>
@@ -555,7 +592,7 @@ export function Editor({ wid, cid }: { wid: string; cid: string }) {
                         variant="outline"
                         className="justify-self-start"
                         disabled={pending}
-                        onClick={() => save(old)}
+                        onClick={() => save(old, true)}
                       >
                         Restore entire version
                       </Button>

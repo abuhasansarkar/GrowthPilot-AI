@@ -241,6 +241,7 @@ The local [release review](evidence/Release-Review/README.md) covers value branc
 - tests/smtp.test.ts covers the settings, the checks before a start, refused messages, the kinds of failure, the switch for real email, the website route and the rule that keeps mail code out of the website. It needs no server.
 - tests/email.test.ts covers the endpoint with a real database and Mailpit: rights, missing fields, repeats, the limit, a server that is down and a server without encryption.
 - tests/email.spec.ts sends through `/api/send-email` of the running website.
+- tests/verification.test.ts covers the code for a new account: one use, wrong guesses, a second sign-up, a new code, the limit, an email that leaves without a local link, a mail server that is down and the closed routes. It also covers the reset email and the limits for an hour and a day. tests/verification.spec.ts goes the same way in a browser.
 
 First test with SendPulse, after part ক of [the owner list](OWNER-CHECKLIST.md): sign in at the local website with an account from `EMAIL_API_USERS`, send to your own address and expect `"live": true`. Check sender, SPF and DKIM in the header of the received email.
 
@@ -258,3 +259,8 @@ First test with R2, after part ক of [the owner list](OWNER-CHECKLIST.md): run 
 ## Monthly plans
 
 First test with a Stripe test key, after part খ of [the owner list](OWNER-CHECKLIST.md): open Billing in a new workspace, choose Solo and pay with card 4242 4242 4242 4242. Expect a trial with "Solo starts then for $49.00 each month". Press "Pay $49.00 and start solo today", then cancel under "Manage subscription". Refund the payment in the Dashboard of Stripe and expect "Read only".
+
+## Unsaved text and short outages
+
+- tests/unsaved.spec.ts types like a person: words during a save in Studio, a save that fails, planner edits before a change of campaign, a form during failed background checks, and a comment that goes out with a decision.
+- tests/resilience.test.ts covers the largest content pack, the largest cost import, every read page without Redis in demo and live mode, and a verified website that does not answer. Names are answered by the test, so it needs no network.

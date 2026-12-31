@@ -23,6 +23,9 @@ export function configure(app: NestExpressApplication) {
     .all("/api/auth/*path", (req: Request, res: Response) =>
       identityHandler(req, res).catch((e: unknown) => fail(e, req, res)),
     );
+  // A full content pack in a script such as Bangla needs about 300 KB. The
+  // identity routes above read their own body, so this has to come after them.
+  app.useBodyParser("json", { limit: "1mb" });
   app.useGlobalFilters(new Errors());
   const log = contractLog();
   app.useGlobalInterceptors(

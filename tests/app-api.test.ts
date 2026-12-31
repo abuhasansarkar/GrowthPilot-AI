@@ -505,6 +505,73 @@ it("pages through approvals and offers only what this person may do", async () =
   await call("get", at + "/approvals?cursor=1.2", client.token).expect(400);
   await call("get", at + "/approvals?limit=51", client.token).expect(400);
 });
+it("keeps the comment that comes with a decision", async () => {
+  const { boss, client, wid, at, seat, campaign } = await agency();
+  const ids = await openReviews(
+    admin,
+    wid,
+    campaign,
+    seat,
+    [0, 1, 2, 3].map((n) => fixturePost("Facebook", n)),
+  );
+  const decide = (id: string, action: string, version: number, extra = {}) =>
+    call("post", at + "/reviews", client.token).send({
+      id,
+      version,
+      action,
+      ...extra,
+    });
+  const open = async (id: string) =>
+    (await call("get", at + "/approvals/" + id, boss.token).expect(200)).body;
+  const [changed, rejected, answered, plain] = ids as [
+    string,
+    string,
+    string,
+    string,
+  ];
+  await decide(changed, "changes_requested", 1, {
+    text: " Use the new logo ",
+  }).expect(201);
+  expect(await open(changed)).toMatchObject({
+    version: 2,
+    state: "changes_requested",
+    comments: [{ text: "Use the new logo", open: true }],
+  });
+  await decide(rejected, "reject", 1, { text: "Wrong season" }).expect(201);
+  expect(await open(rejected)).toMatchObject({
+    state: "rejected",
+    comments: [{ text: "Wrong season" }],
+  });
+  // The text can also answer an open comment. A closed one takes no answer.
+  await decide(answered, "comment", 1, { text: "Is the price right?" }).expect(
+    201,
+  );
+  const parent = (await open(answered)).comments[0].id as string;
+  await decide(answered, "changes_requested", 2, {
+    text: "No, it is 80",
+    parent: randomUUID(),
+  }).expect(409);
+  await decide(answered, "changes_requested", 2, {
+    text: "No, it is 80",
+    parent,
+  }).expect(201);
+  expect((await open(answered)).comments).toMatchObject([
+    { text: "Is the price right?", parent: null },
+    { text: "No, it is 80", parent },
+  ]);
+  // Nothing typed, nothing added.
+  await decide(plain, "reject", 1, { text: "  " }).expect(201);
+  expect((await open(plain)).comments).toEqual([]);
+  // The team hears of the decision once, and not of a second comment.
+  const { rows } = await admin.query(
+    "SELECT kind,count(*)::int AS n FROM notices WHERE workspace_id=$1 AND user_id=$2 AND review_id=ANY($3::uuid[]) GROUP BY kind ORDER BY kind",
+    [wid, boss.id, [changed, rejected]],
+  );
+  expect(rows).toEqual([
+    { kind: "changes_requested", n: 1 },
+    { kind: "rejected", n: 1 },
+  ]);
+});
 it("hides an item that was sent to somebody else", async () => {
   const { client, wid, at, campaign } = await agency();
   const { rows } = await admin.query(

@@ -66,7 +66,12 @@ function transporter() {
       greetingTimeout: wait,
       socketTimeout: 2 * wait,
     },
-    { from: settings.from },
+    // A bare address has no name to show in the inbox.
+    {
+      from: settings.from.includes("<")
+        ? settings.from
+        : { name: "GrowthPilot", address: settings.from },
+    },
   ));
 }
 function explain(error: unknown) {

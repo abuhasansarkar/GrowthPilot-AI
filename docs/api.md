@@ -13,8 +13,9 @@ Unknown demo slugs and disabled demo endpoints return 404 at Nest. The proxy rej
 
 ## P01 access
 
-Better Auth is mounted at /api/auth. Allowed flows include sign-up/email, verify-email, sign-in/email, get-session, sign-out, request-password-reset, reset-password, revoke-other-sessions and two-factor enrollment, TOTP and recovery verification. Writes require the configured Origin and browser cookies. Mail is captured locally.
+Better Auth is mounted at /api/auth. Allowed flows include sign-up/email, verify-email, email-otp/verify-email, send-verification-email, sign-in/email, get-session, sign-out, request-password-reset, reset-password, revoke-other-sessions and two-factor enrollment, TOTP and recovery verification. Writes require the configured Origin and browser cookies. Mail is captured locally.
 
+- POST /api/auth/email-otp/verify-email confirms an address with `{ email, otp }`. The six digits work once, for 30 minutes, and stop after three wrong tries (403). POST /api/auth/send-verification-email with `{ email }` sends a new code. Its answer is the same for an unknown address. One account gets at most three of these emails a minute, six an hour and 15 a day. Reset emails count on their own, with three a minute and six an hour. The answer stays 200 when a limit is reached, and the last code or link still works. The other email-otp routes of the library answer 404. `mailIssue` in GET /api/auth/status is true while the mail server accepts nothing, also after a reset.
 - GET /v1/workspaces?q= returns the caller's memberships filtered by business name.
 - POST /v1/workspaces creates an owner membership and brand under the caller's payer organization. Requires verified email and either an account under 168 hours old or active MFA. GET /api/auth/status returns user.mfaReminder when the grace period has ended without enrollment.
 - GET /v1/workspaces/{id} returns a profile. Only owners receive the team and invitation lists.
@@ -34,7 +35,7 @@ All paths below use /v1/workspaces/{wid}. Authentication, membership and same-or
 | ------ | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GET    | /brand             | Site status, owner-only proof tokens, facts with original source and timestamp, ten recent runs with per-page reasons. No shared caching.                              |
 | POST   | /sites             | Previewed HTTPS url and locale (en-US or en-GB). Saves a challenge without crawling.                                                                                   |
-| POST   | /sites/{id}/verify | Check the exact plain text ownership file. Failure clears verification.                                                                                                |
+| POST   | /sites/{id}/verify | Check the exact plain text ownership file. A clear failure clears verification. A website that does not answer keeps it (400).                                         |
 | POST   | /scans             | siteId and consent set to true. Returns 202 with runId and statusUrl. Poll /brand. Active duplicate returns 409.                                                       |
 | POST   | /brand/manual      | Send field, value and source, or filename and text for a UTF-8 .txt import.                                                                                            |
 | PATCH  | /facts/{id}        | Quoted revision in If-Match. Actions are edit with value, approve, lock, unlock, reject and restore. A stale revision returns 412. Locked facts reject edits with 409. |
@@ -55,7 +56,7 @@ Under /v1/workspaces/:wid/campaigns/:cid/studio, authenticated owner/editor GET 
 
 ## Reviews
 
-GET /v1/workspaces/:wid/reviews lists permitted rows, role and connection options. GET /:rid/image beneath this route renders the authorized attachment privately. POST /connect checks a session-only Application Password or local simulation. POST /submit binds campaign, revision, slot, optional reviewer membership and destination. POST to the collection requires id, version and action. Supported actions are comment, resolve, changes_requested, approve, reject, revoke, draft and publish. A parent identifies the thread. Only assigned owner/reviewer can decide. Owner controls delivery. Refresh after every action and inspect delivery.status even after HTTP success. Conflicts return 409 or a stored conflict outcome.
+GET /v1/workspaces/:wid/reviews lists permitted rows, role and connection options. GET /:rid/image beneath this route renders the authorized attachment privately. POST /connect checks a session-only Application Password or local simulation. POST /submit binds campaign, revision, slot, optional reviewer membership and destination. POST to the collection requires id, version and action. Supported actions are comment, resolve, changes_requested, approve, reject, revoke, draft and publish. A parent identifies the thread. `text` with changes_requested or reject is stored as a comment next to the decision, and `parent` makes it a reply to an open one (409 for a closed one). Without `text` only the decision is stored. Send no `text` with approve. Only assigned owner/reviewer can decide. Owner controls delivery. Refresh after every action and inspect delivery.status even after HTTP success. Conflicts return 409 or a stored conflict outcome.
 
 ## Facebook Page connections
 
@@ -316,7 +317,7 @@ The app uses the same routes as the website. [Guide for the app](MOBILE.md) · [
 | GET /v1/workspaces/:wid/reviews/:rid/image | `?width=320`, 640 or 1080 returns a smaller JPEG                                               |
 | POST /v1/connect                           | The app collects the result of a provider sign-in with the ticket from the link                |
 
-**Errors.** Every refusal has `statusCode`, `code`, `retryable` and `message`. Codes: sign_in_required, mfa_required, plan_ended, forbidden, not_found, conflict, in_progress, already_done, idempotency_mismatch, invalid_idempotency_key, invalid_fields with `field` and `fields`, invalid_request, too_large, rate_limited with Retry-After, unavailable and server_error with `trace`.
+**Errors.** Every refusal has `statusCode`, `code`, `retryable` and `message`. Codes: sign_in_required, mfa_required, plan_ended, forbidden, not_found, conflict, in_progress, already_done, idempotency_mismatch, invalid_idempotency_key, invalid_fields with `field` and `fields`, invalid_request, too_large (more than 1 MB of JSON), rate_limited with Retry-After, unavailable and server_error with `trace`.
 
 **Brand updates.** PATCH /v1/workspaces/:wid/facts/:id requires the current revision in If-Match, including double quotes. A stale value returns 412 with `precondition_failed`. Reload the latest fact before offering the action again. An updated revision needs a new replay key.
 
@@ -347,7 +348,7 @@ const answer = await fetch("/api/send-email", {
 // 200 { "status": "sent", "id": "<…>", "live": true }
 ```
 
-Send `html`, `text` or both, each up to 100,000 characters. The whole request may have 100 KB.
+Send `html`, `text` or both, each up to 100,000 characters. The whole request may have 1 MB.
 
 | Status | Code               | Meaning                                                                                                    |
 | ------ | ------------------ | ---------------------------------------------------------------------------------------------------------- |

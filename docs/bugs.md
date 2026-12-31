@@ -224,6 +224,15 @@ Reproduced four issues in workflow enrollment, paused customer suppression, memb
 - Tests that act like a live server took the mail login from `.env` and tried to connect with it. Reproduced with a false login that led nowhere, 2 of 13 tests failed. vitest.config.mts now empties the mail settings. Covered in tests/email.test.ts.
 - The SendPulse API key fits by name into `EMAIL_API_USERS`, and was filled in there. The checks before a release now name such a value and a sender at a free mail service. Covered in tests/smtp.test.ts.
 
+## Verification email
+
+- The owner signed up and found no email. SendPulse had accepted it ("250 OK: message queued"), and the app had logged no error. What SendPulse or Gmail did afterwards is visible under SMTP > Sending history only. The defects below were found on the way and fixed. Covered in tests/verification.test.ts and tests/verification.spec.ts.
+- The link in the email led to 127.0.0.1, so it could not be opened on a phone. The email now has a code, and no link when it leaves a local computer.
+- A second sign-up with the same unconfirmed address sent nothing, while the page said "Check your inbox". It now sends a new code and says that the first password still counts.
+- The page had no way to ask for another email. There is a button now, with a pause of 30 seconds.
+- When the mail server refused the login or did not answer, the page still said "Check your inbox". It now says that no email can be sent.
+- The log had no trace of an accepted email. It now has the time and the message ID, without the address and the code.
+
 ## Pictures in the bucket
 
 - Studio blamed the file when the server had a problem: an upload during an outage said "Use a static PNG, JPEG or WebP". Reproduced by stopping a storage server during an upload. Studio now shows the reason of the server. Covered in tests/instagram.spec.ts.
@@ -234,3 +243,19 @@ Reproduced four issues in workflow enrollment, paused customer suppression, memb
 - The API document asked for a sign-in and offered an Idempotency-Key at the new address for Stripe messages. The list of public receivers knew only addresses that end in /webhook. Covered in tests/integration.test.ts.
 - The first test for late answers passed although the protection was taken out. It held back the wrong one of two answers. It now fails without the protection.
 - The test for erased workspaces gave one round of the cleanup a second and failed while three test groups ran together. It now waits up to 20 seconds for the same result.
+
+## Whole product check, 2026-12-31
+
+Nine defects, each reproduced first. Every new test failed on the old code. [Evidence](evidence/Bug-Check/README.md).
+
+- Studio lost words while somebody kept writing. The autosave locked the form, so the text box lost its focus and the keys went nowhere. A save now runs in the background and never changes the text, the cursor or the place of the box. Covered in tests/unsaved.spec.ts.
+- A comment typed before "Request changes" or "Reject" was dropped, in the client portal and in Approvals. The phone API stored such a text where no screen showed it. The text now goes out with the decision as a comment, and Approvals shows the comments of a closed item too. The delivery check no longer asks to resolve a comment on a closed item, where nobody can. Covered in tests/unsaved.spec.ts and tests/app-api.test.ts.
+- A content pack above 100 KB could not be saved (413), although every text was within its own limit. The same happened to a cost import with 300 long campaign names. The API now takes 1 MB, and the refusal says what to do. Covered in tests/resilience.test.ts.
+- Without Redis, Channels, Facebook, Search Console and in live mode Approvals answered 500. They only look for a passing notice there, so they now open without it. Writes are still refused. Covered in tests/resilience.test.ts.
+- A half filled form disappeared when somebody came back to the tab and one background check failed. The shell and Brand Hub now keep the page on a fault that passes. A lost access still clears it. Covered in tests/unsaved.spec.ts.
+- The planner dropped unsaved edits without a question: another campaign in the list, Duplicate, Undo, Cancel, and every way out of a new brief. It now asks once. Covered in tests/unsaved.spec.ts.
+- A password reset said "check your inbox" when the mail server accepted nothing, and the log named no reason. It now works like the verification email. Covered in tests/verification.test.ts and tests/verification.spec.ts.
+- One failed connection or one server error removed the verification of a website. Only a clear answer without a proof does that now. Covered in tests/crawl.test.ts and tests/resilience.test.ts.
+- Three verification emails a minute without another limit made up to 180 an hour to one person. Now it is 3 a minute, 6 an hour and 15 a day. Reset emails count on their own, 3 a minute and 6 an hour. Covered in tests/verification.test.ts.
+
+Two tests in tests/verification.spec.ts could meet the sign-in limit of 3 in 10 seconds, depending on the test before them. They now wait for their turn, and the limit is unchanged.

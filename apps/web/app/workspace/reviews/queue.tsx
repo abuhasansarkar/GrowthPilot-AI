@@ -290,18 +290,23 @@ export function ReviewQueue({
       choose(result.id);
     });
   }
+  const typed = !!note.trim();
+  // A typed comment goes out with a request or a rejection.
   function act(r: Review, action: string, parent?: string) {
+    const talks = ["comment", "changes_requested", "reject"].includes(action);
     void execute(async () => {
       await request(root, {
         id: r.id,
         version: r.version,
         action,
-        parent,
-        text: action === "comment" ? note : undefined,
+        parent: talks ? (typed && thread) || undefined : parent,
+        text: talks && typed ? note : undefined,
         auth: ["draft", "publish"].includes(action) ? auth : undefined,
       });
       await refresh();
-      choose(r.id);
+      if (action !== "resolve") return choose(r.id);
+      select(r.id);
+      if (parent === thread) reply("");
     });
   }
   function settle(r: Review, outcome: "release" | "not_sent" | "sent") {
@@ -571,7 +576,10 @@ export function ReviewQueue({
           status: row.delivery?.status,
           overdue: stale(row.delivery, row.updated_at),
           approved: row.state === "approved",
-          unresolved: open.length,
+          // Nobody can resolve a comment on a closed item.
+          unresolved: ["in_review", "approved"].includes(row.state)
+            ? open.length
+            : 0,
           bound: !!(target || bound || fb || net),
           simulated: !!(demo || bound || fb?.simulated),
           connected: target
@@ -1517,7 +1525,8 @@ export function ReviewQueue({
                         </div>
                       </details>
                     </section>
-                    {row.state === "in_review" && (
+                    {(row.state === "in_review" ||
+                      row.history.some((e) => e.action === "comment")) && (
                       <section className="card stack">
                         <h2>Comments</h2>
                         {row.history
@@ -1538,7 +1547,9 @@ export function ReviewQueue({
                                     {v.text}
                                   </p>
                                 ))}
-                              {open.includes(e) ? (
+                              {!open.includes(e) ? (
+                                <Pill tone="good">Resolved</Pill>
+                              ) : row.state === "in_review" ? (
                                 <div className="row">
                                   <Button
                                     variant="outline"
@@ -1555,68 +1566,73 @@ export function ReviewQueue({
                                     Resolve
                                   </Button>
                                 </div>
-                              ) : (
-                                <Pill tone="good">Resolved</Pill>
-                              )}
+                              ) : null}
                             </article>
                           ))}
-                        <label>
-                          {thread ? "Thread reply" : "Review comment"}
-                          <textarea
-                            maxLength={1200}
-                            value={note}
-                            onChange={(e) => comment(e.target.value)}
-                          />
-                        </label>
-                        <div className="row">
-                          <Button
-                            variant="outline"
-                            disabled={!note.trim()}
-                            onClick={() =>
-                              act(row, "comment", thread || undefined)
-                            }
-                          >
-                            Add comment
-                          </Button>
-                          {thread && (
-                            <Button variant="ghost" onClick={() => reply("")}>
-                              Stop replying
-                            </Button>
-                          )}
-                        </div>
-                        {assigned ? (
-                          <div className="action-bar">
-                            <Button
-                              disabled={!!open.length}
-                              onClick={() => act(row, "approve")}
-                            >
-                              <Check aria-hidden />
-                              Approve selected
-                            </Button>
-                            <Button
-                              variant="outline"
-                              onClick={() => act(row, "changes_requested")}
-                            >
-                              Request changes
-                            </Button>
-                            <Button
-                              variant="danger"
-                              onClick={() => act(row, "reject")}
-                            >
-                              Reject
-                            </Button>
-                            {!!open.length && (
-                              <span className="hint self-center">
-                                Resolve open comments to approve.
-                              </span>
+                        {row.state === "in_review" && (
+                          <>
+                            <label>
+                              {thread ? "Thread reply" : "Review comment"}
+                              <textarea
+                                maxLength={1200}
+                                value={note}
+                                onChange={(e) => comment(e.target.value)}
+                              />
+                            </label>
+                            <div className="row">
+                              <Button
+                                variant="outline"
+                                disabled={!typed}
+                                onClick={() => act(row, "comment")}
+                              >
+                                Add comment
+                              </Button>
+                              {thread && (
+                                <Button
+                                  variant="ghost"
+                                  onClick={() => reply("")}
+                                >
+                                  Stop replying
+                                </Button>
+                              )}
+                            </div>
+                            {assigned ? (
+                              <div className="action-bar">
+                                <Button
+                                  disabled={!!open.length || typed}
+                                  onClick={() => act(row, "approve")}
+                                >
+                                  <Check aria-hidden />
+                                  Approve selected
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  onClick={() => act(row, "changes_requested")}
+                                >
+                                  Request changes
+                                </Button>
+                                <Button
+                                  variant="danger"
+                                  onClick={() => act(row, "reject")}
+                                >
+                                  Reject
+                                </Button>
+                                {(!!open.length || typed) && (
+                                  <span className="hint self-center">
+                                    {typed
+                                      ? "Your comment goes with your request or your rejection. To approve, clear it first."
+                                      : "Resolve open comments to approve."}
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <p className="hint">
+                                {waitingFor
+                                  ? "Waiting for " + waitingFor + " to decide."
+                                  : "Only the assigned reviewer can decide."}
+                              </p>
                             )}
-                          </div>
-                        ) : (
-                          <p className="hint">
-                            {waitingFor
-                              ? "Waiting for " + waitingFor + " to decide."
-                              : "Only the assigned reviewer can decide."}
-                          </p>
+                          </>
                         )}
                       </section>
                     )}

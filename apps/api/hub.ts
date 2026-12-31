@@ -31,6 +31,7 @@ import {
   validateUrl,
   sourceReader,
   verifyOwner,
+  NoAnswer,
   reason,
 } from "../../packages/providers/website";
 import type { Report } from "../../packages/contracts/seo";
@@ -188,7 +189,8 @@ export class BrandHub {
       if (!row) throw new NotFoundException();
       return row;
     });
-    let failure: string | null = null;
+    let failure: string | null = null,
+      kept = false;
     try {
       const url = validateUrl(site.url, fixture);
       await verifyOwner(
@@ -198,6 +200,7 @@ export class BrandHub {
         AbortSignal.timeout(5000),
       );
     } catch (e) {
+      kept = !!site.verified_at && e instanceof NoAnswer;
       failure = reason(e);
     }
     await scoped(actor, workspace_id, async (tx) => {
@@ -205,8 +208,8 @@ export class BrandHub {
       const result = await tx.sites.updateMany({
         where: { workspace_id, id, revision: site.revision },
         data: {
-          verified_at: failure ? null : new Date(),
-          reason: failure,
+          verified_at: kept ? site.verified_at : failure ? null : new Date(),
+          reason: kept ? site.reason : failure,
           ...changed(),
         },
       });
@@ -220,7 +223,10 @@ export class BrandHub {
         id,
       );
     });
-    if (failure) throw new BadRequestException(failure);
+    if (failure)
+      throw new BadRequestException(
+        failure + (kept ? " Your website is still verified." : ""),
+      );
     return { verified: true };
   }
   @Post("sites/:id/seo")

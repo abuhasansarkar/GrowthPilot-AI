@@ -51,7 +51,7 @@ import { mediaTicket } from "../../packages/providers/media";
 import { photo } from "../../packages/providers/photo";
 import { origin, principal, type Actor } from "./identity";
 import { providerReturn } from "./connect";
-import { redis, throttle } from "./limits";
+import { recall, redis, throttle } from "./limits";
 import { audit, member, parse, scoped } from "./workspaces";
 type Tx = Prisma.TransactionClient;
 const callback = origin + "/v1/channels/callback";
@@ -67,7 +67,7 @@ const note = (w: string, a: Actor) =>
   "channel:note:" + w + ":" + a.id + ":" + a.sessionId;
 // Says once more why the last sign-in on this device did not work.
 export async function withNotice(w: string, a: Actor, states: ChannelStates) {
-  const last = JSON.parse((await redis.get(note(w, a))) ?? "{}");
+  const last = JSON.parse((await recall(note(w, a))) ?? "{}");
   const n = network.safeParse(last.network).data;
   if (n) states[n].notice = String(last.notice);
   return states;

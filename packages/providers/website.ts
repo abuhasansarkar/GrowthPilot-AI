@@ -6,6 +6,8 @@ import { fixtureUrl, proofHost, proofPath } from "../contracts/hub";
 export type Resource = { status: number; type: string; body: string };
 export type Reader = (url: URL, signal: AbortSignal) => Promise<Resource>;
 export class ScanError extends Error {}
+// No usable answer, so nobody knows whether a proof is still in place.
+export class NoAnswer extends ScanError {}
 // Pages of hosted website builders are far larger than hand-written ones.
 export const pageBytes = 2 * 1024 * 1024;
 export function reason(e: unknown) {
@@ -65,7 +67,7 @@ export const readPublic: Reader = async (target, signal) => {
     new Promise<never>((_, reject) =>
       deadline.addEventListener(
         "abort",
-        () => reject(new ScanError("DNS lookup timed out")),
+        () => reject(new NoAnswer("DNS lookup timed out")),
         { once: true },
       ),
     ),
@@ -204,6 +206,8 @@ export async function verifyFile(
   signal: AbortSignal,
 ) {
   const file = await read(new URL(proofPath, url), signal);
+  if (file.status === 429 || file.status >= 500)
+    throw new NoAnswer("The website answered with HTTP " + file.status);
   if (
     file.status !== 200 ||
     file.type !== "text/plain" ||
@@ -218,6 +222,7 @@ const readTxt = async (name: string) =>
     (parts) => parts.join(""),
   );
 // The file or the DNS record is enough. Each proves control of the domain.
+// Only two clear answers show that both are gone. Anything else is no answer.
 export async function verifyOwner(
   url: URL,
   challenge: string,
@@ -228,11 +233,15 @@ export async function verifyOwner(
   try {
     await verifyFile(url, challenge, read, signal);
   } catch (error) {
+    let clear = error instanceof ScanError && !(error instanceof NoAnswer);
     const records = await txt(proofHost(url.hostname)).catch(
-      (): string[] => [],
+      (e: { code?: string }): string[] => {
+        clear &&= ["ENODATA", "ENOTFOUND"].includes(e.code ?? "");
+        return [];
+      },
     );
     if (!records.includes(challenge))
-      throw new ScanError(
+      throw new (clear ? ScanError : NoAnswer)(
         reason(error).replace(/\.?$/, ".") +
           " No matching DNS record was found either.",
       );

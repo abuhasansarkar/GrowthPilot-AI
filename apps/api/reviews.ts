@@ -1119,8 +1119,14 @@ export class Reviews {
         throw new ConflictException(
           "Review changed or closed. Refresh the queue.",
         );
-      const note = event(actor.id, op, input.text, input.parent);
-      const history = [...r.history, note];
+      // People write why they decline. That text joins the comments, and the
+      // decision stays the last entry, because the notices look at that one.
+      const why = (op === "changes_requested" || op === "reject") && input.text;
+      const history = [
+        ...r.history,
+        ...(why ? [event(actor.id, "comment", why, input.parent)] : []),
+        event(actor.id, op, why ? "" : input.text, why ? null : input.parent),
+      ];
       const update = {
         history,
         version: { increment: 1 },
@@ -1257,6 +1263,12 @@ export class Reviews {
           throw new ForbiddenException(
             "Only the assigned reviewer can decide.",
           );
+        if (
+          why &&
+          input.parent &&
+          !unresolved(r.history).some((e) => e.id === input.parent)
+        )
+          throw new ConflictException("Choose an open comment thread.");
         if (op === "approve" && unresolved(r.history).length)
           throw new ConflictException("Resolve all comments first.");
         state =

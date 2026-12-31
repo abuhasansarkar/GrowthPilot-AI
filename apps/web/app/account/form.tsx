@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Navigation, ArrowRight, Mail, Eye, EyeOff } from "lucide-react";
 import { Button } from "../../../../packages/ui/components/button";
@@ -8,6 +8,7 @@ import { OpenApp } from "./open-app";
 const titles = {
   login: "Welcome back",
   signup: "Create your account",
+  confirm: "Confirm your email",
   forgot: "Reset your password",
   reset: "Choose a new password",
   totp: "Two-step verification",
@@ -23,7 +24,8 @@ const googleMessages = {
 type Mode = keyof typeof titles;
 const hints: Record<Mode, string> = {
   login: "Sign in to open your workspaces.",
-  signup: "We will email you a link to confirm your address.",
+  signup: "We will email you a code to confirm your address.",
+  confirm: "Enter the six-digit code from the email.",
   forgot: "Enter your email and we will send a reset link.",
   reset: "Use at least 12 characters.",
   totp: "Enter the six-digit code from your authenticator app.",
@@ -32,6 +34,7 @@ const hints: Record<Mode, string> = {
 const buttons = {
   login: "Sign in",
   signup: "Create account",
+  confirm: "Confirm email",
   forgot: "Send reset link",
   reset: "Save password",
   totp: "Verify code",
@@ -56,6 +59,9 @@ export function AccountForm({
   const [setup, setSetup] = useState({ message: "", callback: "" });
   const [challenge, setChallenge] = useState(false);
   const [reveal, setReveal] = useState(false);
+  // Kept in memory only, to sign in right after the code.
+  const entered = useRef({ email: "", password: "" });
+  const [pause, setPause] = useState(0);
   // The challenge of a phone app that waits for this sign-in.
   const [app, setApp] = useState(""),
     [person, setPerson] = useState("");
@@ -132,6 +138,45 @@ export function AccountForm({
     window.addEventListener("hashchange", handleLink);
     return () => window.removeEventListener("hashchange", handleLink);
   }, []);
+  useEffect(() => {
+    if (!pause) return;
+    const timer = setTimeout(() => setPause(pause - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [pause]);
+  const verified = () => location.origin + "/account?verified=1";
+  // The server never tells whether an address has an account or an invitation,
+  // but it does tell when no email leaves at all.
+  const mailFails = async () =>
+    (await request<{ mailIssue: boolean }>("/api/auth/status")).mailIssue;
+  async function waitForCode() {
+    switchMode(
+      "confirm",
+      invite
+        ? "If this address is invited, a code is on its way. Check your inbox."
+        : "Check your inbox. We sent a code to " + entered.current.email + ".",
+    );
+    setPause(30);
+    if (!(await mailFails())) return;
+    setMessage("");
+    setError(
+      "Your account is saved, but we cannot send emails right now. Try “Send a new code” in a few minutes.",
+    );
+  }
+  async function resend() {
+    setBusy(true);
+    setError("");
+    try {
+      await request("/api/auth/send-verification-email", {
+        email: entered.current.email,
+        callbackURL: verified(),
+      });
+      await waitForCode();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   function switchMode(next: Mode, info = "") {
     setMode(next);
     setError("");
@@ -145,26 +190,43 @@ export function AccountForm({
     setError("");
     setMessage("");
     try {
+      if (mode === "signup" || mode === "login")
+        entered.current = {
+          email: String(data.email),
+          password: String(data.password),
+        };
       if (mode === "signup") {
         await request(base + "sign-up/email", {
           ...data,
-          callbackURL: location.origin + "/account?verified=1",
+          callbackURL: verified(),
         });
-        switchMode(
-          "login",
-          // The server never tells whether an address is invited.
-          invite
-            ? "If this address is invited, a verification link is on its way. Check your inbox."
-            : "Check your inbox for a verification link before signing in.",
-        );
+        await waitForCode();
+      } else if (mode === "confirm") {
+        const { email, password } = entered.current;
+        await request(base + "email-otp/verify-email", {
+          email,
+          otp: String(data.code).replace(/\s/g, ""),
+        });
+        // Somebody who signed up twice may have typed another password.
+        const signedIn = await request<{ twoFactorRedirect?: boolean }>(
+          base + "sign-in/email",
+          { email, password },
+        ).catch(() => null);
+        if (signedIn && !signedIn.twoFactorRedirect) leave();
+        else switchMode("login", "Email verified. Sign in to continue.");
       } else if (mode === "forgot") {
         await request(base + "request-password-reset", {
           email: data.email,
           redirectTo: location.origin + "/account",
         });
+        // The address stays in the box, so a second try is one click.
+        if (await mailFails())
+          throw Error(
+            "We cannot send emails right now, so no reset link is on its way. Try again in a few minutes.",
+          );
         switchMode(
           "login",
-          "If an account exists, check your inbox for a reset link.",
+          "If an account exists, check your inbox for a reset link. We send only a few emails per hour.",
         );
       } else if (mode === "reset") {
         await request(base + "reset-password", {
@@ -180,18 +242,21 @@ export function AccountForm({
               : mode === "backup"
                 ? "two-factor/verify-backup-code"
                 : "two-factor/verify-totp"),
-          data,
+          mode === "login" ? { ...data, callbackURL: verified() } : data,
         );
         if (result.twoFactorRedirect) switchMode("totp");
         else leave();
       }
     } catch (e) {
-      setError((e as Error).message);
+      // The server has just sent a new code to this address.
+      if ((e as { code?: string }).code === "EMAIL_NOT_VERIFIED")
+        await waitForCode().catch(() => undefined);
+      else setError((e as Error).message);
     } finally {
       setBusy(false);
     }
   }
-  const second = mode === "totp" || mode === "backup";
+  const second = mode === "totp" || mode === "backup" || mode === "confirm";
   if (person) return <OpenApp challenge={app} email={person} />;
   if (!ready)
     return (
@@ -257,8 +322,21 @@ export function AccountForm({
           )}
           {second ? (
             <label>
-              {mode === "totp" ? "Authenticator code" : "Recovery code"}
-              <input name="code" autoComplete="one-time-code" required />
+              {mode === "confirm"
+                ? "Code from the email"
+                : mode === "totp"
+                  ? "Authenticator code"
+                  : "Recovery code"}
+              <input
+                name="code"
+                autoComplete="one-time-code"
+                required
+                {...(mode === "confirm" && {
+                  inputMode: "numeric",
+                  pattern: "\\s*(\\d\\s*){6}",
+                  title: "Six digits",
+                })}
+              />
             </label>
           ) : (
             mode !== "forgot" && (
@@ -296,6 +374,12 @@ export function AccountForm({
             >
               Forgot password?
             </button>
+          )}
+          {mode === "confirm" && (
+            <p className="hint">
+              Nothing there after a minute? Look in the spam folder too. Only
+              the newest code works, and we send only a few emails per hour.
+            </p>
           )}
           <Button disabled={busy} className="min-h-11">
             {busy ? "Working…" : buttons[mode]} <ArrowRight aria-hidden />
@@ -337,6 +421,18 @@ export function AccountForm({
           </div>
         )}
         <div className="row between">
+          {mode === "confirm" && (
+            <button
+              type="button"
+              className="link text-sm"
+              disabled={busy || pause > 0}
+              onClick={resend}
+            >
+              {pause > 0
+                ? "Send a new code in " + pause + " s"
+                : "Send a new code"}
+            </button>
+          )}
           {challenge && mode === "backup" ? (
             <button className="link text-sm" onClick={() => switchMode("totp")}>
               Use an authenticator code

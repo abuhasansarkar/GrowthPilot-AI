@@ -5,6 +5,7 @@ import {
   validateUrl,
   verifyFile,
   verifyOwner,
+  NoAnswer,
   publicAddress,
   sourceReader,
   readPublic,
@@ -65,6 +66,31 @@ it("accepts a DNS record when the ownership file is missing", async () => {
   await verifyOwner(root, "a", fixtureReader("a"), signal(), async () => {
     throw Error("not expected");
   });
+});
+it("tells a missing proof from a website that does not answer", async () => {
+  const missing = Object.assign(Error("queryTxt"), { code: "ENODATA" }),
+    silent = Object.assign(Error("queryTxt"), { code: "ETIMEOUT" });
+  const answer =
+    (status: number): Reader =>
+    async () => ({ status, type: "text/plain", body: "" });
+  const down: Reader = async () => {
+    throw Error("ECONNRESET");
+  };
+  const check = (read: Reader, records: Error | string[]) =>
+    verifyOwner(root, "a", read, signal(), async () => {
+      if (records instanceof Error) throw records;
+      return records;
+    }).then(
+      () => "verified",
+      (e: unknown) => (e instanceof NoAnswer ? "unknown" : "gone"),
+    );
+  expect(await check(answer(404), missing)).toBe("gone");
+  expect(await check(answer(200), ["other"])).toBe("gone");
+  for (const read of [down, answer(429), answer(500), answer(503)])
+    expect(await check(read, missing)).toBe("unknown");
+  // Without the record nobody knows, because it may still be in place.
+  expect(await check(answer(404), silent)).toBe("unknown");
+  expect(await check(down, ["a"])).toBe("verified");
 });
 it("extracts only candidates, ignores unsafe pages and respects robots before fetch", async () => {
   const visited: string[] = [];

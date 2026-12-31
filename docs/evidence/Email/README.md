@@ -37,4 +37,30 @@ Date: 2026-12-31. Path: sign in → `POST /api/send-email` → local inbox at ht
 - Arrival in a real inbox, the shown sender, SPF, DKIM, DMARC, bounces, complaints and the limits of a SendPulse plan.
 - GitHub Actions with this version.
 
-Undo: the previous version reads `SMTP_URL` and `MAIL_FROM` only. Fill those in before going back.
+## Verification code
+
+Date: 2026-12-31. Path: Create an account → code from the email → workspace. No migration, no new package. Undo: go back to the previous version. Codes that are still open then stop working, and the link stays.
+
+**Report of the owner:** no email after a sign-up with a real address. What was found:
+
+| Step                                  | Observed                                                                                         |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| App                                   | The account was saved at 10:17. No error in the log, and no copy in the local inbox              |
+| Login at smtp-pulse.com               | Accepted on ports 2525 and 465, and the sender as well                                           |
+| A plain test email to the same person | "250 OK: message queued"                                                                         |
+| DNS of the sender                     | SPF includes SendPulse, a DKIM key and a DMARC record are public                                 |
+| After that                            | **Not known.** Only SMTP > Sending history in the SendPulse account and the spam folder can tell |
+
+| Check                                      | Result                                                                                                                             |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| New tests with the code before this change | 6 of 7 failed, as expected                                                                                                         |
+| New tests with this change                 | 7 of 7 with a database, 4 of 4 in a browser at 360, 768 and 1440 pixels with an accessibility check                                |
+| Lint, format, strict TypeScript, build     | PASS                                                                                                                               |
+| Unit                                       | 262 of 262                                                                                                                         |
+| Integration                                | 161 of 161                                                                                                                         |
+| Browser                                    | 67 of 68. "Redis failure and recovery" did not run: it stops Redis, and the only Redis on this computer serves the running preview |
+| Postman                                    | The two new requests and the folders with a sign-up: 37 of 37                                                                      |
+
+These runs used a copy of the last commit with this change only, without the unfinished work on payments. Screens: [360](code-360.png), [768](code-768.png), [1440](code-1440.png). A real email with a code was not sent yet.
+
+Undo of the first part: the previous version reads `SMTP_URL` and `MAIL_FROM` only. Fill those in before going back.

@@ -38,7 +38,7 @@ import type { Summary, Detail } from "../../../../packages/contracts/access";
 import type { Inbox } from "../../../../packages/contracts/agency";
 import type { Overview } from "../../../../packages/contracts/tools";
 import { when } from "../../../../packages/ui/lib/when";
-import { request } from "../request";
+import { passing, request } from "../request";
 import { Bar } from "./bar";
 const path = "/v1/workspaces";
 const everyone = ["owner", "editor", "reviewer", "viewer"];
@@ -201,6 +201,7 @@ export function Shell({
     const epoch = ++version.current;
     // A background check keeps the screen. A new choice clears it.
     if (selected && selected !== shown.current) setCurrent(undefined);
+    let wanted = selected ?? shown.current;
     setBusy(true);
     setError("");
     try {
@@ -216,6 +217,7 @@ export function Shell({
         setCurrent(undefined);
         return;
       }
+      wanted = row.id;
       const data = await request<Detail>(
         path + "/" + row.id,
         undefined,
@@ -228,8 +230,11 @@ export function Shell({
       setCurrent(data);
     } catch (e) {
       if (epoch !== version.current) return;
-      shown.current = "";
-      setCurrent(undefined);
+      // A computer can wake up before its network. Half filled forms stay.
+      if (!passing(e) || wanted !== shown.current) {
+        shown.current = "";
+        setCurrent(undefined);
+      }
       setError((e as Error).message);
     } finally {
       if (epoch === version.current) setBusy(false);
