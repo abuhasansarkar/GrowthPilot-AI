@@ -208,5 +208,5 @@ Local PASS on phase/ui-refresh, 2026-12-31. Uploaded pictures can go to a privat
 
 Local PASS on phase/ui-refresh, 2026-12-31. Solo and Agency can be sold by the month through Stripe after a 7-day trial. Off until `BILLING_LIVE=true`. [Evidence](evidence/Stripe/README.md), [decision](adr/0046-stripe.md) and [owner steps](OWNER-CHECKLIST.md) in part খ.
 
-- Migration 0040_stripe is not applied to the `growthpilot` QA database yet. A rehearsal on a copy changed no row. The local preview still runs the build before this one.
+- After a local backup, migration 0040_stripe was applied to the `growthpilot` QA database. The rows of every table and all 123 plans were the same before and after. The local preview runs this build with `BILLING_LIVE=false`, so Billing shows the sandbox there.
 - **Live gate BLOCKED:** no Stripe account is connected, and Bangladesh is not in Stripe's list of countries. The owner decides between a company in a listed country and Polar. Owner acceptance is open.
