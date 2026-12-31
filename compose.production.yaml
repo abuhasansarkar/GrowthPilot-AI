@@ -19,8 +19,14 @@ x-common: &common
   API_URL: http://api:4000
   DATABASE_URL: postgresql://gp_runtime:${APP_PASSWORD:?Set APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-growthpilot}
   REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379
-  SMTP_URL: ${SMTP_URL:?Set SMTP_URL}
-  MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM}
+  # Either SMTP_URL or the separate names. The services refuse to start without.
+  SMTP_URL: ${SMTP_URL:-}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-465}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASS: ${SMTP_PASS:-}
+  SMTP_FROM: ${SMTP_FROM:-}
+  MAIL_FROM: ${MAIL_FROM:-}
 x-delivery: &delivery
   <<: *common
   LIVE_PUBLISH_ENABLED: ${LIVE_PUBLISH_ENABLED:-false}
@@ -121,6 +127,7 @@ services:
       TRUST_PROXY: "true"
       SIGNUP_MODE: ${SIGNUP_MODE:-invite}
       SIGNUP_EMAILS: ${SIGNUP_EMAILS:-}
+      EMAIL_API_USERS: ${EMAIL_API_USERS:-}
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
       BILLING_LIVE: ${BILLING_LIVE:-false}
       POLAR_ACCESS_TOKEN: ${POLAR_ACCESS_TOKEN:-}

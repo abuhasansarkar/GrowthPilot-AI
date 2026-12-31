@@ -15,6 +15,7 @@ GET,/v1/workspaces/{wid}/schedule,Phone_schedule,200,yes,none
 GET,/v1/workspaces/{wid}/approvals,Phone_approvals,200,yes,none
 GET,/v1/workspaces/{wid}/approvals/{id},Phone_approval,200,yes,none
 POST,/v1/connect,Connect_collect,201,yes,application/json
+POST,/v1/emails,Emails_send,200,yes,application/json
 GET,/health,Api_health,200,yes,none
 GET,/ready,Api_ready,200/503,yes,none
 GET,/v1/demo/{slug},Api_demo,200,yes,none

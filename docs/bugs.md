@@ -216,3 +216,10 @@ Reproduced four issues in workflow enrollment, paused customer suppression, memb
 - Fixed duplicate header declarations for CRM and Brand Hub. The phone can send the required quoted fact revision. Reusing a key for a new revision now returns a mismatch. Stale revisions return 412.
 - A local follow-up test assumed the first dispatcher query always returned a job. The fixture now waits up to two seconds for the expected contact and keeps the immediate no-job assertions after opt-out and uncertain delivery.
 - See the [local evidence](evidence/Release-Review/README.md).
+
+## Transactional email
+
+- Nodemailer looked up the mail server itself and failed when one DNS answer was lost. Reproduced with 6 failures in 32 lookups of smtp-pulse.com, and with 2 failures in 9 emails to a local server. The connection now uses the lookup of the system: 60 of 60 emails arrived. Covered in tests/smtp.test.ts.
+- The first name of the unit test, mail.test.ts, also matched email.test.ts, because Vitest compares parts of a name. The unit suite then touched the database. The file is now smtp.test.ts.
+- Tests that act like a live server took the mail login from `.env` and tried to connect with it. Reproduced with a false login that led nowhere, 2 of 13 tests failed. vitest.config.mts now empties the mail settings. Covered in tests/email.test.ts.
+- The SendPulse API key fits by name into `EMAIL_API_USERS`, and was filled in there. The checks before a release now name such a value and a sender at a free mail service. Covered in tests/smtp.test.ts.

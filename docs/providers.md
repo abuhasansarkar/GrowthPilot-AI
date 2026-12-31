@@ -206,7 +206,7 @@ See [QA integration gates](qa/INTEGRATION-STATUS.md) for evidence distinguishing
 
 ### Mail
 
-Any provider with SMTP works. The sending domain needs SPF, DKIM and DMARC records. Tested against the local SMTP inbox only.
+Any provider with SMTP works. The sending domain needs SPF, DKIM and DMARC records. The owner chose SendPulse, see [transactional email](#transactional-email-with-sendpulse).
 
 ### Card payments for a seller in Bangladesh
 
@@ -351,3 +351,21 @@ The app functions for the browser, secure store, hash and monorepo were read in 
 ## Workflow branches and mobile reliability
 
 No live adapters were opened. The latest phone tests exercised local sign-in, device sessions and browser handoff, with local test data for billing, redirects, approved images and the mail queue. Expo push, production OAuth, store identity and live billing still need separate verification.
+
+## Transactional email with SendPulse
+
+Read on 2026-12-31. Decision: [0044](adr/0044-transactional-email.md). One real email to the owner's own address was accepted by SendPulse on port 2525. Its arrival and the shown sender are not confirmed yet.
+
+| Topic         | What SendPulse says                                                                                                                                                                                                                                       |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Login         | [SMTP > Dashboard > Connection using server settings](https://sendpulse.com/knowledge-base/smtp/setup-smtp-server). The password is made there and shown once                                                                                             |
+| Ports         | The same page names 465 and 2525 for SSL and 587 for TLS. Observed on smtp-pulse.com: 465 is encrypted from the start, 587 and 2525 switch with STARTTLS. The certificate was valid. 465 and 2525 both work with our settings                             |
+| Sender        | An own domain. Addresses of free services such as Gmail are refused. The test plan replaces the sender and puts "For development purposes only" before each subject until a domain is verified                                                            |
+| Domain        | [SPF](https://sendpulse.com/knowledge-base/smtp/how-create-spf-record) and [DKIM](https://sendpulse.com/knowledge-base/smtp/how-can-you-configure-dkim-sendpulse-smtp) records are created under SMTP > Settings > Domain settings                        |
+| Approval      | Older accounts need a profile that a person reviews, usually within 24 hours                                                                                                                                                                              |
+| Free plan     | [12,000 emails a month](https://sendpulse.com/prices/smtp), [50 an hour and 400 a day](https://sendpulse.com/knowledge-base/smtp/limits), up to 1 MB each. The features page says there is no daily limit, so ask support                                 |
+| Paid          | From $15 for 10,000 emails, or $74.85 a month for 100,000                                                                                                                                                                                                 |
+| Too fast      | Code 451. The helper reports it as retryable                                                                                                                                                                                                              |
+| Link tracking | [On by default in new accounts](https://sendpulse.com/knowledge-base/smtp/track-statistics-smtp). Links in HTML then lead through a SendPulse address. Turn it off under SMTP > Settings > General, because our emails contain sign-in and password links |
+
+Not read: the pages about webhooks and bounce limits. The product does not record bounces or complaints. Check them in the SendPulse account. SendPulse becomes a processor of recipient addresses and contents, so the privacy text has to name it.

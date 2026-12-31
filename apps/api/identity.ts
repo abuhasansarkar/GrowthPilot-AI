@@ -32,10 +32,11 @@ export function visitor(req: Pick<Request, "headers" | "socket">) {
   );
 }
 const normal = (email: string) => email.trim().toLowerCase();
+export const listed = (emails = "", email: string) =>
+  emails.split(",").map(normal).includes(normal(email));
 export async function maySignUp(email: string) {
   if (local || process.env.SIGNUP_MODE === "open") return true;
-  const listed = (process.env.SIGNUP_EMAILS ?? "").split(",").map(normal);
-  if (listed.includes(normal(email))) return true;
+  if (listed(process.env.SIGNUP_EMAILS, email)) return true;
   const { rows } = await pool.query("SELECT invited($1) AS ok", [email]);
   return rows[0].ok === true;
 }

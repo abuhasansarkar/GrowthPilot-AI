@@ -235,7 +235,7 @@ GET and POST /v1/workspaces/:wid/client-pilot require a local demo owner. POST t
 
 ## Local release review
 
-[Operation inventory](qa/evidence/api.csv) covers 146 operations at 119 paths on 2026-12-31. Every one documents its successful answer: 143 a JSON body or a file, 3 a redirect. JSON request schemas use input validation contracts where available. The Studio image form accepts multipart image and rights. The five simulated channel families share a set of possible actions in Swagger. Only the matching channel action applies, and revoke routes require revoke. The sandbox billing event documents its envelope. Runtime validation, signing, role checks and revision rules still apply.
+[Operation inventory](qa/evidence/api.csv) covers 147 operations at 120 paths on 2026-12-31. Every one documents its successful answer: 144 a JSON body or a file, 3 a redirect. JSON request schemas use input validation contracts where available. The Studio image form accepts multipart image and rights. The five simulated channel families share a set of possible actions in Swagger. Only the matching channel action applies, and revoke routes require revoke. The sandbox billing event documents its envelope. Runtime validation, signing, role checks and revision rules still apply.
 
 GET /v1/workspaces/:wid/billing/automation-export returns automation.json to a local demo owner including during read-only expiry. The regular workspace download remains separate. This archive contains confirmed, non-withdrawn contacts, inbox content, workflow rules, CRM event status, email sequences, report settings and history. It excludes connection credentials, CRM endpoints, contact secrets and pilot notes. Treat user-authored content as private.
 
@@ -322,4 +322,38 @@ The app uses the same routes as the website. [Guide for the app](MOBILE.md) · [
 
 ## Workflow branches and mobile reliability
 
-The [operation index](evidence/Release-Review/api-index.md) lists all 146 routes, query names, response formats and optional replay support. The [release review](evidence/Release-Review/README.md) describes the separate checks for binary files and redirects.
+The [operation index](evidence/Release-Review/api-index.md) lists the 146 routes of that review with query names, response formats and optional replay support. `POST /v1/emails` came later. `pnpm api:export` writes a current index. The [release review](evidence/Release-Review/README.md) describes the separate checks for binary files and redirects.
+
+## Single emails
+
+`POST /v1/emails` sends one email to one person. The website reaches it at `/api/send-email`, an app with its token at `/v1/emails`. The email of the account must be listed in `EMAIL_API_USERS`. In local mode every signed-in account may send to a test address such as `ana@example.test`, which stays in Mailpit. Without `SMTP_LIVE=true` every address stays there.
+
+```ts
+const answer = await fetch("/api/send-email", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    "Idempotency-Key": crypto.randomUUID(),
+  },
+  body: JSON.stringify({
+    to: "ana@customer.com",
+    subject: "Your receipt",
+    html: "<p>Thank you for your order.</p>",
+    text: "Thank you for your order.",
+  }),
+});
+// 200 { "status": "sent", "id": "<…>", "live": true }
+```
+
+Send `html`, `text` or both, each up to 100,000 characters. The whole request may have 100 KB.
+
+| Status | Code               | Meaning                                                                                                    |
+| ------ | ------------------ | ---------------------------------------------------------------------------------------------------------- |
+| 200    |                    | The mail server accepted the email. That does not prove delivery. `live` is false for the local inbox      |
+| 400    | `invalid_fields`   | `field` and `fields` name what is missing or wrong                                                         |
+| 401    | `sign_in_required` | Nobody is signed in                                                                                        |
+| 403    | `forbidden`        | The account is not listed, or the request came from another website                                        |
+| 429    | `rate_limited`     | More than ten emails in a minute                                                                           |
+| 500    | `email_failed`     | The mail server failed. `message` names the cause. Repeat only when `retryable` is true, with the same key |
+
+Code on the server calls `sendEmail({ to, subject, html, text })` from packages/providers/mail.ts. It throws an `EmailError` with `code` and `retryable`.

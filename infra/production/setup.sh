@@ -24,10 +24,16 @@ SESSION_SECRET=$(hex)
 TOKEN_KEY=$(openssl rand -base64 32)
 BACKUP_KEY=$(hex)
 
-# Email. Your mail provider shows these. Use %40 for an @ inside the user name.
-# Example: smtps://USER:PASSWORD@smtp.provider.com:465
-SMTP_URL=
-MAIL_FROM="GrowthPilot <accounts@$domain>"
+# Email. SendPulse shows these under SMTP > Dashboard > Connection using server
+# settings. Any other SMTP provider works too. Keep the quotes around the password.
+SMTP_HOST=smtp-pulse.com
+SMTP_PORT=465
+SMTP_USER=
+SMTP_PASS=''
+SMTP_FROM="GrowthPilot <accounts@$domain>"
+# Emails of the accounts that may send through /api/send-email, separated by commas.
+# Not the API key of SendPulse. Empty means nobody.
+EMAIL_API_USERS=
 
 # Who may sign up: invite or open. With invite, list the first owners here.
 SIGNUP_MODE=invite

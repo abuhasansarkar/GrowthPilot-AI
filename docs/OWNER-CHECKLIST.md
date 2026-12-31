@@ -23,7 +23,15 @@
 - [ ] **ব্যবসার নাম, ঠিকানা ও মালিকের পরিচয়পত্র।** Meta, Google, LinkedIn ও Polar সবাই মিলিয়ে দেখে, তাই সব জায়গায় একই বানান দিন। Setting: `LEGAL_NAME`, `LEGAL_ADDRESS`।
 - [ ] **Domain।** `app.` অংশের A record server-এর IP-তে দিন। Setting: `DOMAIN`।
 - [ ] **Server।** Ubuntu 24.04, 2 CPU, 4 GB RAM, 60 GB disk, একটি স্থায়ী IPv4।
-- [ ] **Email পাঠানোর service।** যেকোনো SMTP provider। Domain-এ SPF, DKIM ও DMARC record লাগবে। Setting: `SMTP_URL`, `MAIL_FROM`।
+- [ ] **Email পাঠানো: SendPulse।** ধাপগুলো পরপর:
+  1. [sendpulse.com](https://sendpulse.com)-এ account খুলে SMTP চালু করুন। কোনো কোনো account মানুষ দেখে অনুমোদন দেয়, সাধারণত ২৪ ঘণ্টার মধ্যে।
+  2. SMTP > Settings > Domain settings-এ নিজের domain যোগ করুন। সেখানে দেখানো SPF ও DKIM record আপনার DNS-এ বসান, সাথে একটি DMARC record। Gmail ঠিকানা থেকে পাঠানো যায় না।
+  3. SMTP > Settings > General-এ "Enable Tracking" বন্ধ করুন, নইলে password reset-এর মতো link SendPulse-এর ঠিকানা ঘুরে যেতে পারে।
+  4. SMTP > Dashboard > Connection using server settings থেকে login নিন, password বানান। Password একবারই দেখায়।
+  5. Setting: `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`। নিজের computer-এ আসল email পরীক্ষা করতে `.env`-এ আরও লাগবে `SMTP_LIVE=true` আর `EMAIL_API_USERS`-এ আপনার account-এর email। তারপর app restart।
+
+  Free plan-এ ঘণ্টায় ৫০টি ও দিনে ৪০০টি email ([limit](https://sendpulse.com/knowledge-base/smtp/limits))। Customer বাড়লে paid plan লাগবে।
+
 - [ ] **Support ও সতর্কতার ঠিকানা।** Setting: `SUPPORT_EMAIL`, `ALERT_EMAIL`।
 - [ ] **Backup রাখার আলাদা জায়গা।** S3-compatible bucket, অন্য কোম্পানির হলে ভালো। Setting: `OFFSITE_BUCKET` ও বাকি `OFFSITE_*`।
 - [ ] **Password manager।** `.env.production`-এর একটি copy রাখুন। `BACKUP_KEY` হারালে কোনো backup খোলা যাবে না।

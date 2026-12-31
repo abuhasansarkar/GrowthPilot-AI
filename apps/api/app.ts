@@ -27,6 +27,7 @@ import { AppInfo } from "./app-info";
 import { Connect } from "./connect";
 import { Phone } from "./phone";
 import { Sessions } from "./sessions";
+import { Emails } from "./emails";
 import { Tools } from "./tools";
 import { pool } from "./identity";
 import {
@@ -119,6 +120,7 @@ class Api {
     Sessions,
     Phone,
     Connect,
+    Emails,
     Api,
     Accounts,
     Workspaces,

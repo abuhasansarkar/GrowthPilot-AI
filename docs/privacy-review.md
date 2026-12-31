@@ -18,7 +18,7 @@ This section replaces the statements above about deletion and retention. Qualifi
 - **Backups.** Encrypted copies stay three days on the server and 30 days outside it. A restore erases deleted workspaces again.
 - **Expired data.** Sessions go when they expire, and invitations seven days after they expire. Container logs are limited to 200 MB for each service.
 - **Error log.** It holds a code, the route, the type and the place. Database and provider messages are left out, because they can quote customer data.
-- **Processors to name in the privacy text.** Hosting, email and backup storage. Google and Meta only when a customer connects them.
+- **Processors to name in the privacy text.** Hosting, email (SendPulse is planned) and backup storage. Google and Meta only when a customer connects them.
 - **Open.** Processor agreements, the applicable law, a cookie statement if analytics are ever added, and approval of the Terms and Privacy drafts.
 
 ## Sales, strategy and client reports - 2026-12-30

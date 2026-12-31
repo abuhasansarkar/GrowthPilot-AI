@@ -107,6 +107,7 @@ it("documents every HTTP success with its actual status and media type", () => {
           : method === "post" &&
               ![
                 "/v1/billing/webhook",
+                "/v1/emails",
                 "/v1/events/{wid}",
                 "/v1/forms/{wid}/{key}",
                 "/v1/workspaces/{wid}/insights/demo",
@@ -141,7 +142,7 @@ it("documents every HTTP success with its actual status and media type", () => {
         });
     }
   }
-  expect(total).toBeGreaterThanOrEqual(146);
+  expect(total).toBeGreaterThanOrEqual(147);
   expect(gaps).toEqual([]);
 });
 it("documents successful private workflow, inbox, follow-up and CRM responses", () => {

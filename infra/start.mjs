@@ -5,6 +5,16 @@ import { createServer } from "node:net";
 const config = { ...parse(readFileSync(".env")), ...process.env };
 const dev = !process.argv.includes("--preview");
 const children = new Set();
+const mailKeys = [
+  "SMTP_URL",
+  "SMTP_HOST",
+  "SMTP_PORT",
+  "SMTP_USER",
+  "SMTP_PASS",
+  "SMTP_FROM",
+  "SMTP_LIVE",
+  "MAIL_FROM",
+];
 const googleKeys = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"];
 // The API signs in to these networks and the worker posts and renews access.
 const channelKeys = [
@@ -73,7 +83,7 @@ function launch(args, keys) {
     "GSC_TOKEN_KEY",
     "GSC_TEST_WORKSPACE",
     "TOKEN_KEY",
-    "SMTP_URL",
+    ...mailKeys,
     "BACKUP_KEY",
     "EXPO_ACCESS_TOKEN",
   ])
@@ -123,6 +133,7 @@ function startService(app) {
             "POLAR_SANDBOX",
             "SIGNUP_MODE",
             "SIGNUP_EMAILS",
+            "EMAIL_API_USERS",
             "SUPPORT_EMAIL",
             "TRUST_PROXY",
             "APP_SCHEME",
@@ -149,8 +160,7 @@ function startService(app) {
       "PUSH_LIVE",
       "EXPO_ACCESS_TOKEN",
       "TOKEN_KEY",
-      "SMTP_URL",
-      "MAIL_FROM",
+      ...mailKeys,
       "APP_URL",
       "API_URL",
       "CRM_TEST_SEND",

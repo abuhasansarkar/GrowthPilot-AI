@@ -233,3 +233,11 @@ Owner click path: sign in → Settings → Devices. Every browser and phone is l
 ## Workflow branches and mobile reliability
 
 The local [release review](evidence/Release-Review/README.md) covers value branches, device retries, mobile edits and the QA migration. Use `pnpm api:export` after rebuilding the API. The index also identifies bearer authentication and optional replay. The comparison log only counts JSON contracts. Media formats and redirects are checked by tests/app-api.test.ts and tests/live.test.ts.
+
+## Transactional email
+
+- tests/smtp.test.ts covers the settings, the checks before a start, refused messages, the kinds of failure, the switch for real email, the website route and the rule that keeps mail code out of the website. It needs no server.
+- tests/email.test.ts covers the endpoint with a real database and Mailpit: rights, missing fields, repeats, the limit, a server that is down and a server without encryption.
+- tests/email.spec.ts sends through `/api/send-email` of the running website.
+
+First test with SendPulse, after part ক of [the owner list](OWNER-CHECKLIST.md): sign in at the local website with an account from `EMAIL_API_USERS`, send to your own address and expect `"live": true`. Check sender, SPF and DKIM in the header of the received email.

@@ -1,4 +1,5 @@
 import { required, deploymentChecks } from "./environment";
+import { senderName, separateSmtp } from "./smtp";
 type Env = Record<string, string | undefined>;
 export type Checklist = { area: string; missing: string[]; verify: string };
 const placeholder =
@@ -37,7 +38,8 @@ export function launchChecklist(
     },
     "api",
   ).map((f) => (f.name === "APP_URL" ? "DOMAIN" : f.name));
-  const hosting = core.filter((k) => !["MAIL_FROM", "SMTP_URL"].includes(k));
+  const mail = /^(SMTP_|MAIL_FROM)/;
+  const hosting = core.filter((k) => !mail.test(k));
   if (value("APP_ENV") !== "production") hosting.push("APP_ENV");
   if (!present("DOMAIN") || !endpoint("https://" + value("DOMAIN"), ["https:"]))
     hosting.push("DOMAIN");
@@ -80,12 +82,15 @@ export function launchChecklist(
     hosting,
     "Check HTTPS, workspace isolation, backups and owner sign-in on staging.",
   );
-  const email = core.filter((k) => ["MAIL_FROM", "SMTP_URL"].includes(k));
-  const from =
-    value("MAIL_FROM").match(/<([^<>]+)>$/)?.[1] ?? value("MAIL_FROM");
-  if (!present("MAIL_FROM") || !address.test(from)) email.push("MAIL_FROM");
-  if (!present("SMTP_URL") || !endpoint(value("SMTP_URL"), ["smtp:", "smtps:"]))
-    email.push("SMTP_URL");
+  const email = core.filter((k) => mail.test(k)),
+    sender = senderName(env);
+  const from = value(sender).match(/<([^<>]+)>$/)?.[1] ?? value(sender);
+  if (!present(sender) || !address.test(from)) email.push(sender);
+  const [server, url] = separateSmtp(env)
+    ? ["SMTP_HOST", "smtps://" + value("SMTP_HOST")]
+    : ["SMTP_URL", value("SMTP_URL")];
+  if (!present(server!) || !endpoint(url!, ["smtp:", "smtps:"]))
+    email.push(server!);
   add(
     "Email",
     email,

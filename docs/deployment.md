@@ -29,23 +29,27 @@ sh infra/production/setup.sh app.example.com
 
 `.env.production` খুলে লিখুন। লেখা যাচাই করতে `deploy.sh` আগে নিজেই পরীক্ষা চালায়, আর কী বাকি তা নাম ধরে বলে।
 
-| Setting                                                                            | আবশ্যক | কী লিখবেন                                                           |
-| ---------------------------------------------------------------------------------- | ----- | ------------------------------------------------------------------- |
-| `SMTP_URL`                                                                         | হ্যাঁ   | `smtps://USER:PASSWORD@HOST:465`। User নামে `@` থাকলে `%40`         |
-| `MAIL_FROM`                                                                        | হ্যাঁ   | যে ঠিকানা provider-এ verify করেছেন                                  |
-| `SIGNUP_EMAILS`                                                                    | হ্যাঁ   | আপনার নিজের email। একাধিক হলে comma                                 |
-| `SUPPORT_EMAIL`                                                                    | উচিত  | Customer কোথায় লিখবে। Plan চাওয়ার button-ও এখানে লেখে               |
-| `LEGAL_NAME`, `LEGAL_ADDRESS`                                                      | উচিত  | Terms ও Privacy-তে কোম্পানির নাম ও ঠিকানা                            |
-| `LEGAL_REVIEWED`                                                                   | পরে   | আইনজীবী দেখার পর `true`। তার আগে পাতায় "Draft" লেখা থাকে            |
-| `ALERT_EMAIL` বা `ALERT_WEBHOOK_URL`                                               | উচিত  | সমস্যা হলে কাকে জানাবে                                               |
-| `OFFSITE_BUCKET` ও বাকি `OFFSITE_*`                                                | উচিত  | Backup-এর দ্বিতীয় copy                                               |
-| `LIVE_PUBLISH_ENABLED`                                                             | পরে   | সব পরীক্ষার পর `true`। তার আগে কিছুই publish হয় না                    |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                         | ইচ্ছা  | Google sign-in ও Search Console                                     |
-| `GSC_LIVE`                                                                         | পরে   | Google app verify করার পর `true`                                    |
-| `META_APP_ID`, `META_APP_SECRET`, `META_LIVE`                                      | পরে   | Meta app review পাসের পর                                            |
-| `INSTAGRAM_LIVE`, `LINKEDIN_*`, `GOOGLE_BUSINESS_LIVE`, `THREADS_*`, `PINTEREST_*` | পরে   | প্রতিটির অনুমোদনের পর। বিস্তারিত [মালিকের তালিকায়](OWNER-CHECKLIST.md) |
-| `CHANNEL_TEST_WORKSPACE`                                                           | ইচ্ছা  | অনুমোদনের আগে নিজের একটি workspace-এর ID                             |
-| `BILLING_LIVE`, `POLAR_*`                                                          | পরে   | Polar-এর review ও sandbox পরীক্ষার পর                                |
+| Setting                                                                            | আবশ্যক | কী লিখবেন                                                                                                 |
+| ---------------------------------------------------------------------------------- | ----- | --------------------------------------------------------------------------------------------------------- |
+| `SMTP_HOST`, `SMTP_PORT`                                                           | হ্যাঁ   | SendPulse-এর জন্য `smtp-pulse.com` ও `465` আগে থেকেই বসানো                                                 |
+| `SMTP_USER`, `SMTP_PASS`                                                           | হ্যাঁ   | SendPulse > SMTP > Dashboard > Connection using server settings। Password-এর দুই পাশের quote রেখে দিন      |
+| `SMTP_FROM`                                                                        | হ্যাঁ   | যে domain SendPulse-এ verify করেছেন, তার একটি ঠিকানা                                                      |
+| `EMAIL_API_USERS`                                                                  | ইচ্ছা  | যে account-গুলো `/api/send-email` দিয়ে পাঠাতে পারবে তাদের email। SendPulse-এর API key নয়। খালি মানে কেউ না |
+| `SIGNUP_EMAILS`                                                                    | হ্যাঁ   | আপনার নিজের email। একাধিক হলে comma                                                                       |
+| `SUPPORT_EMAIL`                                                                    | উচিত  | Customer কোথায় লিখবে। Plan চাওয়ার button-ও এখানে লেখে                                                     |
+| `LEGAL_NAME`, `LEGAL_ADDRESS`                                                      | উচিত  | Terms ও Privacy-তে কোম্পানির নাম ও ঠিকানা                                                                  |
+| `LEGAL_REVIEWED`                                                                   | পরে   | আইনজীবী দেখার পর `true`। তার আগে পাতায় "Draft" লেখা থাকে                                                  |
+| `ALERT_EMAIL` বা `ALERT_WEBHOOK_URL`                                               | উচিত  | সমস্যা হলে কাকে জানাবে                                                                                     |
+| `OFFSITE_BUCKET` ও বাকি `OFFSITE_*`                                                | উচিত  | Backup-এর দ্বিতীয় copy                                                                                     |
+| `LIVE_PUBLISH_ENABLED`                                                             | পরে   | সব পরীক্ষার পর `true`। তার আগে কিছুই publish হয় না                                                          |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                         | ইচ্ছা  | Google sign-in ও Search Console                                                                           |
+| `GSC_LIVE`                                                                         | পরে   | Google app verify করার পর `true`                                                                          |
+| `META_APP_ID`, `META_APP_SECRET`, `META_LIVE`                                      | পরে   | Meta app review পাসের পর                                                                                  |
+| `INSTAGRAM_LIVE`, `LINKEDIN_*`, `GOOGLE_BUSINESS_LIVE`, `THREADS_*`, `PINTEREST_*` | পরে   | প্রতিটির অনুমোদনের পর। বিস্তারিত [মালিকের তালিকায়](OWNER-CHECKLIST.md)                                       |
+| `CHANNEL_TEST_WORKSPACE`                                                           | ইচ্ছা  | অনুমোদনের আগে নিজের একটি workspace-এর ID                                                                   |
+| `BILLING_LIVE`, `POLAR_*`                                                          | পরে   | Polar-এর review ও sandbox পরীক্ষার পর                                                                      |
+
+পুরনো `.env.production`-এ `SMTP_URL` ও `MAIL_FROM` থাকলে সেগুলোও চলবে। দুটোই ভরা থাকলে `SMTP_URL` ব্যবহার হবে।
 
 Google ও Meta-তে এই ঠিকানাগুলো বসাবেন:
 

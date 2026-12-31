@@ -190,3 +190,9 @@ Local PASS on phase/ui-refresh, 2026-12-31. Every API operation documents its an
 ## Workflow branches and mobile reliability
 
 The [latest review](evidence/Release-Review/README.md) includes the local 0038 upgrade, API verification, session and role changes, value branches and brand fact edits from a phone client. See the [operation index](evidence/Release-Review/api-index.md).
+
+## Transactional email
+
+Local PASS on phase/ui-refresh, 2026-12-31. `sendEmail` and `/api/send-email` send HTML or text through SMTP, prepared for SendPulse. [Evidence](evidence/Email/README.md), [decision](adr/0044-transactional-email.md) and [API guide](api.md#single-emails). No migration.
+
+- **Live gate BLOCKED:** SendPulse accepted one real test email to the owner's own address. Arrival is not confirmed, and customers need a sender at a verified domain. The local settings still use a Gmail sender. The steps are in part ক of [the owner list](OWNER-CHECKLIST.md). Owner acceptance is open.

@@ -238,3 +238,10 @@ Added immediate workflow cancellation on opt-out and assignee access changes. Al
 ## Workflow branches and mobile reliability
 
 Added optional value branches for internal B2B and B2C tasks, role-aware replay of mobile writes, Brand Hub edits with revision checks and typed mobile methods for monthly sales and workflows. Applied migration 0038 to local QA after a backup. The release review adds real response checks for the simulated payment webhook, media, file downloads and redirects. [Evidence](evidence/Release-Review/README.md).
+
+## Transactional email, 2026-12-31
+
+- `sendEmail` sends HTML and text through any SMTP provider. SendPulse is prepared as the default. The account emails, notices and alerts use the same function.
+- Separate settings `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `SMTP_FROM`. `SMTP_URL` and `MAIL_FROM` still work.
+- `POST /v1/emails` and `/api/send-email` for listed accounts, with a limit and safe repeats. Real email from a developer's computer needs `SMTP_LIVE=true`.
+- A password is never sent over a connection without encryption. ESLint keeps mail and provider code out of the website. [Decision](adr/0044-transactional-email.md).

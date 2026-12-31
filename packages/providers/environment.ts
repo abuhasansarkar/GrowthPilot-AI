@@ -1,7 +1,10 @@
 import { brokenConnections } from "./connections";
+import { senderName, separateSmtp, validPort } from "./smtp";
 // Names what is missing before a server starts. It never prints a value.
 type Env = Record<string, string | undefined>;
 const placeholder = /change.?me|replace|example|your[-_]|<|>/i;
+// These can hold such signs or words in a correct value.
+const free = ["MAIL_FROM", "SMTP_FROM", "SMTP_PASS"];
 const key = (value: string) =>
   value.split(",").every((k) => Buffer.from(k.trim(), "base64").length === 32);
 export type Finding = { name: string; problem: string };
@@ -14,7 +17,7 @@ export function required(env: Env, service: "api" | "worker" | "monitor") {
   ) => {
     const value = env[name]?.trim();
     if (!value) found.push({ name, problem: "is missing" });
-    else if (placeholder.test(value) && name !== "MAIL_FROM")
+    else if (placeholder.test(value) && !free.includes(name))
       found.push({ name, problem: "still has a placeholder" });
     else if (!valid(value)) found.push({ name, problem });
   };
@@ -23,8 +26,18 @@ export function required(env: Env, service: "api" | "worker" | "monitor") {
   need("APP_URL", origin, "must be an https address without a path");
   need("DATABASE_URL", (v) => v.startsWith("postgresql://"), "is not valid");
   need("REDIS_URL", (v) => /^rediss?:\/\//.test(v), "is not valid");
-  need("SMTP_URL", (v) => /^smtps?:\/\//.test(v), "must start with smtp");
-  need("MAIL_FROM", (v) => /@[^\s@]+\.[^\s@]+/.test(v), "needs an address");
+  if (separateSmtp(env)) {
+    need(
+      "SMTP_HOST",
+      (v) => /^[a-z\d-]+(\.[a-z\d-]+)+$/i.test(v),
+      "is no host",
+    );
+    if (env.SMTP_PORT?.trim())
+      need("SMTP_PORT", (v) => validPort(Number(v)), "is no port number");
+    for (const name of ["SMTP_USER", "SMTP_PASS"]) need(name, () => true, "");
+  } else
+    need("SMTP_URL", (v) => /^smtps?:\/\//.test(v), "must start with smtp");
+  need(senderName(env), (v) => /@[^\s@]+\.[^\s@]+/.test(v), "needs an address");
   if (service === "monitor") return found;
   need("TOKEN_KEY", key, "must be a 32-byte key in base64");
   if (service === "api")
@@ -117,6 +130,20 @@ export function deploymentChecks(env: Env): Finding[] {
       requireFix("POLAR_SANDBOX", "is true, so nobody really pays");
   if (env.CHANNEL_TEST_WORKSPACE && !uuid.test(env.CHANNEL_TEST_WORKSPACE))
     requireFix("CHANNEL_TEST_WORKSPACE", "must be one workspace ID");
+  if (
+    env.EMAIL_API_USERS &&
+    !env.EMAIL_API_USERS.split(",").every((a) =>
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a.trim()),
+    )
+  )
+    requireFix("EMAIL_API_USERS", "lists emails of accounts, not a key");
+  // Such a sender is refused or replaced, and its mail lands in spam.
+  if (
+    /@(gmail|googlemail|yahoo|outlook|hotmail|live|icloud|proton(mail)?)\.[a-z.]+>?\s*$/i.test(
+      env[senderName(env)] ?? "",
+    )
+  )
+    requireFix(senderName(env), "needs an address of your own domain");
   if (env.OFFSITE_BUCKET) {
     for (const name of [
       "BACKUP_KEY",
