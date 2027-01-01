@@ -266,5 +266,5 @@ Local PASS on phase/ui-refresh, 2026-12-31. Solo and Agency can be sold by the m
 
 - 444 unit, 259 integration and 97 browser tests. 73 pages opened in three roles without an error.
 - The owner asked for it on the preview. Port 3100 runs commit 34c747b after 17 seconds of downtime. No migration was needed, the rows of all 99 tables were the same before and after, and the same 73 pages opened there without an error.
-- GitHub's check of commit 0c5e086 failed in one browser part. Scripts that load after the page had no nonce, which visitors could not notice. Fixed on 2027-01-02, see [the defect log](bugs.md). The preview does not have this fix yet.
+- GitHub's check of commit 0c5e086 failed in one browser part. Scripts that load after the page had no nonce, which visitors could not notice. Fixed on 2027-01-02, see [the defect log](bugs.md). All five checks passed for commit 082913f. At the owner's request port 3100 has run that commit since then, after 14 seconds of downtime. The rows of all 99 tables were the same before and after, and 73 pages opened there without an error.
 - **Open:** owner acceptance, real customer quotes or results, a decision about counting visits, and a look at the brand rules before a public launch. Nothing was deployed.
