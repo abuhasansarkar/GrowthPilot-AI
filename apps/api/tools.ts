@@ -217,6 +217,11 @@ export async function overviewOf(
           where: { workspace_id, state: "in_review", reviewer: seat },
         })
       : 0,
+    waiting: owner
+      ? await tx.quote_requests.count({
+          where: { workspace_id, state: "new" },
+        })
+      : null,
     last: published && {
       id: published.id,
       title: published.snapshot.item.title,

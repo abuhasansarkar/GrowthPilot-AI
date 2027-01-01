@@ -12,6 +12,7 @@ import {
   CalendarClock,
 } from "lucide-react";
 import { Conditions, Decision, RuleEditor, readConditions } from "./conditions";
+import { Waiting } from "./waiting";
 import { request } from "../../request";
 import { Button } from "../../../../../packages/ui/components/button";
 import type {
@@ -416,6 +417,13 @@ export function AutomationScreen({ wid }: { wid: string }) {
                   </select>
                 </label>
               </section>
+              <Waiting
+                key={JSON.stringify(data.waiting)}
+                data={data}
+                save={(rules) =>
+                  void act({ action: "waiting", rules }, "Saved.")
+                }
+              />
             </div>
           </div>
           <section className="card stack gp-rule-new" id="new-rule">

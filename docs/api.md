@@ -13,8 +13,9 @@ Unknown demo slugs and disabled demo endpoints return 404 at Nest. The proxy rej
 
 ## P01 access
 
-Better Auth is mounted at /api/auth. Allowed flows include sign-up/email, verify-email, sign-in/email, get-session, sign-out, request-password-reset, reset-password, revoke-other-sessions and two-factor enrollment, TOTP and recovery verification. Writes require the configured Origin and browser cookies. Mail is captured locally.
+Better Auth is mounted at /api/auth. Allowed flows include sign-up/email, verify-email, email-otp/verify-email, send-verification-email, sign-in/email, get-session, sign-out, request-password-reset, reset-password, revoke-other-sessions and two-factor enrollment, TOTP and recovery verification. Writes require the configured Origin and browser cookies. Mail is captured locally.
 
+- POST /api/auth/email-otp/verify-email confirms an address with `{ email, otp }`. The six digits work once, for 30 minutes, and stop after three wrong tries (403). POST /api/auth/send-verification-email with `{ email }` sends a new code. Its answer is the same for an unknown address. One account gets at most three of these emails a minute, six an hour and 15 a day. Reset emails count on their own, with three a minute and six an hour. The answer stays 200 when a limit is reached, and the last code or link still works. The other email-otp routes of the library answer 404. `mailIssue` in GET /api/auth/status is true while the mail server accepts nothing, also after a reset.
 - GET /v1/workspaces?q= returns the caller's memberships filtered by business name.
 - POST /v1/workspaces creates an owner membership and brand under the caller's payer organization. Requires verified email and either an account under 168 hours old or active MFA. GET /api/auth/status returns user.mfaReminder when the grace period has ended without enrollment.
 - GET /v1/workspaces/{id} returns a profile. Only owners receive the team and invitation lists.
@@ -34,7 +35,7 @@ All paths below use /v1/workspaces/{wid}. Authentication, membership and same-or
 | ------ | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GET    | /brand             | Site status, owner-only proof tokens, facts with original source and timestamp, ten recent runs with per-page reasons. No shared caching.                              |
 | POST   | /sites             | Previewed HTTPS url and locale (en-US or en-GB). Saves a challenge without crawling.                                                                                   |
-| POST   | /sites/{id}/verify | Check the exact plain text ownership file. Failure clears verification.                                                                                                |
+| POST   | /sites/{id}/verify | Check the exact plain text ownership file. A clear failure clears verification. A website that does not answer keeps it (400).                                         |
 | POST   | /scans             | siteId and consent set to true. Returns 202 with runId and statusUrl. Poll /brand. Active duplicate returns 409.                                                       |
 | POST   | /brand/manual      | Send field, value and source, or filename and text for a UTF-8 .txt import.                                                                                            |
 | PATCH  | /facts/{id}        | Quoted revision in If-Match. Actions are edit with value, approve, lock, unlock, reject and restore. A stale revision returns 412. Locked facts reject edits with 409. |
@@ -51,11 +52,11 @@ Owner/editor GET /v1/workspaces/:wid/campaigns returns workspace briefs, typed d
 
 ## Content Studio
 
-Under /v1/workspaces/:wid/campaigns/:cid/studio, authenticated owner/editor GET returns the campaign and revision history. POST {revision,campaignRevision} generates a pack. Include snapshot for edits or restore. Invalid input returns 400, inaccessible campaign 404, stale write or missing source evidence 409. POST /assets accepts multipart image and rights=true. POST /render accepts photo and optional logo IDs, color, layout, alt, x, y and zoom. Returns private PNG bytes. GET /demo/source and /demo/cta return local fixture text with demo mode enabled.
+Under /v1/workspaces/:wid/campaigns/:cid/studio, authenticated owner/editor GET returns the campaign and revision history. POST {revision,campaignRevision} generates a pack. Include snapshot for edits or restore. Invalid input returns 400, inaccessible campaign 404, stale write or missing source evidence 409. POST /assets accepts multipart image and rights=true. POST /render accepts photo and optional logo IDs, color, layout, alt, x, y and zoom. Returns private PNG bytes. Both answer 503 with `retryable` when the picture storage does not answer, and nothing is saved. GET /demo/source and /demo/cta return local fixture text with demo mode enabled.
 
 ## Reviews
 
-GET /v1/workspaces/:wid/reviews lists permitted rows, role and connection options. GET /:rid/image beneath this route renders the authorized attachment privately. POST /connect checks a session-only Application Password or local simulation. POST /submit binds campaign, revision, slot, optional reviewer membership and destination. POST to the collection requires id, version and action. Supported actions are comment, resolve, changes_requested, approve, reject, revoke, draft and publish. A parent identifies the thread. Only assigned owner/reviewer can decide. Owner controls delivery. Refresh after every action and inspect delivery.status even after HTTP success. Conflicts return 409 or a stored conflict outcome.
+GET /v1/workspaces/:wid/reviews lists permitted rows, role and connection options. GET /:rid/image beneath this route renders the authorized attachment privately. POST /connect checks a session-only Application Password or local simulation. POST /submit binds campaign, revision, slot, optional reviewer membership and destination. POST to the collection requires id, version and action. Supported actions are comment, resolve, changes_requested, approve, reject, revoke, draft and publish. A parent identifies the thread. `text` with changes_requested or reject is stored as a comment next to the decision, and `parent` makes it a reply to an open one (409 for a closed one). Without `text` only the decision is stored. Send no `text` with approve. Only assigned owner/reviewer can decide. Owner controls delivery. Refresh after every action and inspect delivery.status even after HTTP success. Conflicts return 409 or a stored conflict outcome.
 
 ## Facebook Page connections
 
@@ -235,7 +236,7 @@ GET and POST /v1/workspaces/:wid/client-pilot require a local demo owner. POST t
 
 ## Local release review
 
-[Operation inventory](qa/evidence/api.csv) covers 146 operations at 119 paths on 2026-12-31. Every one documents its successful answer: 143 a JSON body or a file, 3 a redirect. JSON request schemas use input validation contracts where available. The Studio image form accepts multipart image and rights. The five simulated channel families share a set of possible actions in Swagger. Only the matching channel action applies, and revoke routes require revoke. The sandbox billing event documents its envelope. Runtime validation, signing, role checks and revision rules still apply.
+[Operation inventory](qa/evidence/api.csv) covers 149 operations at 122 paths on 2026-12-31. Every one documents its successful answer: 146 a JSON body or a file, 3 a redirect. JSON request schemas use input validation contracts where available. The Studio image form accepts multipart image and rights. The five simulated channel families share a set of possible actions in Swagger. Only the matching channel action applies, and revoke routes require revoke. The sandbox billing event documents its envelope. Runtime validation, signing, role checks and revision rules still apply.
 
 GET /v1/workspaces/:wid/billing/automation-export returns automation.json to a local demo owner including during read-only expiry. The regular workspace download remains separate. This archive contains confirmed, non-withdrawn contacts, inbox content, workflow rules, CRM event status, email sequences, report settings and history. It excludes connection credentials, CRM endpoints, contact secrets and pilot notes. Treat user-authored content as private.
 
@@ -278,11 +279,13 @@ Owner routes. All of them need a signed-in owner.
 - POST /v1/channels/:wid/:network takes action select, check or disconnect with the current revision.
 - POST /v1/workspaces/:wid/reviews/website/connect takes platform, site and login. The WordPress route /connect stays.
 - POST /v1/workspaces/:wid/reviews/channel/verify reads a sent post again and never sends one.
-- POST /v1/workspaces/:wid/billing/checkout and /billing/portal return an address at Polar. They answer 404 while BILLING_LIVE is off.
+- POST /v1/workspaces/:wid/billing/checkout takes plan, and today to skip the rest of the trial. It returns an address at Stripe or Polar. /billing/portal returns the page where the customer changes or cancels the plan. Both answer 404 while BILLING_LIVE is off and 409 with a reason when a subscription is already running or the service does not answer.
+- POST /v1/workspaces/:wid/billing/start ends the trial of a chosen plan and takes the first payment. A refused card answers 409 and the trial goes on.
+- GET /v1/workspaces/:wid/billing also returns linked (a subscription runs at the payment service), partner (its name) and test (only test cards work). During a trial with a chosen plan subscribed is true and state.next names the plan.
 
 Public routes.
 
-- POST /v1/billing/webhook accepts signed messages of Polar only.
+- POST /v1/billing/stripe accepts signed messages of Stripe, POST /v1/billing/webhook those of Polar. Only the address of the chosen service answers, the other one returns 404.
 - POST /v1/forms/:wid/:key counts a form as a lead. A repeat of the same message answers "duplicate". The limit is 300 requests a minute for each workspace.
 - GET /v1/media/:token/image.jpg serves one approved image for 45 minutes.
 
@@ -314,7 +317,7 @@ The app uses the same routes as the website. [Guide for the app](MOBILE.md) · [
 | GET /v1/workspaces/:wid/reviews/:rid/image | `?width=320`, 640 or 1080 returns a smaller JPEG                                               |
 | POST /v1/connect                           | The app collects the result of a provider sign-in with the ticket from the link                |
 
-**Errors.** Every refusal has `statusCode`, `code`, `retryable` and `message`. Codes: sign_in_required, mfa_required, plan_ended, forbidden, not_found, conflict, in_progress, already_done, idempotency_mismatch, invalid_idempotency_key, invalid_fields with `field` and `fields`, invalid_request, too_large, rate_limited with Retry-After, unavailable and server_error with `trace`.
+**Errors.** Every refusal has `statusCode`, `code`, `retryable` and `message`. Codes: sign_in_required, mfa_required, plan_ended, forbidden, not_found, conflict, in_progress, already_done, idempotency_mismatch, invalid_idempotency_key, invalid_fields with `field` and `fields`, invalid_request, too_large (more than 1 MB of JSON), rate_limited with Retry-After, unavailable and server_error with `trace`.
 
 **Brand updates.** PATCH /v1/workspaces/:wid/facts/:id requires the current revision in If-Match, including double quotes. A stale value returns 412 with `precondition_failed`. Reload the latest fact before offering the action again. An updated revision needs a new replay key.
 
@@ -322,4 +325,54 @@ The app uses the same routes as the website. [Guide for the app](MOBILE.md) · [
 
 ## Workflow branches and mobile reliability
 
-The [operation index](evidence/Release-Review/api-index.md) lists all 146 routes, query names, response formats and optional replay support. The [release review](evidence/Release-Review/README.md) describes the separate checks for binary files and redirects.
+The [operation index](evidence/Release-Review/api-index.md) lists the 146 routes of that review with query names, response formats and optional replay support. `POST /v1/emails` came later. `pnpm api:export` writes a current index. The [release review](evidence/Release-Review/README.md) describes the separate checks for binary files and redirects.
+
+## Single emails
+
+`POST /v1/emails` sends one email to one person. The website reaches it at `/api/send-email`, an app with its token at `/v1/emails`. The email of the account must be listed in `EMAIL_API_USERS`. In local mode every signed-in account may send to a test address such as `ana@example.test`, which stays in Mailpit. Without `SMTP_LIVE=true` every address stays there.
+
+```ts
+const answer = await fetch("/api/send-email", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    "Idempotency-Key": crypto.randomUUID(),
+  },
+  body: JSON.stringify({
+    to: "ana@customer.com",
+    subject: "Your receipt",
+    html: "<p>Thank you for your order.</p>",
+    text: "Thank you for your order.",
+  }),
+});
+// 200 { "status": "sent", "id": "<…>", "live": true }
+```
+
+Send `html`, `text` or both, each up to 100,000 characters. The whole request may have 1 MB.
+
+| Status | Code               | Meaning                                                                                                    |
+| ------ | ------------------ | ---------------------------------------------------------------------------------------------------------- |
+| 200    |                    | The mail server accepted the email. That does not prove delivery. `live` is false for the local inbox      |
+| 400    | `invalid_fields`   | `field` and `fields` name what is missing or wrong                                                         |
+| 401    | `sign_in_required` | Nobody is signed in                                                                                        |
+| 403    | `forbidden`        | The account is not listed, or the request came from another website                                        |
+| 429    | `rate_limited`     | More than ten emails in a minute                                                                           |
+| 500    | `email_failed`     | The mail server failed. `message` names the cause. Repeat only when `retryable` is true, with the same key |
+
+Code on the server calls `sendEmail({ to, subject, html, text })` from packages/providers/mail.ts. It throws an `EmailError` with `code` and `retryable`.
+
+## Quote requests, reviews and customer emails
+
+Owner routes, unless another role is named. Contracts are in packages/contracts: leads.ts, customer-sources.ts, reputation.ts, google-profile.ts, photo-post.ts, report-mail.ts and customer-mail.ts.
+
+- GET and POST /v1/workspaces/:wid/leads read and change quote requests, the form and calls that were added by hand. GET /leads/:id/photo returns one photo. GET /leads/sources takes month and returns where customers came from.
+- GET and POST /v1/workspaces/:wid/reputation hold the review link, the message and who was asked.
+- GET and POST /v1/workspaces/:wid/google read the reviews and details of the connected profile, and send or remove an answer. GET /google/month takes month. The limit is 20 requests a minute for each workspace.
+- GET and POST /v1/workspaces/:wid/photo-posts turn one or two photos into drafts. Editors may use it too.
+- GET and POST /v1/workspaces/:wid/client-reports/weekly hold the weekly email to the client.
+- GET and POST /v1/workspaces/:wid/customer-mail hold the sender, the consents and the letters.
+
+Public routes.
+
+- GET and POST /v1/quote/:key show one form and take a request. A repeated request is stored once.
+- POST /v1/stop-emails takes workspace, kind, id and token from a stop link. It answers the same way when it is pressed again.

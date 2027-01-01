@@ -31,6 +31,19 @@ test("Instagram demo binds the approved photo to its account and verifies one re
     await expect(p.getByText("Saved version 1")).toBeVisible();
     await p.getByText("Graphics & image rights").click();
     await p.getByLabel(/I have rights/).check();
+    // A storage that is away is not the fault of the picture.
+    const away = "The picture storage did not answer. Try again in a moment.";
+    await p.route(
+      "**/studio/assets",
+      (route) => route.fulfill({ status: 503, json: { message: away } }),
+      { times: 1 },
+    );
+    await p.getByLabel("Upload photo").setInputFiles({
+      name: "photo.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("picture"),
+    });
+    await expect(p.getByText(away)).toBeVisible();
     await p.getByLabel("Upload photo").setInputFiles({
       name: "photo.png",
       mimeType: "image/png",
@@ -40,6 +53,7 @@ test("Instagram demo binds the approved photo to its account and verifies one re
         .png()
         .toBuffer(),
     });
+    await expect(p.getByText(away)).toHaveCount(0);
     await p.getByLabel("Image alt text").fill("Blue sample");
     await button(p, "Square").click();
     await expect

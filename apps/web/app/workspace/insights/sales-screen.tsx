@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, Plus, Download } from "lucide-react";
 import { Button } from "../../../../../packages/ui/components/button";
 import { wall } from "../../../../../packages/contracts/calendar";
+import { dial } from "../../../../../packages/contracts/leads";
 import {
   readNumber,
   period,
@@ -143,6 +144,7 @@ function Workspace({ wid, today }: { wid: string; today: string }) {
       [
         c.name,
         c.email,
+        c.phone,
         c.decision,
         ...report.sales
           .filter((s) => s.customer === c.id)
@@ -184,6 +186,7 @@ function Workspace({ wid, today }: { wid: string; today: string }) {
       name: get("name"),
       decision: get("decision"),
       email: get("email") || null,
+      phone: get("phone") || null,
       due: get("due") || null,
       blocked:
         get("blocked") === "on" || !!(formMode === "edit" && customer?.blocked),
@@ -253,6 +256,8 @@ function Workspace({ wid, today }: { wid: string; today: string }) {
                         currency: "USD",
                       };
       const checked = command.safeParse(raw);
+      if (!checked.success && checked.error.issues[0]?.path[0] === "phone")
+        throw Error("Check the phone number. Include the area code.");
       if (!checked.success)
         throw Error(
           "Check the " +
@@ -357,6 +362,17 @@ function Workspace({ wid, today }: { wid: string; today: string }) {
                   readOnly={formMode === "edit" && !!customer?.email}
                   defaultValue={
                     formMode === "edit" ? (customer?.email ?? "") : ""
+                  }
+                />
+              </label>
+              <label>
+                Phone
+                <input
+                  type="tel"
+                  name="phone"
+                  maxLength={40}
+                  defaultValue={
+                    formMode === "edit" ? (customer?.phone ?? "") : ""
                   }
                 />
               </label>
@@ -785,6 +801,13 @@ function Workspace({ wid, today }: { wid: string; today: string }) {
                     <p>Decision makers · {customer.decision}</p>
                   )}
                   {customer.email && <p>{customer.email}</p>}
+                  {customer.phone && (
+                    <p>
+                      <a className="link" href={"tel:" + dial(customer.phone)}>
+                        {customer.phone}
+                      </a>
+                    </p>
+                  )}
                   <p className="hint">
                     {customer.blocked
                       ? "Do not contact"

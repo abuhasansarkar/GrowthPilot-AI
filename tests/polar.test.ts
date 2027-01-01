@@ -107,7 +107,7 @@ it("follows a subscription from its first payment to its end", () => {
       sub({ product_id: "agency-id", modified_at: iso(start + 1000) }),
       start + 1000,
     ),
-    first.polar,
+    first.link,
   )!;
   expect(upgrade.state).toMatchObject({
     plan: "agency",
@@ -119,7 +119,7 @@ it("follows a subscription from its first payment to its end", () => {
     go(
       upgrade.state,
       event("subscription.updated", sub(), start),
-      upgrade.polar,
+      upgrade.link,
     ),
   ).toBeNull();
   const end = start + 31 * dayMs;
@@ -130,7 +130,7 @@ it("follows a subscription from its first payment to its end", () => {
       sub({ cancel_at_period_end: true, product_id: "agency-id" }),
       start + 2000,
     ),
-    upgrade.polar,
+    upgrade.link,
   )!;
   expect(cancelled.state).toMatchObject({ status: "cancelled", end });
   expect(expired(cancelled.state, end - 1)).toBe(false);
@@ -142,7 +142,7 @@ it("follows a subscription from its first payment to its end", () => {
   const unpaid = go(
     first.state,
     event("subscription.past_due", sub({ ...next, status: "past_due" }), end),
-    first.polar,
+    first.link,
   )!;
   expect(unpaid.state).toMatchObject({ status: "grace", end: end + 3 * dayMs });
   const revoked = go(
@@ -152,7 +152,7 @@ it("follows a subscription from its first payment to its end", () => {
       sub({ ...next, status: "canceled", ended_at: iso(end + dayMs) }),
       end + dayMs,
     ),
-    unpaid.polar,
+    unpaid.link,
   )!;
   expect(expired(revoked.state, end + dayMs)).toBe(true);
   const renewed = go(
@@ -165,7 +165,7 @@ it("follows a subscription from its first payment to its end", () => {
       }),
       end,
     ),
-    first.polar,
+    first.link,
   )!;
   expect(renewed.state.cycle).not.toBe(first.state.cycle);
   expect(renewed.invoice!.description).toBe("solo renew");
@@ -182,7 +182,7 @@ it("closes a refunded period until the next payment", () => {
     first.state,
     event("order.refunded", paid(sub(), { refunded_amount: 4900 }), start + 5),
     "b",
-    first.polar,
+    first.link,
     env,
   )!;
   expect(refund.state.status).toBe("refunded");
@@ -192,7 +192,7 @@ it("closes a refunded period until the next payment", () => {
       refund.state,
       event("subscription.updated", sub(), start + 10),
       "c",
-      refund.polar,
+      refund.link,
       env,
     ),
   ).toBeNull();
@@ -200,7 +200,7 @@ it("closes a refunded period until the next payment", () => {
     first.state,
     event("order.refunded", paid(sub(), { refunded_amount: 100 }), start + 5),
     "d",
-    first.polar,
+    first.link,
     env,
   )!;
   expect(part.state.status).toBe("active");
@@ -224,7 +224,7 @@ it("keeps the paid month when an older invoice is refunded", () => {
     paid(second, { refunded_amount: 4900 }),
     month + 5,
   );
-  const after = settle(renewed.state, old, "b", renewed.polar, env)!;
+  const after = settle(renewed.state, old, "b", renewed.link, env)!;
   expect(after.state).toMatchObject({
     status: "active",
     end: month + 28 * dayMs,
@@ -235,7 +235,7 @@ it("keeps the paid month when an older invoice is refunded", () => {
     { ...renewed.state, status: "refunded" },
     old,
     "c",
-    renewed.polar,
+    renewed.link,
     env,
   )!;
   expect(closed.state.status).toBe("refunded");

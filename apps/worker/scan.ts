@@ -6,6 +6,7 @@ import { auditSeo } from "../../packages/providers/seo";
 import type { Report } from "../../packages/contracts/seo";
 import { crawl } from "../../packages/providers/crawl";
 import {
+  NoAnswer,
   reason,
   verifyOwner,
   validateUrl,
@@ -110,7 +111,15 @@ export async function processScan(input: unknown) {
         });
         return;
       }
-      const seo = auditSeo(results, current.seo as Report | null);
+      const business = await tx.workspace.findUnique({
+        where: { id: workspace_id },
+        select: { city: true },
+      });
+      const seo = auditSeo(
+        results,
+        current.seo as Report | null,
+        business?.city,
+      );
       await tx.sites.update({
         where: { id: site.id, workspace_id, seo_version: current.seo_version },
         data: { seo, seo_version: { increment: 1 } },
@@ -132,7 +141,8 @@ export async function processScan(input: unknown) {
   } catch (error) {
     const message = reason(error);
     await transaction(actor, workspace_id, async (tx) => {
-      if (!verified)
+      // An outage ends this scan only. The proof itself was not refuted.
+      if (!verified && !(error instanceof NoAnswer))
         await tx.sites.updateMany({
           where: { workspace_id, id: site.id, revision: site.revision },
           data: { verified_at: null, reason: message, ...changed() },

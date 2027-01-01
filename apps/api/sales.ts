@@ -210,6 +210,7 @@ async function save(
         name: "Removed profile",
         decision: "",
         email: null,
+        phone: null,
         due: null,
         blocked: true,
         erased: true,
@@ -259,6 +260,8 @@ async function save(
   const fields = {
     name,
     email,
+    // Older phone apps send no number. Theirs stays as it is.
+    ...(input.phone === undefined ? {} : { phone: input.phone }),
     decision,
     due: blocked ? null : input.due,
     blocked,

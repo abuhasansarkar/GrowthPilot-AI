@@ -42,6 +42,7 @@ export const overview = obj({
   credits: obj({ used: z.number(), limit: z.number(), plan: text }).nullable(),
   leads: count.nullable(),
   awaiting: count,
+  waiting: count.nullable(),
   last: obj({ id, title: text, channel: text, at: text }).nullable(),
   issues: z.array(obj({ text, href: text })),
   channels: z.array(

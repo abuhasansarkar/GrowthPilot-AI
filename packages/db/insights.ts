@@ -53,6 +53,8 @@ export async function ingest(
   event: SiteEvent,
   simulated: boolean,
   now = Date.now(),
+  // Our own form names the post itself, so no earlier click is needed.
+  direct?: string,
 ) {
   const digest = sha(JSON.stringify(event));
   const known = await tx.conversion_events.findUnique({
@@ -90,7 +92,8 @@ export async function ingest(
             },
           })
         )?.id ?? null;
-  } else if (!event.consent) reason = "no_consent";
+  } else if (direct) link_id = direct;
+  else if (!event.consent) reason = "no_consent";
   else {
     const clicks = visitor
       ? await tx.conversion_events.findMany({

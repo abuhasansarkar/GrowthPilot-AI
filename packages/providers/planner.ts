@@ -12,6 +12,7 @@ import {
   type Source,
 } from "../contracts/planner";
 import { brand } from "../contracts/access";
+import { model, modelCost, reasoning } from "./model";
 function requireInput(ok: unknown, message: string): asserts ok {
   if (!ok) throw new Correction(message);
 }
@@ -210,7 +211,8 @@ export async function openaiIntent(command: string, key: string) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "gpt-4.1-mini",
+        model,
+        reasoning,
         store: false,
         max_output_tokens: 400,
         instructions:
@@ -231,7 +233,7 @@ export async function openaiIntent(command: string, key: string) {
     const data = await r.json();
     const { input_tokens, output_tokens } = data.usage;
     tokens += input_tokens + output_tokens;
-    cost += (input_tokens * 0.4 + output_tokens * 1.6) / 1e6;
+    cost += modelCost(input_tokens, output_tokens);
     return (
       data.output?.find((x: { type: string }) => x.type === "message")
         ?.content?.[0]?.text ?? ""

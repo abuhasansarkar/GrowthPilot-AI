@@ -1,8 +1,13 @@
 import type { Prisma } from "@prisma/client";
 import { conditionsOf, evaluateRule } from "../../packages/db/rule-conditions";
 import { briefingTask } from "./briefing";
+import { clientReportTask } from "./client-reports";
 import { journeyTask } from "./journeys";
+import { askTask, leadTask } from "./leads";
 import { reportTask } from "./weekly-reports";
+import { newsTask } from "./customer-mail";
+import { googleTask } from "./google";
+import { waitingTask } from "./waiting";
 import { crmTask } from "./crm";
 import { followup } from "./followups";
 import { expo, pushTask } from "./push";
@@ -22,6 +27,8 @@ import { siteTarget } from "../../packages/db/wordpress";
 import {
   defaults,
   emailAt,
+  quietUntil,
+  urgentNotices,
   nextWeekly,
   draftWindow,
   noticeText,
@@ -35,7 +42,7 @@ import {
 } from "../../packages/contracts/planner";
 import type { Review } from "../../packages/contracts/review";
 import { generate, validatePack } from "../../packages/contracts/studio";
-import { sendMail } from "../../packages/providers/mail";
+import { sendEmail, sendMail } from "../../packages/providers/mail";
 import { compile } from "../../packages/providers/planner";
 type Tx = Prisma.TransactionClient;
 export type { Task };
@@ -65,9 +72,15 @@ async function notify(t: Task, mail: typeof sendMail, now: number) {
       where: { workspace_id, user_id, user: { emailVerified: true } },
       include: { user: true, workspaces: true },
     });
-    const rows = seat
+    const unsent = {
+      workspace_id,
+      user_id,
+      emailed_at: null,
+      read_at: null,
+    };
+    const waiting = seat
       ? await tx.notices.findMany({
-          where: { workspace_id, user_id, emailed_at: null, read_at: null },
+          where: unsent,
           orderBy: { created_at: "asc" },
           take: 50,
         })
@@ -75,7 +88,25 @@ async function notify(t: Task, mail: typeof sendMail, now: number) {
     const prefs = ((await tx.notification_preferences.findUnique({
       where: { workspace_id_user_id: { workspace_id, user_id } },
     })) ?? defaults(seat?.workspaces.timezone ?? "UTC")) as Preferences;
-    const due = rows[0] && emailAt(prefs, rows[0].created_at.getTime(), now);
+    // A customer who waits for a quote does not wait for the daily email.
+    const hurry =
+      seat && prefs.mode === "daily"
+        ? await tx.notices.findMany({
+            where: { ...unsent, kind: { in: urgentNotices } },
+            orderBy: { created_at: "asc" },
+            take: 50,
+          })
+        : [];
+    const soon = !!hurry.length && quietUntil(prefs, now) <= now;
+    const rows = soon ? hurry : waiting;
+    const first = rows[0]?.created_at.getTime();
+    const due = !first
+      ? undefined
+      : soon
+        ? now
+        : hurry.length
+          ? Math.min(emailAt(prefs, first, now)!, quietUntil(prefs, now))
+          : emailAt(prefs, first, now);
     if (!seat || !due) {
       await done(tx, t);
       return;
@@ -89,9 +120,15 @@ async function notify(t: Task, mail: typeof sendMail, now: number) {
       where: { id: { in: ids } },
       data: { emailed_at: new Date() },
     });
-    if (rows.length === 50) await later(tx, t, now);
+    if (rows.length === 50 || waiting.length > rows.length)
+      await later(tx, t, now);
     else await done(tx, t);
-    const path = seat.role === "reviewer" ? "portal" : "reviews";
+    const path =
+      seat.role === "reviewer"
+        ? "portal"
+        : rows.every((r) => urgentNotices.includes(r.kind))
+          ? "leads"
+          : "reviews";
     return {
       ids,
       to: seat.user.email,
@@ -415,9 +452,16 @@ export async function processTask(
   mail = sendMail,
   now = Date.now(),
   phones = expo,
+  letters = sendEmail,
 ) {
   if (t.kind === "journey") await journeyTask(t, now);
   else if (t.kind === "briefing") await briefingTask(t, now);
+  else if (t.kind === "lead") await leadTask(t, now);
+  else if (t.kind === "ask") await askTask(t);
+  else if (t.kind === "waiting") await waitingTask(t, now);
+  else if (t.kind === "google") await googleTask(t, now);
+  else if (t.kind === "news") await newsTask(t, now, letters);
+  else if (t.kind === "client_report") await clientReportTask(t, now, letters);
   else if (t.kind === "report") await reportTask(t, now);
   else if (t.kind === "crm") await crmTask(t);
   else if (t.kind === "followup") await followup(t, mail, now);

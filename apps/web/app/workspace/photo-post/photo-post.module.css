@@ -1,0 +1,149 @@
+.photos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.slot {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 14px;
+}
+.slot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.slot button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: #fff;
+  background: #0d2b2fcc;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.slot label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 4px;
+  height: 100%;
+  padding: 10px;
+  text-align: center;
+  cursor: pointer;
+  background: var(--soft);
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 14px;
+}
+.slot label:hover {
+  border-color: var(--brand);
+}
+.slot label:focus-within {
+  outline: 3px solid #1d7fb0;
+  outline-offset: 2px;
+}
+.slot label svg {
+  width: 26px;
+  height: 26px;
+  color: var(--brand);
+}
+.slot small {
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+.slot input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+.ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ideas button {
+  min-height: 36px;
+  padding: 6px 13px;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  border-radius: 18px;
+  cursor: pointer;
+}
+.ideas button:hover {
+  border-color: var(--brand);
+}
+.ideas button[aria-pressed="true"] {
+  color: var(--mint-ink);
+  background: var(--mint);
+  border-color: var(--brand);
+}
+.channels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px 14px;
+}
+.channels legend {
+  margin-bottom: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.channels label {
+  align-items: center !important;
+}
+/* The same shape as the finished picture, so the crop is no surprise. */
+.picture {
+  display: flex;
+  gap: 2px;
+  aspect-ratio: 1080 / 972;
+  overflow: hidden;
+  background: var(--soft);
+  border-radius: 12px;
+}
+.picture figure {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.picture figcaption {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  background: #0d2b2fd1;
+  border-radius: 7px;
+}
+.picture p {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+  width: 100%;
+}
+.words {
+  white-space: pre-line;
+  color: var(--ink) !important;
+}
+.slotline small {
+  margin-left: auto;
+}

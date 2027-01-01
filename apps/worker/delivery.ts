@@ -15,6 +15,8 @@ import {
   prepareChannel,
   reconnectText,
 } from "../../packages/db/channels";
+import { draw, drawForPost } from "../../packages/db/pictures";
+import { photo } from "../../packages/providers/photo";
 import { asPage } from "../../packages/contracts/channels";
 import { backoff, maxAttempts } from "../../packages/contracts/calendar";
 import { dropSite, reconnect, siteCms } from "../../packages/db/wordpress";
@@ -229,9 +231,15 @@ export async function send(ready: Ready): Promise<Delivery> {
       300,
     );
   if (ready.kind === "channel") {
-    const { channel, posting } = ready;
+    const { channel, posting, art, url } = ready;
+    const picture =
+      art &&
+      (await drawForPost(async () => ({
+        ...(await photo(posting.item, await draw(art))),
+        url,
+      })));
     const at = new Date().toISOString();
-    const sent = await channels[channel.network].post(posting);
+    const sent = await channels[channel.network].post({ ...posting, picture });
     return {
       status: "published",
       receipt: {
@@ -245,11 +253,14 @@ export async function send(ready: Ready): Promise<Delivery> {
       },
     };
   }
-  if (ready.kind === "facebook")
+  if (ready.kind === "facebook") {
+    const { account, facebook, item, art } = ready;
+    const png = art && (await drawForPost(() => draw(art)));
     return {
       status: "published",
-      receipt: await post(ready.account, ready.facebook, ready.item, ready.png),
+      receipt: await post(account, facebook, item, png),
     };
+  }
   const { target, item, remote, cms } = ready;
   return {
     status: "published",

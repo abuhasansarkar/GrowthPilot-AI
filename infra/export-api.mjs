@@ -94,7 +94,7 @@ for (const [path, verbs] of Object.entries(spec.paths).sort(([a], [b]) =>
     }
   }
 }
-assert.ok(operations.size >= 146);
+assert.ok(operations.size >= 147);
 const summary = [
   "# GrowthPilot response index",
   "",

@@ -238,3 +238,78 @@ Added immediate workflow cancellation on opt-out and assignee access changes. Al
 ## Workflow branches and mobile reliability
 
 Added optional value branches for internal B2B and B2C tasks, role-aware replay of mobile writes, Brand Hub edits with revision checks and typed mobile methods for monthly sales and workflows. Applied migration 0038 to local QA after a backup. The release review adds real response checks for the simulated payment webhook, media, file downloads and redirects. [Evidence](evidence/Release-Review/README.md).
+
+## Transactional email, 2026-12-31
+
+- `sendEmail` sends HTML and text through any SMTP provider. SendPulse is prepared as the default. The account emails, notices and alerts use the same function.
+- Separate settings `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `SMTP_FROM`. `SMTP_URL` and `MAIL_FROM` still work.
+- `POST /v1/emails` and `/api/send-email` for listed accounts, with a limit and safe repeats. Real email from a developer's computer needs `SMTP_LIVE=true`.
+- A password is never sent over a connection without encryption. ESLint keeps mail and provider code out of the website. [Decision](adr/0044-transactional-email.md).
+
+## Verification code, 2026-12-31
+
+- A new account is confirmed with a six-digit code from the email. The link still works on a real server. The person is signed in right after the code.
+- "Send a new code" on the page, and a new code for somebody who signs up again before the confirmation.
+- The page says when no email can be sent. The sender shows the name GrowthPilot.
+- No migration and no new package. [Decision](adr/0044-transactional-email.md), [evidence](evidence/Email/README.md#verification-code).
+
+## Postman collection, 2026-12-31
+
+- [postman/](../postman/README.md) has one file to import. It covers all 146 documented operations, the new email routes and the website sign-in, also with the verification code.
+- The routes for the phone app have their own folder and a mark. Every request says whether an app uses it.
+- The first folder creates its own test account and business. The last folder cleans up and stops for any other account.
+
+## Pictures in Cloudflare R2, 2026-12-31
+
+- Uploaded pictures can go to a private R2 bucket with `MEDIA_STORE=r2`. Off by default. Pictures in the database keep working, and `pnpm ops media-move` moves them in both directions.
+- `pnpm ops media-check` tests the settings of the owner with a file of its own and compares the bucket with the database.
+- Every picture is compared with its SHA-256 before it is shown or posted. A scheduled post waits while the storage is away.
+- Files of erased workspaces and unfinished uploads are removed by the worker. The backup job copies pictures to the offsite bucket.
+- Studio shows the reason of the server when an upload fails for another reason than the file.
+- Migration 0039_picture_storage. No new package. Decision [0045](adr/0045-picture-storage.md), [evidence](evidence/Picture-Storage/README.md).
+
+## Monthly plans with Stripe, 2026-12-31
+
+- Solo for $49 and Agency for $149 a month through Stripe, off until `BILLING_LIVE=true`. Polar stays available with `BILLING_PROVIDER=polar`.
+- The trial has 7 days, before it had 14. An owner can choose a plan during the trial and pays after it, or start and pay today.
+- Every signed message leads to a fresh look at Stripe, so late, repeated and mixed messages end in the right plan. A second subscription for one workspace is refused.
+- New credits come with the paid invoice. A failed payment leaves three days. Deleting a workspace stops the renewal first.
+- `pnpm ops stripe-setup` makes the prices and the customer page, `stripe-check` finds missing settings and `stripe-sync` repairs plans after lost messages.
+- Billing names the test mode, the day and amount of the first payment, a failed payment and a cancelled plan.
+- Migration 0040_stripe. No new package. Decision [0046](adr/0046-stripe.md), [evidence](evidence/Stripe/README.md).
+
+## Nine fixes after a check of the whole product, 2026-12-31
+
+- Studio saves in the background while you write. The planner asks before it drops edits. Forms survive a short loss of the connection.
+- A comment goes out with "Request changes" and "Reject", on the website and from the phone app. Approve waits until the box is empty.
+- Large content packs and cost imports can be saved, up to 1 MB for one request.
+- Read pages open without Redis. A verified website stays verified while it does not answer.
+- Each account gets at most 3 verification emails a minute, 6 an hour and 15 a day, and at most 3 reset emails a minute and 6 an hour. The reset page says when no email can be sent.
+- No migration, no new package and no new setting. [Defects](bugs.md#whole-product-check-2026-12-31), [evidence](evidence/Bug-Check/README.md).
+
+## Landing page with a 3D harbor, 2027-01-01
+
+- The home page opens with a harbor in 3D. Posts are paper planes on a pier and channels are islands. A visitor approves a sample post and the plane leaves.
+- Four steps follow the real work: plan, approve, schedule, measure. In each of the middle two the visitor can try the rule, for example that a changed word removes the approval.
+- New parts: versions and comments in one place, real screens with demo data, the limits of the product and a last call to start. Channels, prices, questions and planned work have a new design.
+- Without 3D graphics, with data saving or with less motion the page stays complete.
+- New packages `three` and `@fontsource-variable/archivo`. No migration and no new setting. Decision [0047](adr/0047-landing-page.md), [evidence](evidence/Landing/README.md).
+
+## Customer needs plan, 2027-01-01
+
+- New [plan](CUSTOMER-NEEDS-PLAN.md): what small business owners struggle with, what the product already covers, what is missing and in which order to build it. Documents only, no code.
+- [Provider notes](providers.md#p04---openai-reviewed-2026-12-25) record that the OpenAI model in the code shuts down on 2027-01-14.
+
+## Customers, not only posts, 2027-01-01
+
+The owner authorized the whole [plan](CUSTOMER-NEEDS-PLAN.md) on 2027-01-01.
+
+- **Quote requests.** Own form with photo, link and button for any website, alert at once and reminders after an hour, a day and three days. Decision [0048](adr/0048-quote-requests.md).
+- **Where customers came from.** One page a month with sources, won jobs, job value, ad costs and at most three next steps. Calls and visits can be added by hand.
+- **Google reviews.** Ask everybody with a finished job, read and answer reviews, check the profile and see its numbers. Decision [0049](adr/0049-google-reviews.md).
+- **Photo to post.** One or two photos become drafts for the chosen channels. Decision [0052](adr/0052-photo-posts.md).
+- **Agency.** Reminders for waiting approvals, a second person who takes over, and a weekly report by email with a stop link. Decision [0050](adr/0050-agency-care.md).
+- **Customer emails.** Letters to past customers who agreed, with a stop in every email. Decision [0051](adr/0051-customer-emails.md).
+- The website check looks for structured business details and for the name of the area. The optional AI uses `gpt-6-luna`, because OpenAI ends the old model on 2027-01-14.
+- A test in tests/office.test.ts failed on the first day of each month. Its expected cost now follows the date.
+- Migrations 0041 to 0045 and the settings `CUSTOMER_MAIL_LIVE`, which is off, and `CUSTOMER_MAIL_HOURLY`. The privacy text now says what is stored about customers of a business.

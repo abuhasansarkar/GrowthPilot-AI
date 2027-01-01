@@ -32,10 +32,10 @@ import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import {
+  artwork,
   asOwner,
   connected,
   connection,
-  graphic,
   Held,
   preparePage,
   unopened,
@@ -45,11 +45,14 @@ import {
   channelStates,
   openChannel,
 } from "../../packages/db/channels";
+import { draw, drawForPost } from "../../packages/db/pictures";
 import {
   channelProblem,
   channelSend,
   type ChannelIdentity,
 } from "../../packages/contracts/channels";
+import { handOver } from "../../packages/contracts/waiting";
+import { giveReview } from "../../packages/db/waiting";
 import { withNotice } from "./channels";
 import { channels } from "../../packages/providers/channels";
 import {
@@ -272,6 +275,8 @@ export class Reviews {
         rows: (
           await tx.reviews.findMany({
             where: { workspace_id: id },
+            // Times of the daily reminder. No screen shows them.
+            omit: { reminded_at: true, escalated_at: true },
             include: { publications: { select: { status: true } } },
             orderBy: { updated_at: "desc" },
           })
@@ -299,17 +304,18 @@ export class Reviews {
       z.strictObject({ width: z.enum(widths).optional() }),
       query,
     );
-    return scoped(actor, id, async (tx) => {
+    const art = await scoped(actor, id, async (tx) => {
       await member(tx, actor, id);
       const r = await getRow(tx, id, parse(z.uuid(), rid));
-      const png = await conflict(() => graphic(tx, id, r));
-      if (!png) throw new NotFoundException();
-      return width
-        ? new StreamableFile(await smaller(png, Number(width)), {
-            type: "image/jpeg",
-          })
-        : new StreamableFile(png, { type: "image/png" });
+      return conflict(() => artwork(tx, id, r));
     });
+    if (!art) throw new NotFoundException();
+    const png = await draw(art);
+    return width
+      ? new StreamableFile(await smaller(png, Number(width)), {
+          type: "image/jpeg",
+        })
+      : new StreamableFile(png, { type: "image/png" });
   }
   @Post(networkIds.flatMap((n) => [n, n + "/revoke"]))
   @Creates(reply.message)
@@ -602,6 +608,31 @@ export class Reviews {
       });
     });
   }
+  // The owner gives an open post to somebody else, for example during a holiday.
+  @Post("reviewer")
+  @Creates(reply.changed)
+  @JsonBody(handOver)
+  async assign(
+    @Req() req: Request,
+    @Param("wid") id: string,
+    @Body() raw: unknown,
+  ) {
+    const actor = await principal(req),
+      input = parse(handOver, raw);
+    return scoped(actor, id, async (tx) => {
+      if ((await member(tx, actor, id)).role !== "owner")
+        throw new ForbiddenException();
+      const r = await getRow(tx, id, input.id);
+      if (r.version !== input.version || r.state !== "in_review")
+        throw new ConflictException(
+          "Review changed or closed. Refresh the queue.",
+        );
+      if (!(await giveReview(tx, r.id, input.reviewer)))
+        throw new BadRequestException("Select another current reviewer.");
+      await audit(tx, actor, id, "review_handed_over", r.id);
+      return { ok: true };
+    });
+  }
   @Post("facebook/verify")
   @Creates(reply.receipt)
   @JsonBody(verifyFacebookRequest)
@@ -800,11 +831,13 @@ export class Reviews {
         throw new FacebookError(
           "The linked article does not open for visitors yet",
         );
+      const { art } = job;
+      const png = art && (await drawForPost(() => draw(art)));
       const receipt = await sendPage(
         job.account!,
         job.facebook!,
         job.item!,
-        job.png,
+        png,
       );
       delivery = { status: "published", receipt };
     } catch (e) {
@@ -1115,8 +1148,14 @@ export class Reviews {
         throw new ConflictException(
           "Review changed or closed. Refresh the queue.",
         );
-      const note = event(actor.id, op, input.text, input.parent);
-      const history = [...r.history, note];
+      // People write why they decline. That text joins the comments, and the
+      // decision stays the last entry, because the notices look at that one.
+      const why = (op === "changes_requested" || op === "reject") && input.text;
+      const history = [
+        ...r.history,
+        ...(why ? [event(actor.id, "comment", why, input.parent)] : []),
+        event(actor.id, op, why ? "" : input.text, why ? null : input.parent),
+      ];
       const update = {
         history,
         version: { increment: 1 },
@@ -1204,12 +1243,12 @@ export class Reviews {
           throw new ConflictException(
             "Service approval changed. Rebuild the campaign.",
           );
-        const png =
-          op === "draft" ? await conflict(() => graphic(tx, id, r)) : undefined;
+        const art =
+          op === "draft" ? await conflict(() => artwork(tx, id, r)) : undefined;
         // These platforms load the image themselves.
-        const url = png && own ? mediaLink(id, r) : null;
+        const url = art && own ? mediaLink(id, r) : null;
         if (
-          png &&
+          art &&
           !url &&
           ["shopify", "webflow", "wix"].includes(target.platform ?? "")
         )
@@ -1225,7 +1264,8 @@ export class Reviews {
           r,
           site,
           remote,
-          picture: png && { png, url: url ?? "" },
+          art,
+          url: url ?? "",
           a: input.auth,
           target,
           own,
@@ -1252,6 +1292,12 @@ export class Reviews {
           throw new ForbiddenException(
             "Only the assigned reviewer can decide.",
           );
+        if (
+          why &&
+          input.parent &&
+          !unresolved(r.history).some((e) => e.id === input.parent)
+        )
+          throw new ConflictException("Choose an open comment thread.");
         if (op === "approve" && unresolved(r.history).length)
           throw new ConflictException("Resolve all comments first.");
         state =
@@ -1268,7 +1314,7 @@ export class Reviews {
       await audit(tx, actor, id, "review_" + op, r.id);
     });
     if (!task) return { ok: true };
-    const { r, site, remote, picture, a, target, own } = task;
+    const { r, site, remote, art, url, a, target, own } = task;
     let delivery: Delivery;
     try {
       const cms =
@@ -1283,6 +1329,7 @@ export class Reviews {
               )
             : transport(site, a),
         );
+      const picture = art && { png: await drawForPost(() => draw(art)), url };
       const result = await cms.deliver(
         target,
         r.snapshot.item,
@@ -1293,9 +1340,14 @@ export class Reviews {
     } catch (e) {
       delivery = {
         ...(remote ? { remote } : {}),
-        status: e instanceof WpError ? e.status : "uncertain",
-        reason:
+        status:
           e instanceof WpError
+            ? e.status
+            : e instanceof FacebookError
+              ? "paused"
+              : "uncertain",
+        reason:
+          e instanceof WpError || e instanceof FacebookError
             ? e.message
             : "Unknown outcome. Inspect " +
               platformName(target.platform) +

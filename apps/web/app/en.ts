@@ -1,29 +1,212 @@
 export const en = {
-  headline: "Marketing your clients can sign off on",
+  headline: "A month of marketing, cleared for takeoff",
   intro:
-    "Plan four weeks from facts you have verified, get every post approved, schedule it once and see which posts bring quote requests.",
+    "GrowthPilot plans four weeks of posts and articles from facts your client has confirmed. Nothing leaves until the right person approves that exact version.",
   demo: "Demo workspace",
-  loop: "From one brief to a measured result",
-  loopText:
-    "Every step happens in the same workspace, so nobody chases files, screenshots or approvals.",
-  steps: [
-    [
-      "Plan",
-      "Describe the campaign in a sentence. You get four weeks of dated posts from your approved services.",
-    ],
-    [
-      "Approve",
-      "Reviewers comment, ask for changes or approve the exact version that will be sent.",
-    ],
-    [
-      "Schedule",
-      "Only approved posts can be scheduled. Pause everything at once if something looks wrong.",
-    ],
-    [
-      "Measure",
-      "See visits and quote requests for each post, along with your Google Search results.",
-    ],
-  ],
+  home: {
+    how: "How it works",
+    sites: "Channels",
+    see: "See how it works",
+    start: "Start free",
+    trial: "7-day trial, no card needed",
+    skip: "Skip to the content",
+    scene:
+      "A lighthouse harbor at dawn. Paper planes wait on a pier for approval, and each island in the bay is a channel.",
+    // The card that a visitor can approve. The business is fictional.
+    sample: {
+      title: "Sample post for Harbor Wash",
+      hint: "Try it. Approve the post and it leaves the pier.",
+      waiting: "Waiting for approval",
+      approved: "Approved",
+      held: "Held",
+      approve: "Approve",
+      change: "Ask for changes",
+      next: "Next post",
+      again: "Start over",
+      version: "Version",
+      // {when} is the planned time.
+      left: "Approved and on its way. In the app it would leave on {when}.",
+      done: "All three are out. Nothing left without your approval.",
+      // {old} and {new} are version numbers.
+      redo: "Version {old} can no longer go out. Version {new} is waiting.",
+      posts: [
+        {
+          channel: "Facebook",
+          version: 3,
+          when: "Tuesday at 10:00",
+          text: "Planning a driveway clean? Start at the street, walk up to the garage and note any cracks or loose edges.",
+          revised:
+            "Before you ask for a driveway quote, walk from the street to the garage. Note every crack and loose edge.",
+        },
+        {
+          channel: "WordPress",
+          version: 2,
+          when: "Thursday at 10:00",
+          text: "How to prepare for a driveway cleaning quote: the surface, the edges and two useful photos.",
+          revised:
+            "Your driveway quote, step by step: what to measure, what to photograph and what to ask.",
+        },
+        {
+          channel: "Instagram",
+          version: 1,
+          when: "Tuesday at 10:00",
+          text: "One photo from the street. One close-up of the stains. That is all you need to ask for a quote.",
+          revised:
+            "Two photos are enough for a quote: the whole driveway from the street, then the worst stain up close.",
+        },
+      ],
+    },
+    plan: {
+      title: "Describe the campaign once",
+      text: "Write it the way you would tell a colleague. You get four weeks of dated posts, built only from services and offers your client has confirmed.",
+      label: "Your brief",
+      brief:
+        "Four weeks for Harbor Wash. Two articles and six posts about driveway cleaning. Tuesdays and Thursdays at 10.",
+      result: "Your four weeks",
+      week: "Week",
+      days: ["Tuesday", "Thursday"],
+      weeks: [
+        [
+          ["Facebook", "Before you ask"],
+          ["WordPress", "Quote guide"],
+        ],
+        [
+          ["Instagram", "Two photos"],
+          ["Facebook", "Know your surface"],
+        ],
+        [
+          ["Google Business", "Book a visit"],
+          ["Instagram", "Mark the edges"],
+        ],
+        [
+          ["WordPress", "Stain checklist"],
+          ["LinkedIn", "For site managers"],
+        ],
+      ],
+    },
+    approve: {
+      title: "The client signs off on the exact version",
+      text: "Reviewers comment, ask for changes or approve in their own portal. Change one word afterwards and the approval is gone until someone looks again.",
+      label: "Change a word in this approved post",
+      post: "Planning a driveway clean? Start at the street, walk up to the garage and note any cracks or loose edges.",
+      approved: "Version {v} is approved. This exact text may go out.",
+      lost: "The text changed, so the approval is gone. Version {v} has to be approved.",
+      button: "Approve version {v}",
+    },
+    schedule: {
+      title: "Set the times once",
+      text: "Only approved posts can be scheduled, each in the client's own time zone. If something looks wrong, one button holds everything that has not left.",
+      next: "Next departures",
+      pause: "Pause all",
+      resume: "Resume",
+      ready: "Scheduled",
+      paused: "Paused",
+      running: "Posts leave at their time.",
+      stopped: "Nothing leaves until you resume.",
+      items: [
+        ["Facebook", "Before you ask", "Tue 10:00"],
+        ["WordPress", "Quote guide", "Thu 10:00"],
+        ["Facebook", "Know your surface", "Thu 10:00"],
+      ],
+    },
+    measure: {
+      title: "See which post brought the quote request",
+      text: "Links in your posts are tracked. You see visits and quote requests for each post next to your Google Search results, and your client gets a report they can open.",
+      caption: "Quote requests by post",
+      note: "Sample data",
+      columns: ["Post", "Visits", "Quote requests"],
+      rows: [
+        ["WordPress", "Quote guide", 214, 9],
+        ["Facebook", "Before you ask", 131, 5],
+        ["Google Business", "Book a visit", 88, 4],
+        ["Instagram", "Two photos", 97, 2],
+      ],
+    },
+    record: {
+      title: "Stop hunting for the yes",
+      text: "The draft is in a document, the feedback is in an email and the approval was a reply in a chat. GrowthPilot keeps every version, comment and approval on the post itself.",
+      scraps: [
+        ["Document", "October posts FINAL v7"],
+        ["Email", "Re: Re: Re: which version?"],
+        ["Chat", "looks good to me!"],
+        ["Screenshot", "IMG_2041.png"],
+      ],
+      post: "Before you ask for a driveway quote",
+      history: [
+        ["Version 1", "Drafted from the confirmed service page"],
+        ["Comment", "Please leave out the price"],
+        ["Version 2", "Changes made, sent for review"],
+        ["Approved", "Version 2, by the client"],
+      ],
+    },
+    board: {
+      columns: ["Channel", "What it gets", "Status"],
+      gets: {
+        WordPress: "Article",
+        Facebook: "Post with a link or photo",
+        Instagram: "Image and caption",
+        LinkedIn: "Member or company post",
+        "Google Business": "Update with a button",
+        Threads: "Short post",
+        Pinterest: "Pin with a link",
+      },
+    },
+    screens: {
+      title: "A separate workspace for every client",
+      text: "Each client has its own team, facts, calendar and results. You see all of them in one portfolio. These are real screens with demo data.",
+      tabs: [
+        [
+          "desk",
+          "CMO desk",
+          "Risks, results and the plan for the next seven days.",
+        ],
+        [
+          "calendar",
+          "Calendar",
+          "Drag a post to another day, or hold everything at once.",
+        ],
+        [
+          "report",
+          "Client report",
+          "Your logo and colors, and a link that ends when you choose.",
+        ],
+        [
+          "portfolio",
+          "Portfolio",
+          "Every client on one page. Workspaces with a risk come first.",
+        ],
+      ],
+    },
+    rules: {
+      title: "What GrowthPilot will not do",
+      text: "These are limits in the product, not settings that someone can forget.",
+      items: [
+        [
+          "Send a version nobody approved",
+          "An approval belongs to one version and one account. Change either and it has to be approved again.",
+        ],
+        [
+          "Make up a claim",
+          "Drafts link to the fact they came from. No invented prices, reviews or guarantees.",
+        ],
+        [
+          "Post the same thing twice",
+          "If a channel does not confirm a delivery, a person checks it first. It is never repeated blindly.",
+        ],
+        [
+          "Mix up your clients",
+          "Facts, drafts, files and results stay inside the workspace they belong to.",
+        ],
+      ],
+    },
+    plans: "Start free, then pay by how much you publish",
+    compare: "Compare plans and read how credits work",
+    soon: "Planned work. None of it is part of a plan today.",
+    faq: "Common questions",
+    last: "Your first four weeks could be planned today",
+    lastText:
+      "Add a website, confirm what is true and describe the campaign. You decide what leaves.",
+  },
   profile: "Business profile",
   status: "System status",
   channels: "Seven channels, one approval",
@@ -64,6 +247,10 @@ export const en = {
       "No. A post is sent only after its reviewer approves that exact version. Editing it later needs a new approval.",
     ],
     [
+      "What happens when somebody asks for a quote?",
+      'The request from your form arrives in GrowthPilot with a photo and the answer to "How did you find us?". You get an alert, and a reminder while nobody has answered. After the job you ask for a Google review from your own phone. Only you see names and numbers.',
+    ],
+    [
       "Do my clients need an account?",
       "Yes, a free one. They open the client portal from an email invitation and see only the posts assigned to them.",
     ],
@@ -87,7 +274,9 @@ export const en = {
       "Campaign planner and Ideas",
       "Approvals and client portal",
       "Calendar and automation",
-      "Insights and lead tracking",
+      "Quote form with an alert on every request",
+      "Google reviews and emails to past customers",
+      "Insights and where your customers came from",
       "Workspace export",
     ],
     questions: [

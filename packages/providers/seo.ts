@@ -1,6 +1,12 @@
 import type { Finding, Report } from "../contracts/seo";
 import { checksum, type PageResult } from "./crawl";
-export function auditSeo(pages: PageResult[], previous: Report | null): Report {
+// The town without its state, as people type it into a search.
+const placeOf = (city?: string | null) => city?.split(",")[0]?.trim() ?? "";
+export function auditSeo(
+  pages: PageResult[],
+  previous: Report | null,
+  city?: string | null,
+): Report {
   const at = new Date().toISOString();
   const issues: Finding[] = [],
     topics: Report["topics"] = [];
@@ -20,15 +26,15 @@ export function auditSeo(pages: PageResult[], previous: Report | null): Report {
   }));
   const map = pages[0]?.sitemap;
   if (map) checks.push(map);
-  for (const p of pages) {
-    const page = p.url;
-    function add(
+  const report =
+    (page: string) =>
+    (
       rule: string,
       evidence: string,
       impact: string,
       action: string,
       related = "",
-    ) {
+    ) => {
       const id = checksum(JSON.stringify([page, rule, related]));
       issues.push({
         id,
@@ -41,7 +47,10 @@ export function auditSeo(pages: PageResult[], previous: Report | null): Report {
         ignored: previous?.issues.find((i) => i.id === id)?.ignored ?? false,
         unknown: false,
       });
-    }
+    };
+  for (const p of pages) {
+    const page = p.url,
+      add = report(page);
     if (p === pages[0] && map && map.result.startsWith("Missing"))
       add(
         "Sitemap",
@@ -64,6 +73,13 @@ export function auditSeo(pages: PageResult[], previous: Report | null): Report {
     }
     const m = p.meta;
     if (!m) continue;
+    if (p === pages[0] && !m.business)
+      add(
+        "Business details for search",
+        "No structured data with a phone number, an address or an area",
+        "Search engines have to guess who you are and where you work.",
+        "Add LocalBusiness data with your name, phone number and service area.",
+      );
     if (!m.title)
       add(
         "Missing title",
@@ -133,6 +149,27 @@ export function auditSeo(pages: PageResult[], previous: Report | null): Report {
         source: page,
       });
   }
+  // People search for a service together with a place.
+  const place = placeOf(city),
+    read = pages.filter((p) => p.meta && !p.meta.noindex);
+  if (
+    place &&
+    pages[0]?.meta &&
+    !read.some((p) =>
+      [p.meta!.title, p.meta!.description, ...p.meta!.headings].some((text) =>
+        text?.toLowerCase().includes(place.toLowerCase()),
+      ),
+    )
+  )
+    report(pages[0].url)(
+      "Your area",
+      "No title, main heading or description names " +
+        place +
+        ". Pages read: " +
+        read.length,
+      "People search for a service together with a place.",
+      "Name the area in the title or main heading of the page that sells the service.",
+    );
   const resolved: Report["history"] = [];
   for (const old of previous?.issues ?? []) {
     if (issues.some((i) => i.id === old.id)) continue;

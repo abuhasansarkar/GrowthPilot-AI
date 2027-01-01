@@ -57,13 +57,22 @@ export async function request<T = unknown>(
       result?.message !== "Reauthentication failed"
     )
       location.replace("/account");
-    throw Error(
-      result?.message === "Forbidden"
-        ? "You do not have access to this. Ask the workspace owner."
-        : result?.message || "Unable to complete this request. Try again.",
+    throw Object.assign(
+      Error(
+        result?.message === "Forbidden"
+          ? "You do not have access to this. Ask the workspace owner."
+          : result?.message || "Unable to complete this request. Try again.",
+      ),
+      { code: result?.code as string | undefined, status: response.status },
     );
   }
   return result;
+}
+// No answer, or a fault that passes. It says nothing about the access of a
+// person, so a page keeps what it already shows.
+export function passing(error: unknown) {
+  const { status = 0 } = error as { status?: number };
+  return !status || status === 429 || status >= 500;
 }
 export function rememberInvite() {
   if (/^#invite=[0-9a-f-]{36}\.[a-f0-9]{64}$/.test(location.hash)) {

@@ -138,7 +138,8 @@ it("processes upgrade, downgrade, grace, renewal, refund and end-of-term restric
 it("expires trials and checkout previews at their deadlines", () => {
   const s = trial(0),
     q = quote(s, "solo", 0);
-  expect(expired(s, 14 * dayMs)).toBe(true);
+  expect(expired(s, 7 * dayMs - 1)).toBe(false);
+  expect(expired(s, 7 * dayMs)).toBe(true);
   expect(() =>
     transition(
       w,

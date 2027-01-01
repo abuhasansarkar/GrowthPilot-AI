@@ -13,8 +13,6 @@ jobs:
       - run: sh tests/deploy-check.sh
       - run: sh infra/production/setup.sh app.growthpilot-ci.internal
       - run: docker compose -f compose.production.yaml --env-file .env.production config -q
-        env:
-          SMTP_URL: smtp://mail.growthpilot-ci.internal
       - run: docker build -f infra/production/Dockerfile --target app -t growthpilot:ci .
       - run: docker build -f infra/production/Dockerfile --target backup -t growthpilot-backup:ci .
       - name: Refuse to start with missing settings

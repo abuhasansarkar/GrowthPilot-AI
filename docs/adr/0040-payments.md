@@ -1,5 +1,7 @@
 # 0040 • Card payments
 
+Since [decision 0046](0046-stripe.md) Stripe is the default and Polar is chosen with `BILLING_PROVIDER=polar`.
+
 Polar is the payment service. It acts as merchant of record, pays out to Bangladesh and has a documented interface. Lemon Squeezy takes no new stores and closes on 2027-03-31. Paddle does not accept automated social media marketing. Both facts and their sources are in [the provider notes](../providers.md#card-payments).
 
 The choice is not certain. Polar lists marketing and AI content tools as restricted and reviews them. If it declines, plans stay on invoices with the operator command, which still works, and only `packages/providers/polar.ts` would be replaced.

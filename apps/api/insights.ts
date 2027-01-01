@@ -36,7 +36,7 @@ import { signup } from "../../packages/contracts/followups";
 import { enroll } from "../../packages/db/followups";
 import { principal, origin, type Actor } from "./identity";
 import { providerReturn } from "./connect";
-import { redis, throttle } from "./limits";
+import { recall, redis, throttle } from "./limits";
 import { audit, member, parse, scoped } from "./workspaces";
 import {
   csv,
@@ -481,7 +481,7 @@ export class GoogleSearch {
       await tx.search_connections.findUnique({ where: { workspace_id: w } }),
     ]);
     const pending: Partial<Pending> = JSON.parse(
-      (await redis.get(picker(w, actor))) ?? "{}",
+      (await recall(picker(w, actor))) ?? "{}",
     );
     return {
       configured: configured(w),

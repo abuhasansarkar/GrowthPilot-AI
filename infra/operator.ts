@@ -11,6 +11,8 @@ import {
 } from "../packages/contracts/billing";
 import { trial } from "../packages/providers/billing";
 import { lock, tokenKeys, unlock } from "../packages/providers/keys";
+import { checkPictures, movePictures } from "./media";
+import { checkStripe, setUpStripe, syncStripe } from "./stripe";
 // Commands for the person who runs the server. They need the administrator
 // database address, which the app itself never receives.
 const [command = "", ...rest] = process.argv.slice(2);
@@ -52,8 +54,8 @@ async function apply(pg: PoolClient, event: Event) {
   );
   await pg.query(
     // A subscription at the payment service stays known, so that deletion can stop it.
-    `UPDATE subscriptions SET entitlement=$2,provider_state=$3::jsonb||CASE WHEN provider_state ? 'polar'
-     THEN jsonb_build_object('polar',provider_state->'polar') ELSE '{}' END,sequence=$4,checkout=NULL,updated_at=now() WHERE workspace_id=$1`,
+    `UPDATE subscriptions SET entitlement=$2,provider_state=CASE WHEN provider_state ? 'link'
+     THEN jsonb_build_object('link',provider_state->'link') ELSE '{}' END||$3::jsonb,sequence=$4,checkout=NULL,updated_at=now() WHERE workspace_id=$1`,
     [event.workspace, event.state, event, event.state.sequence],
   );
 }
@@ -225,15 +227,30 @@ const commands: Record<string, (pg: PoolClient) => Promise<void>> = {
   "rotate-keys": rotate,
   "repeat-erasures": repeat,
 };
+// These save their progress, so they do not run in one transaction.
+const steps: Record<string, (pg: PoolClient) => Promise<boolean>> = {
+  "media-check": (pg) => checkPictures(pg, rest.includes("--clean")),
+  "media-move": (pg) => movePictures(pg, rest[0], rest[1]),
+  "stripe-setup": () => setUpStripe(rest.includes("--live")),
+  "stripe-check": checkStripe,
+  "stripe-sync": (pg) =>
+    syncStripe(pg, rest[0] && workspaceId(), current, apply),
+};
 async function main() {
-  const run = commands[command];
-  if (!run) {
+  const run = commands[command],
+    step = steps[command];
+  if (!run && !step) {
     console.log(`Commands:
   list
   plan <workspace> solo|agency --ref INV-1 [--days 30] [--amount 49]
   end <workspace> [--now]
   rotate-keys
-  repeat-erasures [workspace ...]`);
+  repeat-erasures [workspace ...]
+  media-check [--clean]
+  media-move r2|database [workspace]
+  stripe-setup [--live]
+  stripe-check
+  stripe-sync [workspace]`);
     process.exitCode = command ? 2 : 0;
     return;
   }
@@ -243,6 +260,10 @@ async function main() {
   });
   const pg = await pool.connect();
   try {
+    if (!run) {
+      if (!(await step!(pg))) process.exitCode = 1;
+      return;
+    }
     await pg.query("BEGIN");
     await run(pg);
     await pg.query("COMMIT");

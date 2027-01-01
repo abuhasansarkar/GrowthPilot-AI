@@ -12,8 +12,8 @@
     "lint": "eslint .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --dir tests tests/unit.test.ts tests/mobile.test.ts tests/journeys.test.ts tests/sales.test.ts tests/ops-metrics.test.ts tests/outcomes.test.ts tests/release.test.ts tests/crawl.test.ts tests/calendar.test.ts tests/agency.test.ts tests/insights.test.ts tests/brief.test.ts tests/screens.test.ts tests/followups.test.ts tests/crm.test.ts tests/inbox.test.ts tests/launch.test.ts tests/client-pilot.test.ts tests/production.test.ts tests/engine.test.ts tests/strategy.test.ts tests/economics.test.ts tests/cms.test.ts tests/channels.test.ts tests/polar.test.ts",
-    "test:integration": "vitest run --dir tests tests/integration.test.ts tests/google.test.ts tests/delivery.test.ts && vitest run --dir tests tests/automation.test.ts tests/measure.test.ts tests/billing.test.ts tests/tools.test.ts tests/server.test.ts tests/engine-api.test.ts tests/office.test.ts tests/live.test.ts tests/app-api.test.ts tests/push.test.ts",
+    "test": "vitest run --dir tests tests/unit.test.ts tests/smtp.test.ts tests/storage.test.ts tests/mobile.test.ts tests/journeys.test.ts tests/sales.test.ts tests/ops-metrics.test.ts tests/outcomes.test.ts tests/release.test.ts tests/crawl.test.ts tests/calendar.test.ts tests/agency.test.ts tests/insights.test.ts tests/brief.test.ts tests/screens.test.ts tests/followups.test.ts tests/crm.test.ts tests/inbox.test.ts tests/launch.test.ts tests/client-pilot.test.ts tests/production.test.ts tests/engine.test.ts tests/strategy.test.ts tests/economics.test.ts tests/cms.test.ts tests/channels.test.ts tests/polar.test.ts tests/stripe.test.ts tests/leads.test.ts tests/reputation.test.ts tests/photo-post.test.ts tests/customer-sources.test.ts tests/waiting.test.ts tests/google-profile.test.ts tests/customer-mail.test.ts",
+    "test:integration": "vitest run --dir tests tests/integration.test.ts tests/google.test.ts tests/delivery.test.ts && vitest run --dir tests tests/automation.test.ts tests/measure.test.ts tests/billing.test.ts tests/tools.test.ts tests/server.test.ts tests/engine-api.test.ts tests/office.test.ts tests/live.test.ts tests/app-api.test.ts tests/push.test.ts tests/email.test.ts tests/verification.test.ts tests/resilience.test.ts tests/pictures.test.ts tests/payments.test.ts tests/quotes.test.ts tests/photos.test.ts tests/sources.test.ts tests/care.test.ts tests/google-reviews.test.ts tests/news.test.ts",
     "test:e2e": "playwright test",
     "build": "tsc -p tsconfig.server.json && next build apps/web --webpack",
     "api:export": "node infra/export-api.mjs",
@@ -33,6 +33,7 @@
     "prod:check": "tsx infra/environment.ts .env.production"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "6.0.2",
     "@fontsource-variable/figtree": "6.0.0",
     "@nestjs/common": "11.2.15",
     "@nestjs/core": "11.2.15",
@@ -63,6 +64,7 @@
     "rxjs": "7.8.2",
     "sharp": "0.35.6",
     "tailwind-merge": "3.7.3",
+    "three": "0.188.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -77,6 +79,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@types/supertest": "7.2.1",
+    "@types/three": "0.188.0",
     "eslint": "9.39.5",
     "jsqr": "1.4.0",
     "postcss": "8.5.35",

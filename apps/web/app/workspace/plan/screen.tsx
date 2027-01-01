@@ -22,6 +22,8 @@ import { Assistant } from "../assistant";
 import { useGuard } from "../shell";
 import { ChannelIcon, Empty, Loading, PageHead, Pill, when, zone } from "../ui";
 const max = (c: string) => (c === "WordPress" ? 4 : 12);
+const print = (b?: Brief) => JSON.stringify(b, Object.keys(b ?? {}).sort());
+const question = "Your changes here are not saved. Continue without them?";
 export function PlanScreen({
   workspace: w,
   command,
@@ -41,44 +43,46 @@ export function PlanScreen({
   const [library, setLibrary] = useState<Library>(),
     [campaign, setCampaign] = useState<Campaign>(),
     [brief, setBrief] = useState<Brief>(),
+    // What the form showed before anybody typed.
+    [start, setStart] = useState<Brief>(),
     [weeks, setWeeks] = useState<Plan["weeks"]>([]),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [error, setError] = useState(""),
     [idea, setIdea] = useState<Idea>();
   const saved = campaign?.snapshot;
-  useGuard(
-    !busy &&
-      !!saved &&
+  const unsaved =
+    print(brief) !== print(start) ||
+    (!!saved &&
       !saved.cancelled &&
-      JSON.stringify(weeks) !== JSON.stringify(saved.plan?.weeks ?? []),
-    "Your week edits are not saved. Leave without them?",
-  );
-  function select(lib: Library, c?: Campaign) {
+      JSON.stringify(weeks) !== JSON.stringify(saved.plan?.weeks ?? []));
+  useGuard(!busy && unsaved, question);
+  const drop = () => !unsaved || confirm(question);
+  function select(lib: Library, c?: Campaign, text = "") {
     setCampaign(c);
     setWeeks(c?.snapshot.plan?.weeks ?? []);
-    setBrief(
-      c?.snapshot.brief ?? {
-        command: "",
-        goal: "",
-        audience: lib.audience,
-        source: lib.sources[0]?.id ?? "",
-        start: "",
-        time: "10:00",
-        timezone: w.timezone,
-        cta: lib.ctas[0] ?? "",
-        budget: 5,
-        frequency: 2,
-        blackouts: "",
-        WordPress: 1,
-        Facebook: 2,
-        Instagram: 2,
-        LinkedIn: 0,
-        "Google Business": 0,
-        Threads: 0,
-        Pinterest: 0,
-      },
-    );
+    const next = c?.snapshot.brief ?? {
+      command: text,
+      goal: "",
+      audience: lib.audience,
+      source: lib.sources[0]?.id ?? "",
+      start: "",
+      time: "10:00",
+      timezone: w.timezone,
+      cta: lib.ctas[0] ?? "",
+      budget: 5,
+      frequency: 2,
+      blackouts: "",
+      WordPress: 1,
+      Facebook: 2,
+      Instagram: 2,
+      LinkedIn: 0,
+      "Google Business": 0,
+      Threads: 0,
+      Pinterest: 0,
+    };
+    setBrief(next);
+    setStart(next);
     setMessage("");
     setError("");
   }
@@ -96,8 +100,7 @@ export function PlanScreen({
           (source.note ? "\n" + source.note : "")
         : "";
     }
-    select(lib);
-    setBrief((now) => now && { ...now, command: text });
+    select(lib, undefined, text);
     setMessage(
       text
         ? "Your text is in a new brief. Extract the fields, or fill them in yourself."
@@ -150,6 +153,8 @@ export function PlanScreen({
     setError("");
   }
   async function run(action: string, index?: number) {
+    // These replace the form and do not send what was typed into it.
+    if (["duplicate", "undo", "cancel"].includes(action) && !drop()) return;
     setBusy(true);
     setMessage("");
     setError("");
@@ -274,12 +279,10 @@ export function PlanScreen({
           className="w-auto! max-w-full flex-1 basis-64 sm:max-w-md"
           aria-label="Saved campaigns"
           value={campaign?.id ?? ""}
-          onChange={(e) =>
-            select(
-              lib,
-              lib.campaigns.find((c) => c.id === e.target.value),
-            )
-          }
+          onChange={(e) => {
+            const next = lib.campaigns.find((c) => c.id === e.target.value);
+            if (drop()) select(lib, next);
+          }}
         >
           <option value="">New campaign</option>
           {lib.campaigns.map((c) => (

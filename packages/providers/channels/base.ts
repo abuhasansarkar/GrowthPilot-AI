@@ -39,7 +39,7 @@ export type Channel = {
 export const day = 86400000;
 export const env = (name: string) => process.env[name] ?? "";
 type Call = {
-  method?: "GET" | "POST" | "PUT";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   headers?: Record<string, string>;
   token?: string;
   json?: unknown;

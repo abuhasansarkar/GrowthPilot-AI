@@ -797,7 +797,9 @@ it("lists two agencies apart in the portfolio", async () => {
   expect(mine.clients.map((c) => c.id).sort()).toEqual([wid, second].sort());
   expect(mine.clients.find((c) => c.id === wid)).toMatchObject({
     leads: 2,
-    spend: 1700,
+    // The costs of this month. On its first day the 12.00 of yesterday belong
+    // to the month before.
+    spend: today.endsWith("-01") ? 500 : 1700,
   });
   expect(mine.clients.find((c) => c.id === second)).toMatchObject({
     leads: null,

@@ -16,7 +16,7 @@ import {
   type Hub,
 } from "../../../../../packages/contracts/hub";
 import type { Summary } from "../../../../../packages/contracts/access";
-import { request } from "../../request";
+import { passing, request } from "../../request";
 import { useWhen } from "../shell";
 import { Loading, PageHead, Pill } from "../ui";
 import { Seo } from "./seo";
@@ -54,7 +54,7 @@ export function HubScreen({ workspace }: Props) {
       if (tag === version.current) setHub(result);
     } catch (e) {
       if (tag === version.current) {
-        setHub(undefined);
+        if (!passing(e)) setHub(undefined);
         setError((e as Error).message);
       }
     }

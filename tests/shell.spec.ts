@@ -51,7 +51,10 @@ test("navigation, phone menu, home actions, settings and recovery pages", async 
 
     // The studio list leads to the campaign without copying an address.
     await nav.getByRole("link", { name: "Content Studio" }).click();
-    await p.getByRole("link", { name: /Quote requests/ }).click();
+    await p
+      .getByRole("main")
+      .getByRole("link", { name: /Quote requests/ })
+      .click();
     await expect(p).toHaveURL(new RegExp(campaign + "$"));
     await button(p, "Generate drafts").click();
     await expect(p.getByText("Saved version 1")).toBeVisible();

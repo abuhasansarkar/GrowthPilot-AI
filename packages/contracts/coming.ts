@@ -19,9 +19,7 @@ export const coming: readonly {
     group: "More channels",
     items: [
       ["Short video", "TikTok, Instagram Reels and YouTube Shorts."],
-      ["Email campaigns", "Newsletters to contacts who agreed to them."],
       ["WhatsApp and SMS", "Replies and reminders after written consent."],
-      ["Google reviews", "Review requests and approved replies."],
     ],
   },
   {

@@ -5,6 +5,7 @@ import {
   validateUrl,
   verifyFile,
   verifyOwner,
+  NoAnswer,
   publicAddress,
   sourceReader,
   readPublic,
@@ -65,6 +66,31 @@ it("accepts a DNS record when the ownership file is missing", async () => {
   await verifyOwner(root, "a", fixtureReader("a"), signal(), async () => {
     throw Error("not expected");
   });
+});
+it("tells a missing proof from a website that does not answer", async () => {
+  const missing = Object.assign(Error("queryTxt"), { code: "ENODATA" }),
+    silent = Object.assign(Error("queryTxt"), { code: "ETIMEOUT" });
+  const answer =
+    (status: number): Reader =>
+    async () => ({ status, type: "text/plain", body: "" });
+  const down: Reader = async () => {
+    throw Error("ECONNRESET");
+  };
+  const check = (read: Reader, records: Error | string[]) =>
+    verifyOwner(root, "a", read, signal(), async () => {
+      if (records instanceof Error) throw records;
+      return records;
+    }).then(
+      () => "verified",
+      (e: unknown) => (e instanceof NoAnswer ? "unknown" : "gone"),
+    );
+  expect(await check(answer(404), missing)).toBe("gone");
+  expect(await check(answer(200), ["other"])).toBe("gone");
+  for (const read of [down, answer(429), answer(500), answer(503)])
+    expect(await check(read, missing)).toBe("unknown");
+  // Without the record nobody knows, because it may still be in place.
+  expect(await check(answer(404), silent)).toBe("unknown");
+  expect(await check(down, ["a"])).toBe("verified");
 });
 it("extracts only candidates, ignores unsafe pages and respects robots before fetch", async () => {
   const visited: string[] = [];
@@ -189,6 +215,36 @@ it("matches exact SEO fixture, carries dismissals and resolves confirmed repairs
   ]);
   expect(after.issues.map((i) => i.ignored)).toEqual([false, true]);
 });
+it("asks for the area only when no page names it", async () => {
+  const page = (title: string) =>
+    mock(() => "<title>" + title + "</title><h1>Driveway cleaning</h1>");
+  const rules = async (title: string, city?: string | null) =>
+    auditSeo(
+      await crawl(root, page(title), signal(), true),
+      null,
+      city,
+    ).issues.filter((i) => i.rule === "Your area");
+  expect(await rules("Harbor Wash", "Austin, TX")).toEqual([
+    expect.objectContaining({
+      page: root.href,
+      evidence: expect.stringContaining("names Austin."),
+    }),
+  ]);
+  expect(await rules("Driveway cleaning in AUSTIN", "Austin, TX")).toEqual([]);
+  expect(await rules("Harbor Wash", null)).toEqual([]);
+  // The note goes as soon as a page names the area.
+  const before = auditSeo(
+    await crawl(root, page("Harbor Wash"), signal(), true),
+    null,
+    "Austin",
+  );
+  const after = auditSeo(
+    await crawl(root, page("Driveways in Austin"), signal(), true),
+    before,
+    "Austin",
+  );
+  expect(after.history.map((i) => i.rule)).toEqual(["Your area"]);
+});
 it("marks timeout unknown without resolving previous issues", async () => {
   const before = auditSeo(
     await crawl(
@@ -200,6 +256,7 @@ it("marks timeout unknown without resolving previous issues", async () => {
     null,
   );
   expect(before.issues.map((i) => i.rule)).toEqual([
+    "Business details for search",
     "Missing title",
     "Missing description",
     "Review H1",

@@ -1,6 +1,5 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
 import * as Select from "@radix-ui/react-select";
 import {
   QueryClient,
@@ -9,111 +8,120 @@ import {
 } from "@tanstack/react-query";
 import {
   BriefcaseBusiness,
-  CalendarDays,
-  ChartColumn,
   Check,
   ChevronDown,
-  CircleCheckBig,
-  Compass,
   ShieldCheck,
 } from "lucide-react";
 import type { Workspace } from "../../../packages/contracts";
-import { plans } from "../../../packages/contracts/billing";
+import { plans, trialDays } from "../../../packages/contracts/billing";
+import { channels as channelNames } from "../../../packages/contracts/planner";
+import { channelName } from "../../../packages/contracts/website";
 import { Button } from "../../../packages/ui/components/button";
+import { Coming } from "./coming";
 import { en as t } from "./en";
 import { texts, type Install } from "./install";
-import { Start } from "./start";
-import { channels as channelNames } from "../../../packages/contracts/planner";
+import "@fontsource-variable/archivo/wdth.css";
+import css from "./landing/landing.module.css";
+import {
+  Board,
+  Last,
+  More,
+  Recorded,
+  Rules,
+  Screens,
+} from "./landing/sections";
+import { Story } from "./landing/story";
+import { Top } from "./landing/top";
 import { get, Health } from "./live";
-import { Questions, SiteFooter, SiteHeader } from "./site";
-import { ChannelIcon } from "./workspace/ui";
-import { channelName } from "../../../packages/contracts/website";
-import { Coming } from "./coming";
+import { Questions, SiteFooter } from "./site";
+import { Start } from "./start";
 const names = { harbor: "Harbor Wash", north: "North Studio" };
-const icons = [Compass, CircleCheckBig, CalendarDays, ChartColumn];
 export function Landing({ site }: { site: Install }) {
-  const t = texts(site);
+  const t = texts(site),
+    home = t.home;
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: 1 } } }),
   );
   return (
     <QueryClientProvider client={client}>
-      <div className="public">
-        <SiteHeader dark />
-        <main>
-          <section className="hero">
-            <div className="wrap">
-              <div className="hero-copy">
-                <h1>{t.headline}</h1>
-                <p>{t.intro}</p>
-                <div className="row">
-                  <Start site={site} className="btn-link accent" />
-                  {site.live ? (
-                    <Link className="btn-link quiet" href="/pricing">
-                      See the plans
-                    </Link>
-                  ) : (
-                    <a className="btn-link quiet" href="#demo">
-                      See the demo
-                    </a>
-                  )}
-                </div>
+      <div className={"public " + css.page}>
+        <Top site={site} />
+        <main id="content" tabIndex={-1}>
+          <Story site={site} title={t.headline} intro={t.intro} />
+          <div className={css.day} id="record">
+            <Recorded />
+            <section className={css.channels} id="channels">
+              <div className={css.text}>
+                <h2>{t.channels}</h2>
+                <p>{t.channelsText}</p>
               </div>
-            </div>
-          </section>
-          <div className="wrap">
-            {!site.live && <Demo />}
-            <h2 className="big">{t.loop}</h2>
-            <p className="sub">{t.loopText}</p>
-            <div className="loop">
-              {t.steps.map(([name, text], i) => {
-                const Icon = icons[i]!;
-                return (
-                  <section key={name} className="card stack tight">
-                    <Icon aria-hidden className="mb-1 size-6 text-primary" />
-                    <h3 className="text-[17px]!">{name}</h3>
-                    <p>{text}</p>
-                  </section>
-                );
-              })}
-            </div>
-            <h2 className="big">{t.channels}</h2>
-            <p className="sub">{t.channelsText}</p>
-            {site.live ? <Reach names={site.publishes} /> : <Channels />}
-            <section aria-label="Coming soon">
-              <h2 className="big">Coming soon</h2>
-              <p className="sub">
-                Planned work. None of it is part of a plan today.
-              </p>
+              {site.live ? (
+                <Board
+                  rows={channelNames.map((name) => ({
+                    name,
+                    label: channelName(name),
+                    status: site.publishes.includes(name)
+                      ? "publishes"
+                      : "export",
+                  }))}
+                />
+              ) : (
+                <Channels />
+              )}
+            </section>
+            <Screens />
+          </div>
+          <Rules />
+          <div className={css.calm}>
+            <section className={css.plans}>
+              <div className={css.text}>
+                <h2>{home.plans}</h2>
+                <p>{t.plansText}</p>
+              </div>
+              <div className={css.prices}>
+                {Object.entries(plans).map(([name, plan]) => (
+                  <div key={name} data-best={name === "agency" || undefined}>
+                    <h3>{name}</h3>
+                    <p className={css.price}>
+                      ${plan.price / 100}{" "}
+                      <small>
+                        {plan.price ? "each month" : `for ${trialDays} days`}
+                      </small>
+                    </p>
+                    <p>
+                      <b>{plan.credits} credits.</b>{" "}
+                      {t.pricing.fits[name as keyof typeof plans]}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <div className={css.actions}>
+                <Start site={site} className={css.solid!} />
+                <More href="/pricing">{home.compare}</More>
+              </div>
+            </section>
+            <section className={css.faq}>
+              <h2>{home.faq}</h2>
+              <Questions items={t.questions} />
+            </section>
+            <section className={css.soon} aria-label="Coming soon">
+              <div className={css.text}>
+                <h2>Coming soon</h2>
+                <p>{home.soon}</p>
+              </div>
               <Coming />
             </section>
-            <h2 className="big">Plans</h2>
-            <p className="sub">{t.plansText}</p>
-            <div className="loop">
-              {Object.entries(plans).map(([name, plan]) => (
-                <section key={name} className="card">
-                  <h3 className="text-[17px]! capitalize">{name}</h3>
-                  <span className="price">
-                    ${plan.price / 100}{" "}
-                    <small>{plan.price ? "each month" : "to start"}</small>
-                  </span>
-                  <p>
-                    {plan.credits} credits.{" "}
-                    {t.pricing.fits[name as keyof typeof plans]}
-                  </p>
-                </section>
-              ))}
-            </div>
-            <p className="mt-4">
-              <Link className="link" href="/pricing">
-                Compare plans and read how credits work
-              </Link>
-            </p>
-            <h2 className="big mb-5!">Common questions</h2>
-            <Questions items={t.questions} />
+            {!site.live && <Demo />}
           </div>
+          <Last>
+            <div className={css.actions}>
+              <Start site={site} className={css.go!} />
+            </div>
+          </Last>
         </main>
-        <SiteFooter />
+        <div className={css.foot}>
+          <SiteFooter />
+        </div>
       </div>
     </QueryClientProvider>
   );
@@ -194,19 +202,6 @@ function Demo() {
     </section>
   );
 }
-function Reach({ names }: { names: string[] }) {
-  return (
-    <div className="loop">
-      {channelNames.map((name) => (
-        <div className="channel" key={name}>
-          <ChannelIcon name={name} />
-          {channelName(name)}
-          <small>{names.includes(name) ? "publishes" : "export"}</small>
-        </div>
-      ))}
-    </div>
-  );
-}
 function Channels() {
   const channels = useQuery({
     queryKey: ["destinations"],
@@ -214,19 +209,14 @@ function Channels() {
   });
   if (channels.isError)
     return <Button onClick={() => channels.refetch()}>{t.retry}</Button>;
+  if (!channels.data) return <div className={css.board} aria-busy data-empty />;
   return (
-    <div className="loop" aria-busy={channels.isPending}>
-      {channels.isPending &&
-        Array.from({ length: 7 }, (_, i) => (
-          <div className="channel ghost" key={i} aria-hidden />
-        ))}
-      {channels.data?.map(({ name, mode }) => (
-        <div className="channel" key={name}>
-          <ChannelIcon name={name} />
-          {name}
-          <small>{mode}</small>
-        </div>
-      ))}
-    </div>
+    <Board
+      rows={channels.data.map(({ name, mode }) => ({
+        name: name.replace(" Page", ""),
+        label: name,
+        status: mode,
+      }))}
+    />
   );
 }

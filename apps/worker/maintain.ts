@@ -1,5 +1,7 @@
 import { db } from "../../packages/db";
 import { renewChannels } from "../../packages/db/channels";
+import { cleanRequests } from "../../packages/db/leads";
+import { sweepPictures } from "../../packages/db/pictures";
 import { report } from "../../packages/providers/errors";
 type Result = {
   erased: string[];
@@ -18,7 +20,12 @@ export async function maintain() {
 }
 export function maintainHourly() {
   const run = () => {
-    void maintain().catch((e: unknown) => report(e, "maintain"));
+    // The files of a workspace go right after the workspace itself.
+    void maintain()
+      .catch((e: unknown) => report(e, "maintain"))
+      .then(() => sweepPictures())
+      .catch((e: unknown) => report(e, "pictures"));
+    void cleanRequests().catch((e: unknown) => report(e, "quote requests"));
     void renewChannels().catch((e: unknown) => report(e, "channels"));
   };
   const first = setTimeout(run, 30000),

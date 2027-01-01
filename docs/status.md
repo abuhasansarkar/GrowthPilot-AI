@@ -190,3 +190,47 @@ Local PASS on phase/ui-refresh, 2026-12-31. Every API operation documents its an
 ## Workflow branches and mobile reliability
 
 The [latest review](evidence/Release-Review/README.md) includes the local 0038 upgrade, API verification, session and role changes, value branches and brand fact edits from a phone client. See the [operation index](evidence/Release-Review/api-index.md).
+
+## Transactional email
+
+Local PASS on phase/ui-refresh, 2026-12-31. `sendEmail` and `/api/send-email` send HTML or text through SMTP, prepared for SendPulse. [Evidence](evidence/Email/README.md), [decision](adr/0044-transactional-email.md) and [API guide](api.md#single-emails). No migration.
+
+- **Verification code, local PASS, 2026-12-31:** a new account is confirmed with a six-digit code, with a button for a new one. [Evidence](evidence/Email/README.md#verification-code).
+- **Live gate BLOCKED:** the sender now has an own domain, and its SPF, DKIM and DMARC records are public. SendPulse accepted a real verification email and a plain test email. The owner did not find the first one. The arrival of the second and the state under SMTP > Sending history are not confirmed. The steps are in part ক of [the owner list](OWNER-CHECKLIST.md). Owner acceptance is open.
+
+## Pictures in Cloudflare R2
+
+Local PASS on phase/ui-refresh, 2026-12-31. Uploaded pictures can go to a private R2 bucket with `MEDIA_STORE=r2`. The default stays the database. [Evidence](evidence/Picture-Storage/README.md), [decision](adr/0045-picture-storage.md) and [server steps](deployment.md). After a local backup, migration 0039_picture_storage was applied to the `growthpilot` QA database. A rehearsal on a restored copy came first, and the row counts of 83 tables and all 34 pictures were the same before and after. The local preview runs this build with `MEDIA_STORE=r2`.
+
+- **Real bucket PASS, 2026-12-31:** the owner connected a private R2 bucket to the local preview. Upload, drawing and removal work there. The 34 older pictures stay in the database.
+- **Live gate OPEN:** no server uses the bucket yet, and the second bucket for backups is missing. The steps are in part ক of [the owner list](OWNER-CHECKLIST.md). Owner acceptance is open.
+
+## Monthly plans with Stripe
+
+Local PASS on phase/ui-refresh, 2026-12-31. Solo and Agency can be sold by the month through Stripe after a 7-day trial. Off until `BILLING_LIVE=true`. [Evidence](evidence/Stripe/README.md), [decision](adr/0046-stripe.md) and [owner steps](OWNER-CHECKLIST.md) in part খ.
+
+- After a local backup, migration 0040_stripe was applied to the `growthpilot` QA database. The rows of every table and all 123 plans were the same before and after. The local preview runs this build with `BILLING_LIVE=false`, so Billing shows the sandbox there.
+- **Live gate BLOCKED:** no Stripe account is connected, and Bangladesh is not in Stripe's list of countries. The owner decides between a company in a listed country and Polar. Owner acceptance is open.
+
+## Nine fixes after a check of the whole product
+
+**Local PASS** on phase/ui-refresh, 2026-12-31. The whole backend and website were tested, and nine defects were found and fixed, most of them about lost text and short outages. [Evidence](evidence/Bug-Check/README.md), [defects](bugs.md#whole-product-check-2026-12-31). No migration and no new setting.
+
+- 273 unit, 181 integration and 68 browser tests, and the preview with a Redis outage. Every new test failed on the old code first.
+- **Live gate:** unchanged. No live service was called. Owner acceptance is open.
+
+## Landing page with a 3D harbor
+
+**Local PASS** on phase/ui-refresh, 2027-01-01. The home page has a new design with 2D and 3D animation, made after a look at twelve other home pages. [Evidence](evidence/Landing/README.md), [decision](adr/0047-landing-page.md). New packages `three` and `@fontsource-variable/archivo`. No migration and no new setting.
+
+- The page names no customers, ratings or results, because there are none yet. Sample content is marked.
+- After a local backup the preview on port 3100 runs this build. The 11 landing page tests passed there.
+- **Open:** a look on a real phone, and the owner's acceptance. Nothing was published.
+
+## Customers, not only posts
+
+**Local PASS** on phase/ui-refresh, 2027-01-01. The owner authorized all parts of the [customer needs plan](CUSTOMER-NEEDS-PLAN.md). Quote requests with alerts, the monthly page about sources, review requests, answers to Google reviews, photo to post, reminders for waiting approvals, weekly client emails and emails to past customers are built. [Evidence](evidence/Customer-Needs/README.md). Migrations 0041 to 0045, new settings `CUSTOMER_MAIL_LIVE` and `CUSTOMER_MAIL_HOURLY`.
+
+- 428 unit, 253 integration and 89 browser tests. Migration, restore, scale and load checks passed. The upgrade was rehearsed on a copy of the preview database.
+- After a local backup, migrations 0041 to 0045 were applied to the `growthpilot` QA database. The rows of all 85 older tables were the same before and after, apart from the migration list and 97 new reminder jobs. The preview on port 3100 runs this build, and 17 workspace pages opened there without an error. Customer emails stay local on it. Nothing was published.
+- **Live gate BLOCKED:** real emails need SMTP on a server, and customer emails also need `CUSTOMER_MAIL_LIVE=true`. Reviews and profile numbers need Google's Basic API Access. The steps are in the [owner list](OWNER-CHECKLIST.md). The privacy text needs legal review. Owner acceptance is open.

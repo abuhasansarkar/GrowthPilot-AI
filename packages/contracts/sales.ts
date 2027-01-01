@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { phone } from "./leads";
 import { segments, type Segment } from "./outcomes";
 const day = z.iso.date().regex(/^20/);
 const ref = z
@@ -59,6 +60,8 @@ const profile = z.strictObject({
   due: day.nullable(),
   blocked: z.boolean(),
 });
+// Without this field a change keeps the saved number, as in older phone apps.
+const contact = profile.extend({ phone: phone.nullable().optional() });
 const version = { id: z.uuid(), revision: z.int().positive() };
 export const entry = z.strictObject({
   sale: ref,
@@ -71,12 +74,12 @@ export const entry = z.strictObject({
 export type Entry = z.infer<typeof entry>;
 export const batch = z.array(entry).min(1).max(100);
 export const command = z.discriminatedUnion("action", [
-  profile.extend({
+  contact.extend({
     action: z.literal("create"),
     id: z.uuid(),
     segment: market,
   }),
-  profile.extend({ action: z.literal("edit"), ...version }),
+  contact.extend({ action: z.literal("edit"), ...version }),
   z.strictObject({ action: z.literal("erase"), ...version }),
   z.strictObject({
     action: z.literal("open"),
@@ -107,7 +110,12 @@ export const monthly = z.strictObject({
 export type Monthly = z.infer<typeof monthly>;
 export const book = z.strictObject({
   customers: z.array(
-    profile.extend({ ...version, erased: z.boolean(), segment: market }),
+    profile.extend({
+      ...version,
+      phone: z.string().nullable(),
+      erased: z.boolean(),
+      segment: market,
+    }),
   ),
   sales: z.array(
     z.strictObject({

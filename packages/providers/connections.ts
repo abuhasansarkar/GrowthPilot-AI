@@ -1,5 +1,6 @@
 import { channelFlags } from "../contracts/channels";
 import { networkIds, networks, type Network } from "../contracts/demo";
+import { serviceOf, type Service } from "../contracts/billing";
 // Everything outside this server that the owner can switch on with settings.
 // The order is the order in which it helps most.
 type Env = Record<string, string | undefined>;
@@ -11,6 +12,8 @@ type Connection = {
   // Entered at the provider. A path on this server.
   addresses: { label: string; path: string }[];
   before: string;
+  // One of several services for the same work. BILLING_PROVIDER picks it.
+  service?: Service;
 };
 const oauth = "/v1/channels/callback";
 const needs: Record<Network, { keys: string[]; before: string }> = {
@@ -64,7 +67,22 @@ export const connections: Connection[] = [
     before: "Google verification of the OAuth app.",
   },
   {
+    name: "Payments with Stripe",
+    service: "stripe",
+    keys: [
+      "STRIPE_SECRET_KEY",
+      "STRIPE_WEBHOOK_SECRET",
+      "STRIPE_PRICE_SOLO",
+      "STRIPE_PRICE_AGENCY",
+    ],
+    flag: "BILLING_LIVE",
+    addresses: [{ label: "Webhook address", path: "/v1/billing/stripe" }],
+    before:
+      "A Stripe account in a supported country, and one trial, payment, cancellation and refund with test cards on staging.",
+  },
+  {
     name: "Payments with Polar",
+    service: "polar",
     keys: [
       "POLAR_ACCESS_TOKEN",
       "POLAR_WEBHOOK_SECRET",
@@ -87,7 +105,10 @@ export const connections: Connection[] = [
 export type ConnectionState = "off" | "incomplete" | "test" | "live";
 export function connectionReport(env: Env) {
   const set = (key: string) => !!env[key]?.trim();
-  return connections.map((c) => {
+  const chosen = connections.filter(
+    (c) => !c.service || c.service === serviceOf(env),
+  );
+  return chosen.map((c) => {
     const missing = c.keys.filter((k) => !set(k)),
       on = env[c.flag] === "true";
     const state: ConnectionState = missing.length

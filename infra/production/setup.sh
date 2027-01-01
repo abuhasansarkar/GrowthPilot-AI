@@ -24,10 +24,26 @@ SESSION_SECRET=$(hex)
 TOKEN_KEY=$(openssl rand -base64 32)
 BACKUP_KEY=$(hex)
 
-# Email. Your mail provider shows these. Use %40 for an @ inside the user name.
-# Example: smtps://USER:PASSWORD@smtp.provider.com:465
-SMTP_URL=
-MAIL_FROM="GrowthPilot <accounts@$domain>"
+# Email. SendPulse shows these under SMTP > Dashboard > Connection using server
+# settings. Any other SMTP provider works too. Keep the quotes around the password.
+SMTP_HOST=smtp-pulse.com
+SMTP_PORT=465
+SMTP_USER=
+SMTP_PASS=''
+SMTP_FROM="GrowthPilot <accounts@$domain>"
+# Emails of the accounts that may send through /api/send-email, separated by commas.
+# Not the API key of SendPulse. Empty means nobody.
+EMAIL_API_USERS=
+
+# Uploaded pictures in Cloudflare R2: a private bucket and an API token with "Object
+# Read & Write" for this bucket only. The endpoint looks like
+# https://ACCOUNT_ID.r2.cloudflarestorage.com, or for a bucket with the EU jurisdiction
+# https://ACCOUNT_ID.eu.r2.cloudflarestorage.com. Then set MEDIA_STORE to r2.
+MEDIA_STORE=database
+S3_ENDPOINT=
+S3_BUCKET=
+S3_ACCESS_KEY_ID=
+S3_SECRET_ACCESS_KEY=
 
 # Who may sign up: invite or open. With invite, list the first owners here.
 SIGNUP_MODE=invite
@@ -44,10 +60,12 @@ LEGAL_REVIEWED=false
 ALERT_EMAIL=
 ALERT_WEBHOOK_URL=
 
-# A copy of each backup outside this server, in any S3-compatible storage.
+# A copy of each backup outside this server. These two lines suit Cloudflare R2 with
+# a second bucket and its own token. Another S3 storage needs Other and its region.
+OFFSITE_PROVIDER=Cloudflare
+OFFSITE_REGION=auto
 OFFSITE_BUCKET=
 OFFSITE_ENDPOINT=
-OFFSITE_REGION=
 OFFSITE_ACCESS_KEY=
 OFFSITE_SECRET_KEY=
 
@@ -87,8 +105,18 @@ PINTEREST_LIVE=false
 # to record the video that a network asks for. Use your own workspace ID.
 CHANNEL_TEST_WORKSPACE=
 
-# Card payments through Polar. While this is false, plans are billed by invoice.
+# Monthly plans by card. While this is false, plans are billed by invoice.
+# Production needs a live key of Stripe. Webhook address: https://DOMAIN/v1/billing/stripe
 BILLING_LIVE=false
+# stripe or polar
+BILLING_PROVIDER=stripe
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+# pnpm ops stripe-setup makes both prices and the customer page and prints their IDs.
+STRIPE_PRICE_SOLO=
+STRIPE_PRICE_AGENCY=
+STRIPE_PORTAL=
+# The other payment service. Only used with BILLING_PROVIDER=polar.
 POLAR_ACCESS_TOKEN=
 POLAR_WEBHOOK_SECRET=
 POLAR_PRODUCT_SOLO=

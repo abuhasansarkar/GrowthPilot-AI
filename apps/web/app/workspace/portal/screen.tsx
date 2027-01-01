@@ -31,6 +31,7 @@ const labels: Record<string, string> = {
 };
 const events: Record<string, string> = {
   submitted: "Sent for review",
+  handed_over: "Given to another reviewer",
   comment: "Commented",
   resolve: "Resolved a comment",
   approve: "Approved",
@@ -85,14 +86,17 @@ export function PortalScreen({ wid, first }: { wid: string; first?: string }) {
   useEffect(() => {
     refresh().catch((e) => notify(e.message));
   }, [refresh]);
-  async function send(path: string, body: object, done: string) {
+  // Text that did not go out with this action stays in the box.
+  async function send(path: string, body: object, done: string, sent = true) {
     wait(true);
     notify("");
     inform("");
     try {
       await request(base + path, body);
-      write("");
-      reply("");
+      if (sent) {
+        write("");
+        reply("");
+      }
       check([]);
       inform(done);
     } catch (e) {
@@ -108,13 +112,23 @@ export function PortalScreen({ wid, first }: { wid: string; first?: string }) {
   const item = items.find((i) => i.id === selected) ?? waiting[0] ?? items[0];
   const picked = clear.filter((i) => checked.includes(i.id));
   const open = item?.comments.some((c) => c.open);
-  const act = (action: string, done: string, extra: object = {}) =>
+  const act = (
+    action: string,
+    done: string,
+    extra: object = {},
+    sent?: boolean,
+  ) =>
     item &&
     void send(
       "/reviews",
       { id: item.id, version: item.version, action, ...extra },
       done,
+      sent,
     );
+  const typed = !!note.trim();
+  const words = typed
+    ? { text: note, ...(thread ? { parent: thread } : {}) }
+    : {};
   return (
     <main className="page">
       <PageHead title="Client portal">
@@ -143,7 +157,7 @@ export function PortalScreen({ wid, first }: { wid: string; first?: string }) {
                 <>
                   <p>Tick several items to approve them together.</p>
                   <Button
-                    disabled={!picked.length}
+                    disabled={!picked.length || typed}
                     onClick={() =>
                       send(
                         "/reviews/batch",
@@ -280,6 +294,7 @@ export function PortalScreen({ wid, first }: { wid: string; first?: string }) {
                           ],
                         },
                         "New time confirmed.",
+                        false,
                       )
                     }
                   >
@@ -351,11 +366,15 @@ export function PortalScreen({ wid, first }: { wid: string; first?: string }) {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() =>
-                            act("resolve", "Comment resolved.", {
-                              parent: c.id,
-                            })
-                          }
+                          onClick={() => {
+                            if (thread === c.id) reply("");
+                            act(
+                              "resolve",
+                              "Comment resolved.",
+                              { parent: c.id },
+                              false,
+                            );
+                          }}
                         >
                           Resolve
                         </Button>
@@ -378,13 +397,8 @@ export function PortalScreen({ wid, first }: { wid: string; first?: string }) {
                   <Button
                     variant="outline"
                     className="justify-self-start"
-                    disabled={!note.trim()}
-                    onClick={() =>
-                      act("comment", "Comment added.", {
-                        text: note,
-                        ...(thread ? { parent: thread } : {}),
-                      })
-                    }
+                    disabled={!typed}
+                    onClick={() => act("comment", "Comment added.", words)}
                   >
                     {thread ? "Send reply" : "Add comment"}
                   </Button>
@@ -417,7 +431,7 @@ export function PortalScreen({ wid, first }: { wid: string; first?: string }) {
               {item.state === "in_review" && (
                 <div className="action-bar">
                   <Button
-                    disabled={open}
+                    disabled={open || typed}
                     onClick={() => act("approve", "Approved.")}
                   >
                     <Check aria-hidden />
@@ -426,20 +440,22 @@ export function PortalScreen({ wid, first }: { wid: string; first?: string }) {
                   <Button
                     variant="outline"
                     onClick={() =>
-                      act("changes_requested", "Changes requested.")
+                      act("changes_requested", "Changes requested.", words)
                     }
                   >
                     Request changes
                   </Button>
                   <Button
                     variant="danger"
-                    onClick={() => act("reject", "Rejected.")}
+                    onClick={() => act("reject", "Rejected.", words)}
                   >
                     Reject
                   </Button>
-                  {open && (
+                  {(open || typed) && (
                     <span className="hint self-center">
-                      Resolve every comment before approving.
+                      {typed
+                        ? "Your comment goes with your request or your rejection. To approve, clear it first."
+                        : "Resolve every comment before approving."}
                     </span>
                   )}
                 </div>

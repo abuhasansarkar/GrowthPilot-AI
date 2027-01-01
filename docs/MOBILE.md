@@ -24,7 +24,7 @@ For the person who builds the GrowthPilot app with React Native and Expo. The AP
 | Connect a channel  | `connect`                                        | POST .../start, POST /v1/connect                           |
 | Everything else    | `client.json`, `client.download`                 | Every other route in [the API guide](api.md)               |
 
-Use a bearer token on signed-in app routes. Browser handoff starts on the website. Webhooks and public links have separate verification. For routes without a helper, use the path and response schema from `packages/contracts`. Run `pnpm api:export` against the local API to create `.local/growthpilot.openapi.json` and `.local/api-index.md`.
+Use a bearer token on signed-in app routes. Browser handoff starts on the website. Webhooks and public links have separate verification. For routes without a helper, use the path and response schema from `packages/contracts`. Run `pnpm api:export` against the local API to create `.local/growthpilot.openapi.json` and `.local/api-index.md`. To try the routes by hand, import the [Postman collection](../postman/README.md). The routes for the phone have their own folder there.
 
 ## Setup
 
@@ -143,6 +143,7 @@ Use `monthlySales(wid, "2026-12", "B2C")` or the B2B segment. Sales and refunds 
 - Keep one key for one tap if the person can press "Try again": create it with `newKey()` and pass it as `key`.
 - Every change names the version it saw. A `conflict` means that somebody else was faster. Load the item again and show it before the next try.
 - Show the last loaded list while offline. Do not store decisions for later, because the text may have changed.
+- Send a typed comment with the decision: `decide(workspace, { id, version, action: "changes_requested", text })`, and the same with `reject`. It then stands among the comments. Keep Approve off while a comment is typed, because an approval takes no text.
 
 ## Errors
 

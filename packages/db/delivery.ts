@@ -4,12 +4,12 @@ import { transaction } from ".";
 import { settings } from "../providers";
 import { fixtures, type Account } from "../providers/facebook";
 import { tokenKeys, unlock } from "../providers/keys";
-import { renderGraphic } from "../providers/graphics";
 import { demoSite } from "../providers/wordpress";
 import type { PageIdentity } from "../contracts/social";
 import type { Review } from "../contracts/review";
 import { tracked } from "../contracts/insights";
 import { Held } from "./held";
+import type { Artwork } from "./pictures";
 type Tx = Prisma.TransactionClient;
 export { Held };
 // Turn this on only after Meta has approved the app for customers' Pages.
@@ -70,7 +70,12 @@ export async function connection(
     tokenKeys("META_TOKEN_KEY"),
   );
 }
-export async function graphic(tx: Tx, workspace_id: string, r: Review) {
+// The parts of an approved picture. Draw it after the transaction has ended.
+export async function artwork(
+  tx: Tx,
+  workspace_id: string,
+  r: Review,
+): Promise<Artwork | undefined> {
   const g = r.snapshot.item.graphic;
   if (!g) return;
   const assets = await tx.studio_assets.findMany({
@@ -84,7 +89,7 @@ export async function graphic(tx: Tx, workspace_id: string, r: Review) {
   const photo = assets.find((a) => a.id === g.photo),
     logo = assets.find((a) => a.id === g.logo);
   if (!photo || (g.logo && !logo)) throw new Held("Missing image rights.");
-  return renderGraphic(g, photo.image, logo?.image);
+  return { graphic: g, photo, logo };
 }
 import { writable } from "./billing";
 export async function currentApproval(tx: Tx, workspace_id: string, r: Review) {
@@ -182,7 +187,7 @@ export async function preparePage(
     account,
     facebook,
     item: { ...item, cta },
-    png: await graphic(tx, workspace_id, r),
+    art: await artwork(tx, workspace_id, r),
   };
 }
 // Background work runs as the current owner so row policies still apply.

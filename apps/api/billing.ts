@@ -24,28 +24,35 @@ import {
   HttpCode,
   NotFoundException,
   RawBodyRequest,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import type { Request } from "express";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { enabled } from "../../packages/db/followups";
 import { automationOwner } from "./followups";
 import { origin, principal } from "./identity";
 import { scoped, member, owned, parse, audit } from "./workspaces";
 import { change, view, accept } from "../../packages/db/billing";
-import { applyPolar, billingRow, subscribed } from "../../packages/db/billing";
-import { operation, purchase } from "../../packages/contracts/billing";
 import {
-  BillingError,
-  checkout,
-  checkoutReady,
-  eventId,
-  portal,
-  read as readPolar,
-  signed,
-  stopRenewal,
-} from "../../packages/providers/polar";
+  applyPaid,
+  billingRow,
+  linked,
+  subscribed,
+} from "../../packages/db/billing";
+import {
+  dayMs,
+  expired,
+  operation,
+  partners,
+  purchase,
+  serviceOf,
+  type State,
+} from "../../packages/contracts/billing";
+import * as polar from "../../packages/providers/polar";
+import * as stripe from "../../packages/providers/stripe";
+import { follow, saveCustomer } from "../../packages/db/stripe";
 import { MissingOwner } from "../../packages/db/delivery";
-import { report } from "../../packages/providers/errors";
+import { BillingError, report } from "../../packages/providers/errors";
 import { throttle } from "./limits";
 import { settings } from "../../packages/providers";
 import { authentic } from "../../packages/providers/billing";
@@ -53,17 +60,37 @@ import { asOwner } from "../../packages/db/delivery";
 import { z } from "zod";
 const key =
   process.env.SANDBOX_WEBHOOK_SECRET || randomBytes(32).toString("hex");
+// With a test key of Stripe the real payment pages replace the simulator, also on a
+// developer's computer.
+const online = () =>
+  serviceOf(process.env) === "stripe"
+    ? stripe.stripeReady()
+    : !settings().DEMO_ENABLED && polar.checkoutReady();
+const simulated = () => settings().DEMO_ENABLED && !online();
 function sandbox() {
-  if (!settings().DEMO_ENABLED)
-    throw new ForbiddenException("Local billing sandbox only");
+  if (!simulated()) throw new ForbiddenException("Local billing sandbox only");
 }
-const online = () => !settings().DEMO_ENABLED && checkoutReady();
 async function pay<T>(run: () => Promise<T>) {
   try {
     return await run();
   } catch (e) {
     if (e instanceof BillingError) throw new ConflictException(e.message);
     throw e;
+  }
+}
+// A message that could not be handled now is sent again later.
+async function handled(run: () => Promise<string>) {
+  try {
+    return { result: await run() };
+  } catch (e) {
+    if (e instanceof BillingError) {
+      report(e, "billing");
+      throw new ServiceUnavailableException();
+    }
+    // The workspace is gone. Somebody has to look, but a repeat cannot help.
+    if (!(e instanceof MissingOwner)) throw e;
+    report(Error("Payment for a missing workspace"), "billing");
+    return { result: "ignored" };
   }
 }
 const billingEnvelope = z.object({
@@ -85,8 +112,10 @@ export class Billing {
         throw new ForbiddenException();
       return {
         ...(await view(tx, id)),
-        sandbox: settings().DEMO_ENABLED,
+        sandbox: simulated(),
         online: online(),
+        partner: online() ? partners[serviceOf(process.env)] : "",
+        test: online() && stripe.keyMode() === "test",
         automationExport: enabled(),
         contact: process.env.SUPPORT_EMAIL ?? "",
       };
@@ -104,11 +133,20 @@ export class Billing {
     const input = parse(operation, body);
     if (!["delete", "keep", "support"].includes(input.action)) sandbox();
     // A deleted workspace must not keep charging its owner.
-    if (input.action === "delete" && online()) {
-      const link = await owned(req, id, async (tx) =>
-        subscribed(await billingRow(tx, id)),
-      );
-      if (link) await pay(() => stopRenewal(link.subscription));
+    if (input.action === "delete") {
+      const link = await owned(req, id, async (tx) => {
+        const row = await billingRow(tx, id);
+        // Stripe is asked in every case. After a refund it may still renew.
+        return linked(row)?.service === "stripe"
+          ? linked(row)
+          : subscribed(row);
+      });
+      if (link)
+        await pay(() =>
+          (link.service === "stripe" ? stripe : polar).stopRenewal(
+            link.subscription,
+          ),
+        );
     }
     return scoped(actor, id, async (tx) => {
       if ((await member(tx, actor, id)).role !== "owner")
@@ -127,32 +165,146 @@ export class Billing {
     @Param("wid") id: string,
     @Body() body: unknown,
   ) {
-    const { plan } = parse(purchase, body);
+    const { plan, today } = parse(purchase, body);
     if (!online()) throw new NotFoundException();
-    const email = await owned(req, id, async (tx, actor) => {
-      if (subscribed(await billingRow(tx, id)))
-        throw new ConflictException(
-          "This workspace already has a subscription. Change it under Manage subscription.",
-        );
+    const taken = () =>
+      new ConflictException(
+        "This workspace already has a subscription. Change it under Manage subscription.",
+      );
+    const { email, row } = await owned(req, id, async (tx, actor) => {
+      const row = await billingRow(tx, id);
+      if (subscribed(row)) throw taken();
       await audit(tx, actor, id, "billing_checkout");
-      return actor.email;
+      return { email: actor.email, row };
     });
     await throttle("billing:" + id, 10);
-    const back = origin + "/workspace/billing/" + id + "?paid=1";
-    return { url: await pay(() => checkout(id, email, plan, back)) };
+    const back = origin + "/workspace/billing/" + id;
+    if (serviceOf(process.env) === "polar")
+      return {
+        url: await pay(() => polar.checkout(id, email, plan, back + "?paid=1")),
+      };
+    const state = row.entitlement as State,
+      now = Date.now();
+    // What is left of the trial stays free. It is given once for each workspace.
+    const free =
+      today || state.status !== "trial" || linked(row) || expired(state, now)
+        ? 0
+        : Math.ceil((state.end - now - state.offset) / dayMs);
+    return {
+      url: await pay(async () => {
+        const make = async (old: string | null) =>
+          saveCustomer(id, await stripe.createCustomer(id, email, old), old);
+        let customer = row.stripe_customer ?? (await make(null));
+        try {
+          await stripe.closePages(customer);
+        } catch (e) {
+          if (!(e instanceof BillingError) || ![400, 404].includes(e.status))
+            throw e;
+          if (e.code === "resource_missing")
+            // The customer was deleted at Stripe or belongs to the test system.
+            customer = await make(customer);
+          else
+            throw new BillingError(
+              "A payment for this workspace is being confirmed. Reload this page in a minute.",
+            );
+        }
+        const [active] = await stripe.running(customer);
+        if (active) {
+          await follow(id, randomUUID(), "found", async () => ({
+            workspace: id,
+            subscription: await stripe.load(active.id),
+          }));
+          throw taken();
+        }
+        return stripe.checkout(id, customer, plan, free, back, now);
+      }),
+    };
+  }
+  // The owner does not wait for the end of the trial.
+  @Post("workspaces/:wid/billing/start")
+  @Creates(reply.result)
+  async begin(@Req() req: Request, @Param("wid") id: string) {
+    if (!online()) throw new NotFoundException();
+    const link = await owned(req, id, async (tx, actor) => {
+      const row = await billingRow(tx, id),
+        { status, next } = row.entitlement as State;
+      if (status !== "trial" || !next || linked(row)?.service !== "stripe")
+        throw new ConflictException(
+          "There is no trial to end. Reload Billing.",
+        );
+      await audit(tx, actor, id, "billing_start");
+      return linked(row)!;
+    });
+    await throttle("billing:" + id, 10);
+    return pay(async () => {
+      await stripe.startNow(link.subscription);
+      return {
+        result: await follow(id, randomUUID(), "start", async () => ({
+          workspace: id,
+          subscription: await stripe.load(link.subscription),
+        })),
+      };
+    });
   }
   @Post("workspaces/:wid/billing/portal")
   @Creates(reply.link)
   async manage(@Req() req: Request, @Param("wid") id: string) {
     if (!online()) throw new NotFoundException();
-    await owned(req, id, async (tx) => {
-      const row = await billingRow(tx, id);
-      if (!(row.provider_state as { polar?: object }).polar)
+    const { service, customer } = await owned(req, id, async (tx) => {
+      const row = await billingRow(tx, id),
+        link = linked(row);
+      if (!link)
         throw new ConflictException("This workspace has no subscription yet.");
+      return { service: link.service, customer: row.stripe_customer };
     });
     await throttle("billing:" + id, 10);
     const back = origin + "/workspace/billing/" + id;
-    return { url: await pay(() => portal(id, back)) };
+    return {
+      url: await pay(() =>
+        service === "stripe"
+          ? stripe.portal(customer!, back)
+          : polar.portal(id, back),
+      ),
+    };
+  }
+  @Post("billing/stripe")
+  @Returns(reply.result)
+  @JsonBody(
+    z.looseObject({
+      id: z.string(),
+      type: z.string(),
+      created: z.int(),
+      livemode: z.boolean(),
+      data: z.looseObject({ object: z.looseObject({ id: z.string() }) }),
+    }),
+  )
+  @ApiHeader({ name: "stripe-signature", required: true })
+  @HttpCode(200)
+  async stripe(@Req() req: RawBodyRequest<Request>) {
+    if (!online() || serviceOf(process.env) !== "stripe")
+      throw new NotFoundException();
+    if (
+      !req.rawBody ||
+      !stripe.signed(
+        req.rawBody,
+        req.get("stripe-signature") ?? "",
+        process.env.STRIPE_WEBHOOK_SECRET!.trim(),
+      )
+    )
+      throw new ForbiddenException();
+    const message = stripe.read(req.rawBody);
+    if (!message) return { result: "ignored" };
+    return handled(async () => {
+      const found = await stripe.facts(message);
+      return found
+        ? follow(
+            found.workspace,
+            polar.eventId(message.id, "stripe"),
+            message.type,
+            () => stripe.facts(message),
+          )
+        : "ignored";
+    });
   }
   @Post("billing/webhook")
   @Returns(reply.result)
@@ -168,11 +320,12 @@ export class Billing {
   @ApiHeader({ name: "webhook-signature", required: true })
   @HttpCode(200)
   async polar(@Req() req: RawBodyRequest<Request>) {
-    if (!online()) throw new NotFoundException();
+    if (!online() || serviceOf(process.env) !== "polar")
+      throw new NotFoundException();
     const id = req.get("webhook-id") ?? "";
     if (
       !req.rawBody ||
-      !signed(
+      !polar.signed(
         req.rawBody,
         {
           id,
@@ -183,20 +336,16 @@ export class Billing {
       )
     )
       throw new ForbiddenException();
-    const event = readPolar(req.rawBody);
+    const event = polar.read(req.rawBody);
     if (!event) return { result: "ignored" };
-    try {
-      return {
-        result: await asOwner(event.workspace, (tx) =>
-          applyPolar(tx, event.workspace, event, eventId(id)),
+    const key = polar.eventId(id);
+    return handled(() =>
+      asOwner(event.workspace, (tx) =>
+        applyPaid(tx, event.workspace, key, (old, link) =>
+          polar.settle(old, event, key, link),
         ),
-      };
-    } catch (e) {
-      // The workspace is gone. Somebody has to look, but a repeat cannot help.
-      if (!(e instanceof MissingOwner)) throw e;
-      report(Error("Payment for a missing workspace"), "billing");
-      return { result: "ignored" };
-    }
+      ),
+    );
   }
   @Get("workspaces/:wid/billing/automation-export")
   @ApiOkResponse({ schema: inputSchema(automationArchive) })
@@ -311,7 +460,10 @@ export class Billing {
         workspace: await tx.workspace.findUnique({ where: { id } }),
         campaigns: await tx.campaigns.findMany({ where }),
         drafts: await tx.studio_versions.findMany({ where }),
-        reviews: await tx.reviews.findMany({ where }),
+        reviews: await tx.reviews.findMany({
+          where,
+          omit: { reminded_at: true, escalated_at: true },
+        }),
         facts: await tx.brand_facts.findMany({ where }),
         ideas: await tx.ideas.findMany({ where }),
       };

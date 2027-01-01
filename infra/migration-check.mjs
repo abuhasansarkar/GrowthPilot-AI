@@ -81,6 +81,7 @@ INSERT INTO memberships(workspace_id,user_id,role) SELECT workspace_id,'test','o
   sql(`INSERT INTO "user"(id,name,email,"emailVerified") VALUES('review','Reviewer','review@example.test',true);
 INSERT INTO memberships(workspace_id,user_id,role) VALUES('${first}','review','reviewer');
 INSERT INTO studio_versions(workspace_id,campaign_id,revision,campaign_revision,author,snapshot,hash) SELECT workspace_id,id,1,1,'test','{}','fixture' FROM campaigns;
+INSERT INTO studio_assets(workspace_id,campaign_id,author,rights,image) SELECT workspace_id,id,'test',true,'old picture' FROM campaigns WHERE workspace_id='${first}';
 INSERT INTO reviews(workspace_id,campaign_id,revision,slot,reviewer,hash,snapshot,history)
 SELECT c.workspace_id,c.id,1,row_number() OVER()::int,m.id,'fixture','{}','[]' FROM campaigns c JOIN memberships m USING(workspace_id);`);
   const visible = (actor) =>
@@ -234,7 +235,20 @@ INSERT INTO conversion_events(workspace_id,source_event_id,type,digest,occurred_
   INSERT INTO report_brands(workspace_id,name,accent) VALUES('${first}','Example','#0b6b57');
   INSERT INTO client_reports(workspace_id,content) VALUES('${first}','{}');
   INSERT INTO report_shares(workspace_id,report,digest,expires_at) SELECT workspace_id,id,repeat('a',64),now()+interval '7 days' FROM client_reports;
-  INSERT INTO channel_connections(workspace_id,network,actor,secret,health,renew_at) VALUES('${first}','threads','test','sealed','Healthy',now()-interval '1 minute');`);
+  INSERT INTO channel_connections(workspace_id,network,actor,secret,health,renew_at) VALUES('${first}','threads','test','sealed','Healthy',now()-interval '1 minute');
+  INSERT INTO quote_forms(workspace_id,key,setup) VALUES('${first}',repeat('k',22),'{}');
+  INSERT INTO quote_requests(workspace_id,state,name,email,service,digest) VALUES('${first}','new','Example','demo@example.test','Example','d');
+  INSERT INTO quote_photos(request,workspace_id,image) SELECT id,workspace_id,'x' FROM quote_requests;
+  INSERT INTO review_setup(workspace_id,link,message) VALUES('${first}','https://g.page/r/x/review','{link}');
+  INSERT INTO review_asks(workspace_id,customer,state) SELECT workspace_id,id,'asked' FROM sales_customers;
+  INSERT INTO google_replies(workspace_id,actor,review,body,simulated) VALUES('${first}','test','demo/x/reviews/1','Thanks',true);
+  INSERT INTO client_report_plans(workspace_id,actor,weekday,clock,timezone) VALUES('${first}','test',1,'09:00','UTC');
+  INSERT INTO client_report_people(workspace_id,email) VALUES('${first}','client@example.test');
+  INSERT INTO news_setup(workspace_id,name,reply,address) VALUES('${first}','Example','me@example.test','1 Example St');
+  INSERT INTO news_consents(workspace_id,customer,digest,how,agreed_at) SELECT workspace_id,id,repeat('a',64),'person',now() FROM sales_customers;
+  INSERT INTO news_stops(workspace_id,digest) VALUES('${first}',repeat('b',64));
+  INSERT INTO news_letters(id,workspace_id,actor,content) VALUES(gen_random_uuid(),'${first}','test','{}');
+  INSERT INTO news_sends(workspace_id,letter,customer) SELECT l.workspace_id,l.id,c.id FROM news_letters l JOIN sales_customers c USING(workspace_id);`);
   const privateTables = [
     "followup_flows",
     "followup_contacts",
@@ -265,7 +279,27 @@ INSERT INTO conversion_events(workspace_id,source_event_id,type,digest,occurred_
     "client_reports",
     "report_shares",
     "channel_connections",
+    "quote_forms",
+    "quote_requests",
+    "quote_photos",
+    "review_setup",
+    "review_asks",
+    "google_replies",
+    "client_report_plans",
+    "client_report_people",
+    "news_setup",
+    "news_consents",
+    "news_stops",
+    "news_letters",
+    "news_sends",
   ];
+  // Every stop link has a value of its own that nobody can guess.
+  assert.equal(
+    sql(
+      "SELECT count(DISTINCT stop_token) FROM (SELECT stop_token FROM news_consents UNION ALL SELECT stop_token FROM client_report_people) t WHERE length(stop_token)=64",
+    ),
+    "2",
+  );
   for (const [actor, workspace, expected] of [
     ["test", first, 1],
     ["test", second, 0],
@@ -349,6 +383,37 @@ INSERT INTO conversion_events(workspace_id,source_event_id,type,digest,occurred_
   assert.equal(count("app_devices", "test", first), "0");
   assert.equal(reachable("test"), "f");
   console.log("Phones stay private and leave together with their session.");
+  // A picture from before the bucket stays readable. New ones need a planned name.
+  assert.equal(
+    sql(
+      "SELECT convert_from(image,'UTF8')||coalesce(object_key,'') FROM studio_assets",
+    ),
+    "old picture",
+  );
+  const key = "media/" + first + "/" + first,
+    digest = "a".repeat(64);
+  const runtime = (statement, w = first) =>
+    sql(
+      `SET ROLE gp_runtime; SET app.actor='test'; SET app.workspace_id='${w}'; ${statement}`,
+    );
+  const store = `INSERT INTO studio_assets(workspace_id,campaign_id,author,rights,object_key,digest) SELECT workspace_id,id,'test',true,'${key}','${digest}' FROM campaigns WHERE workspace_id='${first}'`;
+  const refused = (statement, reason, w) =>
+    assert.throws(
+      () => runtime(statement, w),
+      (err) => String(err.stderr).includes(reason),
+    );
+  refused(store, "Unknown media name");
+  refused(`SELECT plan_media('${key}')`, "Wrong media name", second);
+  runtime(`SELECT plan_media('${key}')`);
+  runtime(store);
+  assert.equal(sql("SELECT count(*) FROM media_removals"), "0");
+  refused("SELECT * FROM media_removals", "permission denied");
+  refused("SELECT use_media()", "permission denied");
+  sql("DELETE FROM studio_assets WHERE object_key IS NOT NULL");
+  assert.equal(runtime("SELECT media_due()").split(/\r?\n/).at(-1), key);
+  runtime(`SELECT media_removed(ARRAY['${key}'])`);
+  assert.equal(sql("SELECT count(*) FROM media_removals"), "0");
+  console.log("Pictures keep their place and removed files are remembered.");
   // The worker learns which connection to renew, but cannot read it.
   assert.equal(
     sql("SET ROLE gp_runtime;SELECT network FROM channel_renewals()")

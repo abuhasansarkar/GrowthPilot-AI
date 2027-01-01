@@ -22,6 +22,7 @@ const localKey = vi.hoisted(() => {
   vi.stubEnv("SANDBOX_WEBHOOK_SECRET", key);
   return key;
 });
+import { bucket } from "./bucket";
 import { fixturePost, openReviews, website } from "./helpers";
 // The API as a phone sees it: no cookies, no Origin header, only a token.
 const admin = new Pool({
@@ -504,6 +505,73 @@ it("pages through approvals and offers only what this person may do", async () =
   await call("get", at + "/approvals?cursor=1.2", client.token).expect(400);
   await call("get", at + "/approvals?limit=51", client.token).expect(400);
 });
+it("keeps the comment that comes with a decision", async () => {
+  const { boss, client, wid, at, seat, campaign } = await agency();
+  const ids = await openReviews(
+    admin,
+    wid,
+    campaign,
+    seat,
+    [0, 1, 2, 3].map((n) => fixturePost("Facebook", n)),
+  );
+  const decide = (id: string, action: string, version: number, extra = {}) =>
+    call("post", at + "/reviews", client.token).send({
+      id,
+      version,
+      action,
+      ...extra,
+    });
+  const open = async (id: string) =>
+    (await call("get", at + "/approvals/" + id, boss.token).expect(200)).body;
+  const [changed, rejected, answered, plain] = ids as [
+    string,
+    string,
+    string,
+    string,
+  ];
+  await decide(changed, "changes_requested", 1, {
+    text: " Use the new logo ",
+  }).expect(201);
+  expect(await open(changed)).toMatchObject({
+    version: 2,
+    state: "changes_requested",
+    comments: [{ text: "Use the new logo", open: true }],
+  });
+  await decide(rejected, "reject", 1, { text: "Wrong season" }).expect(201);
+  expect(await open(rejected)).toMatchObject({
+    state: "rejected",
+    comments: [{ text: "Wrong season" }],
+  });
+  // The text can also answer an open comment. A closed one takes no answer.
+  await decide(answered, "comment", 1, { text: "Is the price right?" }).expect(
+    201,
+  );
+  const parent = (await open(answered)).comments[0].id as string;
+  await decide(answered, "changes_requested", 2, {
+    text: "No, it is 80",
+    parent: randomUUID(),
+  }).expect(409);
+  await decide(answered, "changes_requested", 2, {
+    text: "No, it is 80",
+    parent,
+  }).expect(201);
+  expect((await open(answered)).comments).toMatchObject([
+    { text: "Is the price right?", parent: null },
+    { text: "No, it is 80", parent },
+  ]);
+  // Nothing typed, nothing added.
+  await decide(plain, "reject", 1, { text: "  " }).expect(201);
+  expect((await open(plain)).comments).toEqual([]);
+  // The team hears of the decision once, and not of a second comment.
+  const { rows } = await admin.query(
+    "SELECT kind,count(*)::int AS n FROM notices WHERE workspace_id=$1 AND user_id=$2 AND review_id=ANY($3::uuid[]) GROUP BY kind ORDER BY kind",
+    [wid, boss.id, [changed, rejected]],
+  );
+  expect(rows).toEqual([
+    { kind: "changes_requested", n: 1 },
+    { kind: "rejected", n: 1 },
+  ]);
+});
 it("hides an item that was sent to somebody else", async () => {
   const { client, wid, at, campaign } = await agency();
   const { rows } = await admin.query(
@@ -584,6 +652,90 @@ it("sends a small picture for a small screen", async () => {
   });
   await call("get", body.image + "?width=5000", client.token).expect(400);
   await call("get", body.image + "?width=320").expect(401);
+});
+it("keeps an uploaded picture in the private storage and explains a failure", async () => {
+  const { client, wid, at, seat, campaign, boss } = await agency();
+  const store = await bucket();
+  const place = (over: Record<string, string>) => {
+    for (const [k, v] of Object.entries(over)) vi.stubEnv(k, v);
+  };
+  const photo = await sharp({
+    create: { width: 1300, height: 1300, channels: 3, background: "#3b82f6" },
+  })
+    .jpeg()
+    .toBuffer();
+  const studio = at + "/campaigns/" + campaign + "/studio";
+  const upload = (file = photo, token = boss.token) =>
+    call("post", studio + "/assets", token)
+      .field("rights", "true")
+      .attach("image", file, "photo.jpg");
+  const rows = async () =>
+    (
+      await admin.query(
+        "SELECT id,image IS NULL AS outside,object_key,digest FROM studio_assets WHERE workspace_id=$1 ORDER BY created_at",
+        [wid],
+      )
+    ).rows;
+  try {
+    place(store.env);
+    const { body } = await upload().expect(201);
+    const [saved] = await rows();
+    expect(saved).toMatchObject({ id: body.id, outside: true });
+    const file = store.files.get(saved.object_key)!;
+    expect(createHash("sha256").update(file).digest("hex")).toBe(saved.digest);
+    expect((await sharp(file).metadata()).format).toBe("png");
+    // The answer never names the storage.
+    expect(JSON.stringify(body)).not.toContain(saved.object_key);
+    const graphic = {
+      photo: body.id as string,
+      logo: body.id as string,
+      color: "#112233",
+      alt: "A blue square",
+      x: 50,
+      y: 50,
+      zoom: 1,
+      layout: "square" as const,
+    };
+    const render = () =>
+      call("post", studio + "/render", boss.token).send(graphic);
+    expect(
+      (await sharp((await render().expect(201)).body).metadata()).width,
+    ).toBe(1080);
+    const [id] = await openReviews(admin, wid, campaign, seat, [
+      { ...fixturePost("Facebook", 0), assetIds: [body.id], graphic },
+    ]);
+    const look = () =>
+      call("get", at + "/reviews/" + id + "/image?width=320", client.token);
+    await look().expect(200);
+    await upload(photo, client.token).expect(403);
+    await upload(Buffer.from("no picture")).expect(400);
+    // While the storage is away, nothing is half saved and the phone may retry.
+    store.fail(2);
+    const away = await upload().expect(503);
+    expect(away.body).toEqual({
+      statusCode: 503,
+      code: "unavailable",
+      retryable: true,
+      message: "The picture storage did not answer. Try again in a moment.",
+    });
+    expect(await rows()).toHaveLength(1);
+    store.fail(4);
+    await render().expect(503);
+    store.fail(4);
+    await look().expect(503);
+    await look().expect(200);
+    // An exchanged file is never shown as the approved one.
+    store.files.set(saved.object_key, photo);
+    expect((await look().expect(409)).body.retryable).toBe(false);
+    store.files.set(saved.object_key, file);
+    place({ MEDIA_STORE: "database" });
+    await look().expect(200);
+    await upload().expect(201);
+    expect((await rows()).map((r) => r.outside)).toEqual([true, false]);
+  } finally {
+    for (const name of Object.keys(store.env)) vi.stubEnv(name, "");
+    await store.close();
+  }
 });
 it("pages through notices and marks single ones as read", async () => {
   const { boss, wid, at } = await agency();

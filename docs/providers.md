@@ -42,6 +42,8 @@ No external keyword or competitor service. Topic ideas use indexable page headin
 
 GPT-4.1 mini text estimate USD 0.40 input / 1.60 output per million tokens before caching discounts. One schema retry, output capped at 400 tokens per call, 15-second timeout per request. Five uncached extraction attempts per workspace per UTC day including failed attempts. Redis caches parsed results for one hour. store=false. Local rule parsing costs zero. Live compatibility, provider billing and model quality remain unverified.
 
+**Reviewed 2027-01-01:** OpenAI [shuts down](https://developers.openai.com/api/docs/deprecations) `gpt-4.1-mini` and `gpt-4.1-mini-2025-04-14` on 2027-01-14 and recommends [`gpt-6-luna`](https://developers.openai.com/api/docs/models/gpt-6-luna). The code now uses it, with `reasoning.effort` set to none. Model and [price](https://developers.openai.com/api/docs/pricing) (USD 0.10 input and 0.50 output per million tokens) are in one file, `packages/providers/model.ts`. Structured Outputs are supported. The switches stay off and no paid call was made, so rate the drafts before MARKETING_AI_LIVE or PLANNER_LIVE is turned on.
+
 ## P05
 
 Local templates and Sharp 0.35.6 only. No generative provider, paid translation or external storage. English and Spanish templates cover the generated guidance. Arbitrary manual edits are not machine translated. Other service names retain their approved wording. WordPress, Facebook and Instagram previews use internal editorial caps of 12000, 2000 and 2200 characters including CTA. They are draft previews without account validation. Live links are checked against the latest scan, never fetched on every edit.
@@ -206,7 +208,7 @@ See [QA integration gates](qa/INTEGRATION-STATUS.md) for evidence distinguishing
 
 ### Mail
 
-Any provider with SMTP works. The sending domain needs SPF, DKIM and DMARC records. Tested against the local SMTP inbox only.
+Any provider with SMTP works. The sending domain needs SPF, DKIM and DMARC records. The owner chose SendPulse, see [transactional email](#transactional-email-with-sendpulse).
 
 ### Card payments for a seller in Bangladesh
 
@@ -331,6 +333,24 @@ Prices were not found for any of these interfaces. Check them again at the appli
 | Lemon Squeezy | [Closes on 2027-03-31](https://docs.lemonsqueezy.com/migration) and takes no new stores. This settles the open question above                                                                                                                                                                                                                     |
 | Paddle        | [Does not accept automated social media marketing](https://www.paddle.com/help/start/intro-to-paddle/what-am-i-not-allowed-to-sell-on-paddle)                                                                                                                                                                                                     |
 
+Polar is now the second choice, see [Stripe](#monthly-plans-with-stripe).
+
+## Monthly plans with Stripe
+
+Read on 2026-12-31. Fields and values were also compared with [the published API description](https://github.com/stripe/openapi).
+
+| Point         | Finding                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Countries     | Bangladesh is not in [the list](https://stripe.com/global). [Payouts](https://docs.stripe.com/payouts) mention it only for accounts of a Connect platform in another country. [Atlas](https://docs.stripe.com/atlas) sets up a US company for 500 dollars once. Its pages do not say whether residents of Bangladesh are accepted                                                         |
+| Business type | [The restricted list](https://stripe.com/legal/restricted-businesses) of 2026-09-22 does not name marketing software, automation of social media or AI text. It forbids trials with unclear or hidden prices, so every page here names the price and the day of the first payment                                                                                                         |
+| Price         | [US rates](https://stripe.com/pricing): 2.9% and 30 cents, 1.5% more for foreign cards, 1% for conversion, 0.7% for subscriptions                                                                                                                                                                                                                                                         |
+| Taxes         | Stripe is not the seller. Managed Payments, where it is, does not list Bangladesh as a business location either                                                                                                                                                                                                                                                                           |
+| Access        | A secret key. A restricted key needs write access to customers, checkout sessions, subscriptions, subscription schedules, prices, products and the customer portal, and read access to invoices, invoice payments and webhook endpoints                                                                                                                                                   |
+| Version       | [2026-12-16.endive](https://docs.stripe.com/api/versioning), sent with every request                                                                                                                                                                                                                                                                                                      |
+| Messages      | [Webhooks](https://docs.stripe.com/webhooks) can come twice and in any order. A failed one is repeated for up to three days with a live key. Signature: HMAC-SHA256, valid for five minutes                                                                                                                                                                                               |
+| Trial         | The first invoice after a trial is paid about one hour after the end. [The rules of the card networks](https://docs.stripe.com/billing/subscriptions/trials/manage-trial-compliance) are the duty of the owner. Stripe sends a reminder 7 days before the end, or at the start of a shorter trial, when "Link to a Stripe-hosted page" is selected in the Dashboard. A sandbox sends none |
+| State here    | Checked against [stripe-mock](https://github.com/stripe/stripe-mock) 0.208 and a small copy of Stripe in the tests. **No Stripe account was used, no real or test payment was made**                                                                                                                                                                                                      |
+
 ## Workflow and retention review
 
 Retention produces internal assignments only. The worker uses CRM dates and the workspace timezone. Neither a purchase nor owner approval is consent to marketing. No provider switches, keys or paid services were enabled in this review.
@@ -351,3 +371,61 @@ The app functions for the browser, secure store, hash and monorepo were read in 
 ## Workflow branches and mobile reliability
 
 No live adapters were opened. The latest phone tests exercised local sign-in, device sessions and browser handoff, with local test data for billing, redirects, approved images and the mail queue. Expo push, production OAuth, store identity and live billing still need separate verification.
+
+## Transactional email with SendPulse
+
+Read on 2026-12-31. Decision: [0044](adr/0044-transactional-email.md). One real email to the owner's own address was accepted by SendPulse on port 2525. Its arrival and the shown sender are not confirmed yet.
+
+| Topic         | What SendPulse says                                                                                                                                                                                                                                       |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Login         | [SMTP > Dashboard > Connection using server settings](https://sendpulse.com/knowledge-base/smtp/setup-smtp-server). The password is made there and shown once                                                                                             |
+| Ports         | The same page names 465 and 2525 for SSL and 587 for TLS. Observed on smtp-pulse.com: 465 is encrypted from the start, 587 and 2525 switch with STARTTLS. The certificate was valid. 465 and 2525 both work with our settings                             |
+| Sender        | An own domain. Addresses of free services such as Gmail are refused. The test plan replaces the sender and puts "For development purposes only" before each subject until a domain is verified                                                            |
+| Domain        | [SPF](https://sendpulse.com/knowledge-base/smtp/how-create-spf-record) and [DKIM](https://sendpulse.com/knowledge-base/smtp/how-can-you-configure-dkim-sendpulse-smtp) records are created under SMTP > Settings > Domain settings                        |
+| Approval      | Older accounts need a profile that a person reviews, usually within 24 hours                                                                                                                                                                              |
+| Free plan     | [12,000 emails a month](https://sendpulse.com/prices/smtp), [50 an hour and 400 a day](https://sendpulse.com/knowledge-base/smtp/limits), up to 1 MB each. The features page says there is no daily limit, so ask support                                 |
+| History       | [SMTP > Sending history](https://sendpulse.com/knowledge-base/smtp/own-domain-email-cloudflare) shows the delivery status of each email. The answer to the app says "message queued" only                                                                 |
+| Paid          | From $15 for 10,000 emails, or $74.85 a month for 100,000                                                                                                                                                                                                 |
+| Too fast      | Code 451. The helper reports it as retryable                                                                                                                                                                                                              |
+| Link tracking | [On by default in new accounts](https://sendpulse.com/knowledge-base/smtp/track-statistics-smtp). Links in HTML then lead through a SendPulse address. Turn it off under SMTP > Settings > General, because our emails contain sign-in and password links |
+
+Not read: the pages about webhooks and bounce limits. The product does not record bounces or complaints. Check them in the SendPulse account. SendPulse becomes a processor of recipient addresses and contents, so the privacy text has to name it.
+
+## Pictures in Cloudflare R2
+
+Read on 2026-12-31. Decision: [0045](adr/0045-picture-storage.md). No account of the owner was used yet.
+
+| Topic         | What Cloudflare says                                                                                                                                                                                                                                                                                              |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Address       | [https://ACCOUNT_ID.r2.cloudflarestorage.com](https://developers.cloudflare.com/r2/api/s3/api/) with the region auto. Buckets for the EU, the US and FedRAMP have their own address. The place is fixed when the bucket is made                                                                                   |
+| Token         | [R2 > Manage API Tokens](https://developers.cloudflare.com/r2/api/tokens/). "Object Read & Write" can be limited to one bucket. Both keys are shown once. A change takes up to a minute                                                                                                                           |
+| Start         | R2 has to be subscribed to before a token can be made. Whether that needs a card is not stated                                                                                                                                                                                                                    |
+| Price         | [Free each month](https://developers.cloudflare.com/r2/pricing/): 10 GB, 1 million writes and lists, 10 million reads. After that $0.0185 for each GB and month from 2027-01-01 for new subscriptions, $4.50 for a million writes, $0.36 for a million reads. Removing files and traffic to the internet are free |
+| Limits        | One write a second for the same name, 5 GiB in one request. We use each name once and send at most a few MB                                                                                                                                                                                                       |
+| Safety        | Private unless a public address is switched on. Encrypted at rest. Reads show a write at once. No older versions of a file                                                                                                                                                                                        |
+| Backup copies | rclone 1.59 or newer with the provider Cloudflare                                                                                                                                                                                                                                                                 |
+
+Each upload is one write, and each display of a picture is one read for the photo and one for the logo. The hourly backup lists both buckets, and each list of 1,000 pictures counts as a write.
+
+## Google reviews and profile numbers
+
+Read on 2027-01-01. Decision: [0049](adr/0049-google-reviews.md). All calls are in `packages/providers/business-profile.ts` and use the connected Google Business channel. No call to a real profile was made yet.
+
+| Topic         | What Google says                                                                                                                                                                         |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reading       | [accounts.locations.reviews](https://developers.google.com/my-business/reference/rest/v4/accounts.locations.reviews), version 4.9, up to 50 reviews a page. Only for a verified location |
+| Answering     | PUT and DELETE of [reply](https://developers.google.com/my-business/reference/rest/v4/accounts.locations.reviews/updateReply), up to 4096 bytes. One answer for each review              |
+| Profile       | [locations.get](https://developers.google.com/my-business/reference/businessinformation/rest/v1/locations/get) needs a readMask                                                          |
+| Numbers       | [Business Profile Performance API](https://developers.google.com/my-business/reference/performance/rest), one value a day. The last days arrive later                                    |
+| Access        | The scope business.manage and Google's Basic API Access, the same application as for posts                                                                                               |
+| What may come | A Business Profile Reviews API exists as an alpha version. No end is announced for version 4.9                                                                                           |
+| Asking rules  | [No reward, no pressure and no choice of happy customers only](https://support.google.com/contributionpolicy/answer/7400114)                                                             |
+
+## Emails to customers in the US
+
+Read on 2027-01-01: the [CAN-SPAM guide](https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business) of the FTC. Decision: [0051](adr/0051-customer-emails.md).
+
+- A street address, a registered PO box or a registered private mailbox has to be in every email. So has a clear word that the email is advertising.
+- The way to stop has to work for at least 30 days, on one page, without a fee and without more data than the email address. The stop counts within 10 business days. Ours counts at once and the link does not expire.
+- The page names up to USD 53,088 for each email that breaks the rules. That amount was written in 2024 and may be higher now.
+- Not read: the laws of other countries. Canada, the UK and the EU have stricter rules.

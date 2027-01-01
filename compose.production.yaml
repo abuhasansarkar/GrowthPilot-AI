@@ -19,11 +19,26 @@ x-common: &common
   API_URL: http://api:4000
   DATABASE_URL: postgresql://gp_runtime:${APP_PASSWORD:?Set APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-growthpilot}
   REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379
-  SMTP_URL: ${SMTP_URL:?Set SMTP_URL}
-  MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM}
+  # Either SMTP_URL or the separate names. The services refuse to start without.
+  SMTP_URL: ${SMTP_URL:-}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-465}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASS: ${SMTP_PASS:-}
+  SMTP_FROM: ${SMTP_FROM:-}
+  MAIL_FROM: ${MAIL_FROM:-}
+# The private bucket for uploaded pictures.
+x-pictures: &pictures
+  MEDIA_STORE: ${MEDIA_STORE:-database}
+  S3_ENDPOINT: ${S3_ENDPOINT:-}
+  S3_BUCKET: ${S3_BUCKET:-}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
 x-delivery: &delivery
-  <<: *common
+  <<: [*common, *pictures]
   LIVE_PUBLISH_ENABLED: ${LIVE_PUBLISH_ENABLED:-false}
+  CUSTOMER_MAIL_LIVE: ${CUSTOMER_MAIL_LIVE:-false}
+  CUSTOMER_MAIL_HOURLY: ${CUSTOMER_MAIL_HOURLY:-40}
   OUTBOUND_PAUSED: ${OUTBOUND_PAUSED:-false}
   OUTBOUND_CANARY: ${OUTBOUND_CANARY:-}
   TOKEN_KEY: ${TOKEN_KEY:?Set TOKEN_KEY}
@@ -95,6 +110,7 @@ services:
       THREADS_LIVE: ${THREADS_LIVE:-false}
       PINTEREST_LIVE: ${PINTEREST_LIVE:-false}
       BILLING_LIVE: ${BILLING_LIVE:-false}
+      BILLING_PROVIDER: ${BILLING_PROVIDER:-stripe}
       SIGNUP_MODE: ${SIGNUP_MODE:-invite}
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
       LEGAL_NAME: ${LEGAL_NAME:-}
@@ -121,8 +137,15 @@ services:
       TRUST_PROXY: "true"
       SIGNUP_MODE: ${SIGNUP_MODE:-invite}
       SIGNUP_EMAILS: ${SIGNUP_EMAILS:-}
+      EMAIL_API_USERS: ${EMAIL_API_USERS:-}
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
       BILLING_LIVE: ${BILLING_LIVE:-false}
+      BILLING_PROVIDER: ${BILLING_PROVIDER:-stripe}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRICE_SOLO: ${STRIPE_PRICE_SOLO:-}
+      STRIPE_PRICE_AGENCY: ${STRIPE_PRICE_AGENCY:-}
+      STRIPE_PORTAL: ${STRIPE_PORTAL:-}
       POLAR_ACCESS_TOKEN: ${POLAR_ACCESS_TOKEN:-}
       POLAR_WEBHOOK_SECRET: ${POLAR_WEBHOOK_SECRET:-}
       POLAR_PRODUCT_SOLO: ${POLAR_PRODUCT_SOLO:-}
@@ -211,15 +234,22 @@ services:
     entrypoint: ["node", "dist/infra/operator.js"]
     command: []
     environment:
-      <<: *admin
+      <<: [*admin, *pictures]
+      APP_ENV: ${APP_ENV:-production}
       TOKEN_KEY: ${TOKEN_KEY}
       META_TOKEN_KEY: ${META_TOKEN_KEY:-}
       GSC_TOKEN_KEY: ${GSC_TOKEN_KEY:-}
+      DOMAIN: ${DOMAIN}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_PRICE_SOLO: ${STRIPE_PRICE_SOLO:-}
+      STRIPE_PRICE_AGENCY: ${STRIPE_PRICE_AGENCY:-}
+      STRIPE_PORTAL: ${STRIPE_PORTAL:-}
   backup:
     image: ${BACKUP_IMAGE:-growthpilot-backup:latest}
     restart: unless-stopped
     init: true
     environment:
+      <<: *pictures
       PGHOST: postgres
       PGUSER: gp_admin
       PGPASSWORD: ${POSTGRES_PASSWORD}

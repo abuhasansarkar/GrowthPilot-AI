@@ -36,10 +36,9 @@ import {
   write,
 } from "../../packages/contracts/studio";
 import type { Snapshot } from "../../packages/contracts/planner";
-import {
-  normalizeImage,
-  renderGraphic,
-} from "../../packages/providers/graphics";
+import { normalizeImage } from "../../packages/providers/graphics";
+import { StorageError } from "../../packages/providers/storage";
+import { draw, keepPicture, planPicture } from "../../packages/db/pictures";
 type Scope = { workspace_id: string; campaign_id: string };
 async function access<T>(
   req: Request,
@@ -241,15 +240,20 @@ export class StudioApi {
   ) {
     parse(z.strictObject({ rights: z.literal("true") }), body);
     if (!file) throw new BadRequestException();
-    await access(req, async () => true, false);
+    const key = await access(
+      req,
+      (tx, where) => planPicture(tx, where.workspace_id),
+      false,
+    );
     const image = await normalizeImage(file.buffer).catch(() => {
       throw new BadRequestException(
         "Use a static JPEG, PNG or WebP up to 16 MP.",
       );
     });
+    const picture = await keepPicture(key, image);
     return access(req, async (tx, where, author) =>
       tx.studio_assets.create({
-        data: { ...where, author, rights: true, image: new Uint8Array(image) },
+        data: { ...where, author, rights: true, ...picture },
         select: { id: true },
       }),
     );
@@ -272,7 +276,8 @@ export class StudioApi {
     const photo = assets.find((a) => a.id === g.photo),
       logo = assets.find((a) => a.id === g.logo);
     if (!photo || (g.logo && !logo)) throw new NotFoundException();
-    const image = await renderGraphic(g, photo.image, logo?.image).catch(() => {
+    const image = await draw({ graphic: g, photo, logo }).catch((e) => {
+      if (e instanceof StorageError) throw e;
       throw new BadRequestException("Check image dimensions.");
     });
     return new StreamableFile(image, { type: "image/png" });

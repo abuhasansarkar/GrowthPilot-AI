@@ -44,13 +44,14 @@ import {
   readGrant,
   saveGrant,
 } from "../../packages/db/channels";
-import { asOwner, graphic, Held } from "../../packages/db/delivery";
+import { artwork, asOwner, Held } from "../../packages/db/delivery";
+import { draw } from "../../packages/db/pictures";
 import { ChannelError, channels } from "../../packages/providers/channels";
 import { mediaTicket } from "../../packages/providers/media";
 import { photo } from "../../packages/providers/photo";
 import { origin, principal, type Actor } from "./identity";
 import { providerReturn } from "./connect";
-import { redis, throttle } from "./limits";
+import { recall, redis, throttle } from "./limits";
 import { audit, member, parse, scoped } from "./workspaces";
 type Tx = Prisma.TransactionClient;
 const callback = origin + "/v1/channels/callback";
@@ -66,7 +67,7 @@ const note = (w: string, a: Actor) =>
   "channel:note:" + w + ":" + a.id + ":" + a.sessionId;
 // Says once more why the last sign-in on this device did not work.
 export async function withNotice(w: string, a: Actor, states: ChannelStates) {
-  const last = JSON.parse((await redis.get(note(w, a))) ?? "{}");
+  const last = JSON.parse((await recall(note(w, a))) ?? "{}");
   const n = network.safeParse(last.network).data;
   if (n) states[n].notice = String(last.notice);
   return states;
@@ -263,7 +264,7 @@ export class Media {
     const ticket = token.length < 1000 ? mediaTicket(token) : null;
     if (!ticket) throw new NotFoundException();
     await throttle("media:" + ticket.review, 60);
-    const jpeg = await asOwner(ticket.workspace, async (tx) => {
+    const found = await asOwner(ticket.workspace, async (tx) => {
       const r = (await tx.reviews.findFirst({
         where: {
           workspace_id: ticket.workspace,
@@ -272,13 +273,14 @@ export class Media {
           state: "approved",
         },
       })) as unknown as Review | null;
-      const png = r && (await graphic(tx, ticket.workspace, r));
-      return png ? (await photo(r.snapshot.item, png)).jpeg : null;
+      const art = r && (await artwork(tx, ticket.workspace, r));
+      return art ? { art, item: r.snapshot.item } : null;
     }).catch((e: unknown) => {
       if (e instanceof Held) return null;
       throw e;
     });
-    if (!jpeg) throw new NotFoundException();
+    if (!found) throw new NotFoundException();
+    const { jpeg } = await photo(found.item, await draw(found.art));
     return new StreamableFile(jpeg, { type: "image/jpeg" });
   }
 }

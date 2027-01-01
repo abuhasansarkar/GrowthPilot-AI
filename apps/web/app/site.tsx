@@ -2,15 +2,11 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { Navigation } from "lucide-react";
 import { en as t } from "./en";
-export function SiteHeader({ dark }: { dark?: boolean }) {
+export function SiteHeader() {
   return (
-    <header className={dark ? "bg-[#0f3a38] text-white" : "site-head"}>
+    <header className="site-head">
       <div className="wrap top">
-        <Link
-          href="/"
-          className={"brandmark" + (dark ? " hero-mark" : "")}
-          aria-label="GrowthPilot home"
-        >
+        <Link href="/" className="brandmark" aria-label="GrowthPilot home">
           <span>
             <Navigation aria-hidden size={18} fill="currentColor" />
           </span>

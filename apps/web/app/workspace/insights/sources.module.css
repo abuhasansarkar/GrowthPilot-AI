@@ -1,0 +1,83 @@
+.months {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.months b {
+  min-width: 9.5em;
+  font-size: 17px;
+  text-align: center;
+  color: var(--ink);
+}
+.months button {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  cursor: pointer;
+  background: var(--card, #fff);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  place-items: center;
+}
+.months button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.sources th[scope="row"] {
+  min-width: 190px;
+}
+.track {
+  display: block;
+  height: 8px;
+  margin-top: 8px;
+  overflow: hidden;
+  background: var(--soft);
+  border-radius: 4px;
+}
+.track span {
+  display: block;
+  min-width: 4px;
+  height: 100%;
+  background: #10796a;
+  border-radius: 0 4px 4px 0;
+}
+.track span[data-silent] {
+  background: #8fa3a0;
+}
+.post {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+@media (max-width: 560px) {
+  .sources th[scope="row"],
+  .sources :is(th, td):first-child {
+    min-width: 104px;
+  }
+  .sources :is(th, td) {
+    padding: 9px 6px;
+  }
+}
+.profile {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 16px;
+}
+.profile dt {
+  font-size: 13.5px;
+  color: var(--ink-soft);
+}
+.profile dd {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.profile small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--ink-soft);
+}

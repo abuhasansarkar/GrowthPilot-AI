@@ -149,3 +149,42 @@ Adds `app_devices` with one row for each signed-in phone. The row references its
 - has_phone() answers only yes or no. notify_members() uses it to plan a phone message for people who have a phone.
 
 Take a dump, stop the app, then run pnpm migrate and pnpm generate. For rollback set PUSH_LIVE=false, stop the worker and run `DELETE FROM automation_queue WHERE kind='push'` as the migration role, because an older worker does not know this job. notify_members() keeps planning such jobs while phones are signed in, so also run `DELETE FROM app_devices`, which signs nobody out of the website. Keep the table and the functions. The older build ignores them.
+
+## Migration 0039_picture_storage
+
+A row of `studio_assets` now holds either `image` or the pair `object_key` and `digest`, checked by the database. The key must begin with the workspace of the row. Existing pictures stay as they are.
+
+- `media_removals` holds file names and dates only. It has no workspace column, so it outlives an erased workspace. The runtime role cannot read or change it.
+- plan_media() writes a new name down before its upload. A picture with an unplanned name is refused.
+- Deleting a row plans the removal of its file at once. Moving a picture back to the database plans it after 35 days.
+- media_due() and media_removed() are for the hourly job of the worker. A file that a picture uses is never returned.
+
+Take a dump, stop the app, then run pnpm migrate and pnpm generate. For rollback set MEDIA_STORE=database, run `pnpm ops media-move database` and wait for its success before the older build starts, because that build cannot read a picture from the bucket. Keep the columns, the table and the functions.
+
+## Migration 0040_stripe
+
+Adds the unique column `stripe_customer` to `subscriptions`. It is empty for every existing row and follows the same row security. It holds the ID of a customer at Stripe, no card and no name.
+
+The trial is now 7 days. A workspace without a row counts from its creation, so a trial that is older than 7 days ends when this build starts. Trials with a row keep the end that they have.
+
+Take a dump, stop the app, then run pnpm migrate and pnpm generate. For rollback set BILLING_LIVE=false first and keep the column. The older build does not know subscriptions at Stripe and cannot stop them when a workspace is deleted, so cancel those in the Dashboard of Stripe.
+
+## Migrations 0041 to 0045
+
+Five migrations for the customer needs of [the plan](CUSTOMER-NEEDS-PLAN.md). They add tables and columns and change no existing row, except that open posts get their first daily look.
+
+| Migration           | Adds                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------ |
+| 0041_quote_requests | quote_forms, quote_requests, quote_photos, sales_customers.phone                     |
+| 0042_review_asks    | review_setup, review_asks                                                            |
+| 0043_agency_care    | client_report_plans, client_report_people, reminder settings, two times on reviews   |
+| 0044_google_profile | google_replies and a task for each connected Google profile                          |
+| 0045_customer_mail  | news_setup, news_consents, news_stops, news_letters, news_sends, quote_requests.news |
+
+- Row security lets only the owner read all of these tables.
+- quote_form_owner() tells which workspace owns a public form and nothing else. clean_quote_requests() removes old contact details once an hour.
+- news_sent_lately() counts the customer emails of the last hour over all workspaces. It returns one number.
+- news_stops has no reference to the customer and the runtime role cannot delete from it.
+- Each migration widens the check on automation_queue.kind: lead, ask, waiting, client_report, google and news.
+
+Take a dump, stop the app, then run pnpm migrate and pnpm generate. For rollback stop the worker and run `DELETE FROM automation_queue WHERE kind IN ('lead','ask','waiting','client_report','google','news')` as the migration role, because an older worker does not know these jobs. Keep the tables. The triggers watch_reviews and watch_google keep planning such jobs, so also drop both triggers before the older build starts.

@@ -5,6 +5,42 @@ import { createServer } from "node:net";
 const config = { ...parse(readFileSync(".env")), ...process.env };
 const dev = !process.argv.includes("--preview");
 const children = new Set();
+const mailKeys = [
+  "SMTP_URL",
+  "SMTP_HOST",
+  "SMTP_PORT",
+  "SMTP_USER",
+  "SMTP_PASS",
+  "SMTP_FROM",
+  "SMTP_LIVE",
+  "CUSTOMER_MAIL_LIVE",
+  "CUSTOMER_MAIL_HOURLY",
+  "MAIL_FROM",
+];
+// Only the API and the worker reach the picture storage.
+const storageKeys = [
+  "MEDIA_STORE",
+  "S3_ENDPOINT",
+  "S3_BUCKET",
+  "S3_ACCESS_KEY_ID",
+  "S3_SECRET_ACCESS_KEY",
+];
+// Only the API talks to the payment service.
+const billingKeys = [
+  "BILLING_LIVE",
+  "BILLING_PROVIDER",
+  "STRIPE_SECRET_KEY",
+  "STRIPE_WEBHOOK_SECRET",
+  "STRIPE_PRICE_SOLO",
+  "STRIPE_PRICE_AGENCY",
+  "STRIPE_PORTAL",
+  "STRIPE_API",
+  "POLAR_ACCESS_TOKEN",
+  "POLAR_WEBHOOK_SECRET",
+  "POLAR_PRODUCT_SOLO",
+  "POLAR_PRODUCT_AGENCY",
+  "POLAR_SANDBOX",
+];
 const googleKeys = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"];
 // The API signs in to these networks and the worker posts and renews access.
 const channelKeys = [
@@ -73,7 +109,9 @@ function launch(args, keys) {
     "GSC_TOKEN_KEY",
     "GSC_TEST_WORKSPACE",
     "TOKEN_KEY",
-    "SMTP_URL",
+    ...mailKeys,
+    ...storageKeys,
+    ...billingKeys,
     "BACKUP_KEY",
     "EXPO_ACCESS_TOKEN",
   ])
@@ -115,14 +153,10 @@ function startService(app) {
             "INBOX_TEST_KEY",
             "SESSION_SECRET",
             "SANDBOX_WEBHOOK_SECRET",
-            "BILLING_LIVE",
-            "POLAR_ACCESS_TOKEN",
-            "POLAR_WEBHOOK_SECRET",
-            "POLAR_PRODUCT_SOLO",
-            "POLAR_PRODUCT_AGENCY",
-            "POLAR_SANDBOX",
+            ...billingKeys,
             "SIGNUP_MODE",
             "SIGNUP_EMAILS",
+            "EMAIL_API_USERS",
             "SUPPORT_EMAIL",
             "TRUST_PROXY",
             "APP_SCHEME",
@@ -149,8 +183,8 @@ function startService(app) {
       "PUSH_LIVE",
       "EXPO_ACCESS_TOKEN",
       "TOKEN_KEY",
-      "SMTP_URL",
-      "MAIL_FROM",
+      ...mailKeys,
+      ...storageKeys,
       "APP_URL",
       "API_URL",
       "CRM_TEST_SEND",
@@ -205,6 +239,7 @@ launch(
     "META_LIVE",
     ...channelKeys.filter((key) => key.endsWith("_LIVE")),
     "BILLING_LIVE",
+    "BILLING_PROVIDER",
     "DEMO_ENABLED",
     "SIGNUP_MODE",
     "SUPPORT_EMAIL",

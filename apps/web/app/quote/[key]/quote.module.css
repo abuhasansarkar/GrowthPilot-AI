@@ -1,0 +1,185 @@
+.page {
+  box-sizing: border-box;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  min-height: 100svh;
+  padding: clamp(0px, 4vw, 48px) clamp(0px, 3vw, 24px);
+}
+.framed {
+  min-height: 0;
+  padding: 0;
+}
+.sheet {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  max-width: 620px;
+  padding: clamp(20px, 5vw, 36px);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+.framed .sheet {
+  max-width: none;
+  border-radius: 14px;
+}
+.sheet header {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.sheet header p {
+  max-width: 56ch;
+  white-space: pre-line;
+  color: var(--ink-soft);
+}
+/* Large enough for a thumb, and 16px keeps the iPhone from zooming in. */
+.sheet :is(input:not([type="file"]), select, textarea) {
+  min-height: 48px;
+  font-size: 16px;
+}
+.sheet textarea {
+  min-height: 104px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.sheet [aria-invalid="true"] {
+  border-color: #b63541;
+}
+.problem {
+  display: block;
+  margin-top: -8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--rose-ink);
+}
+.pair .problem {
+  margin-top: 6px;
+}
+.small {
+  font-size: 13.5px;
+  color: var(--ink-soft);
+}
+.call {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 16px 8px 12px;
+  color: var(--mint-ink);
+  background: var(--mint);
+  border-radius: 12px;
+}
+.call svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.call b {
+  white-space: nowrap;
+}
+.photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+.photo img {
+  width: 132px;
+  height: 100px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.photo label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 16px;
+  cursor: pointer;
+  background: var(--soft);
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 12px;
+}
+.photo label:hover {
+  border-color: var(--brand);
+}
+.photo label svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--brand);
+}
+.photo small {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+.photo input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+.photo label:focus-within {
+  outline: 3px solid #1d7fb0;
+  outline-offset: 2px;
+}
+.sheet .send {
+  min-height: 52px;
+  font-size: 16px;
+}
+.trap {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.thanks {
+  justify-items: start;
+}
+.thanks > svg {
+  width: 40px;
+  height: 40px;
+  color: var(--brand);
+}
+.thanks h1:focus {
+  outline: none;
+}
+.thanks p {
+  white-space: pre-line;
+}
+.ghost {
+  display: block;
+  height: 64px;
+  background: var(--soft);
+  border-radius: 12px;
+}
+.sheet .agree {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  font-size: 14.5px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.sheet .agree input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  margin: 0;
+}

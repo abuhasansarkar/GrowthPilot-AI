@@ -211,6 +211,8 @@ These tests use recorded answers. No request leaves the computer.
 
 - tests/cms.test.ts drives a small copy of Shopify, Webflow, Ghost and Wix through draft, comparison, publication and refusal.
 - tests/channels.test.ts covers sign-in, posting, renewal and failure of the five networks, the image address, the form digest and the connection report.
+- tests/stripe.test.ts covers the keys, signatures, forms, page addresses, unusual orders of events and the three operator commands without a database.
+- tests/payments.test.ts runs the real API and database against tests/stripe-server.ts, a small copy of Stripe on this computer: trial, first payment, renewal, refused card, change, refund, cancellation, deletion, forged, repeated and late messages.
 - tests/polar.test.ts covers signatures, a subscription from first payment to refund, and late messages.
 - tests/live.test.ts runs the API and the worker with live settings and a real database: isolation, sign-in, approval, sending, a lost answer, renewal, a paid plan and the form link.
 - tests/live.spec.ts checks the Channels and Billing screens of a live server in the browser with an accessibility scan and at 320 px.
@@ -233,3 +235,62 @@ Owner click path: sign in → Settings → Devices. Every browser and phone is l
 ## Workflow branches and mobile reliability
 
 The local [release review](evidence/Release-Review/README.md) covers value branches, device retries, mobile edits and the QA migration. Use `pnpm api:export` after rebuilding the API. The index also identifies bearer authentication and optional replay. The comparison log only counts JSON contracts. Media formats and redirects are checked by tests/app-api.test.ts and tests/live.test.ts.
+
+## Transactional email
+
+- tests/smtp.test.ts covers the settings, the checks before a start, refused messages, the kinds of failure, the switch for real email, the website route and the rule that keeps mail code out of the website. It needs no server.
+- tests/email.test.ts covers the endpoint with a real database and Mailpit: rights, missing fields, repeats, the limit, a server that is down and a server without encryption.
+- tests/email.spec.ts sends through `/api/send-email` of the running website.
+- tests/verification.test.ts covers the code for a new account: one use, wrong guesses, a second sign-up, a new code, the limit, an email that leaves without a local link, a mail server that is down and the closed routes. It also covers the reset email and the limits for an hour and a day. tests/verification.spec.ts goes the same way in a browser.
+
+First test with SendPulse, after part ক of [the owner list](OWNER-CHECKLIST.md): sign in at the local website with an account from `EMAIL_API_USERS`, send to your own address and expect `"live": true`. Check sender, SPF and DKIM in the header of the received email.
+
+## Pictures in the bucket
+
+- tests/storage.test.ts covers the signature with examples from Amazon, the settings, retries, a changed file and messages without a login. tests/bucket.ts is a small copy of the storage on this computer.
+- tests/pictures.test.ts covers tenants, unfinished uploads, an erased workspace, moving pictures both ways and the check of the owner, with a real database.
+- tests/app-api.test.ts uploads as a phone, and tests/live.test.ts holds a scheduled post while the storage is away.
+- tests/deploy-check.sh covers the copy of the pictures in the backup job.
+
+To run the whole app with a bucket on this computer, start any S3 server at `http://127.0.0.1:PORT` with the region auto, make a bucket and set the five names in `.env`. Only local mode accepts such an address.
+
+First test with R2, after part ক of [the owner list](OWNER-CHECKLIST.md): run `pnpm ops media-check`, upload a picture in Studio, send it for review and open it there. The file appears in the bucket under `media/`.
+
+## Monthly plans
+
+First test with a Stripe test key, after part খ of [the owner list](OWNER-CHECKLIST.md): open Billing in a new workspace, choose Solo and pay with card 4242 4242 4242 4242. Expect a trial with "Solo starts then for $49.00 each month". Press "Pay $49.00 and start solo today", then cancel under "Manage subscription". Refund the payment in the Dashboard of Stripe and expect "Read only".
+
+## Unsaved text and short outages
+
+- tests/unsaved.spec.ts types like a person: words during a save in Studio, a save that fails, planner edits before a change of campaign, a form during failed background checks, and a comment that goes out with a decision.
+- tests/resilience.test.ts covers the largest content pack, the largest cost import, every read page without Redis in demo and live mode, and a verified website that does not answer. Names are answered by the test, so it needs no network.
+
+## Landing page
+
+- tests/landing.spec.ts approves the sample posts with the keyboard, changes an approved text, pauses the sample schedule, switches the screens, looks for cut-off parts at five widths, and opens the page with motion, with less motion and without 3D graphics.
+- tests/preview.spec.ts checks the same page for accessibility at 360, 768 and 1440 px. tests/live.spec.ts checks the list of planned work.
+
+By hand: open the home page, press Approve and watch the plane leave. Press "Ask for changes" on the next post. Scroll slowly through the four steps and change a word in the second one. Then repeat on a phone.
+
+New pictures of the first scene: open the page with "reduce motion", take a picture of the harbor without text at 1600 × 1000 and at 430 × 932, and save them as `harbor-wide.webp` and `harbor-tall.webp` in `apps/web/public`.
+
+## Quote requests, reviews and customer emails
+
+| Part                  | Unit                                        | With a database              | Browser                      |
+| --------------------- | ------------------------------------------- | ---------------------------- | ---------------------------- |
+| Quote form and alerts | tests/leads.test.ts                         | tests/quotes.test.ts         | tests/quotes.spec.ts         |
+| Monthly sources       | tests/customer-sources.test.ts              | tests/sources.test.ts        | tests/quotes.spec.ts         |
+| Review requests       | tests/reputation.test.ts                    | tests/quotes.test.ts         | tests/quotes.spec.ts         |
+| Photo to post         | tests/photo-post.test.ts                    | tests/photos.test.ts         | tests/photos.spec.ts         |
+| Agency                | tests/waiting.test.ts                       | tests/care.test.ts           | tests/care.spec.ts           |
+| Google profile        | tests/google-profile.test.ts, crawl.test.ts | tests/google-reviews.test.ts | tests/google-profile.spec.ts |
+| Customer emails       | tests/customer-mail.test.ts                 | tests/news.test.ts           | tests/customer-mail.spec.ts  |
+
+By hand, with the demo data and the local test inbox:
+
+1. Open Quote requests, turn the form on and open its link in a private window. Send a request with a photo. Expect an alert and the request in the list.
+2. Answer it, mark it as won with a value, then open Insights > Where customers came from.
+3. Open Google reviews, save the link of a profile and ask the customer. Connect Google Business under Channels, then answer a sample review.
+4. Open Photo to post, add two photos and choose two channels. Expect two drafts in Content Studio.
+5. Under Automation, set the reminder and the second person. Under Client reports, add an address for the weekly email and press the stop link in the test inbox.
+6. Open Customer emails, save the sender, mark one person, send a test and then the letter. Press "Stop these emails" in the test inbox and expect that person under "Stopped your emails".

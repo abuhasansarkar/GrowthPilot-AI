@@ -28,6 +28,7 @@ import {
 } from "../packages/providers/channels";
 import sharp from "sharp";
 import { mediaLink } from "../packages/providers/media";
+import { digestOf } from "../packages/providers/storage";
 import { compile } from "../packages/providers/planner";
 import type { Item } from "../packages/contracts/studio";
 import { Calendar } from "../apps/api/calendar";
@@ -93,6 +94,7 @@ const flags = {
   PINTEREST_APP_ID: "app",
   PINTEREST_APP_SECRET: "app-secret",
   BILLING_LIVE: "true",
+  BILLING_PROVIDER: "polar",
   POLAR_ACCESS_TOKEN: "token",
   POLAR_WEBHOOK_SECRET: "webhook-secret",
   POLAR_PRODUCT_SOLO: "solo-id",
@@ -608,6 +610,75 @@ it("serves only the approved image of a valid address", async () => {
   const parts: Buffer[] = [];
   for await (const part of file.getStream()) parts.push(part);
   expect((await sharp(Buffer.concat(parts)).metadata()).format).toBe("jpeg");
+});
+it("holds a post while the picture storage is away and then sends it once", async () => {
+  live({
+    MEDIA_STORE: "r2",
+    S3_ENDPOINT: `https://${"a".repeat(32)}.r2.cloudflarestorage.com`,
+    S3_BUCKET: "pictures",
+    S3_ACCESS_KEY_ID: "id",
+    S3_SECRET_ACCESS_KEY: "secret",
+  });
+  const png = await sharp({
+    create: { width: 1300, height: 1300, channels: 3, background: "#185a43" },
+  })
+    .png()
+    .toBuffer();
+  const key = `media/${w}/${randomUUID()}`;
+  await admin.query(
+    "INSERT INTO media_removals(object_key,due) VALUES($1,now()+interval '1 day')",
+    [key],
+  );
+  const asset = await one(
+    "INSERT INTO studio_assets(workspace_id,campaign_id,author,rights,object_key,digest) VALUES($1,$2,$3,true,$4,$5) RETURNING id",
+    [w, campaign, owner, key, digestOf(png)],
+  );
+  const calls = network(() => ({ id: "p1" }));
+  const outside = globalThis.fetch;
+  let answer = () => new Response("", { status: 503 });
+  vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) =>
+    new URL(input).hostname.endsWith(".r2.cloudflarestorage.com")
+      ? answer()
+      : outside(input, init),
+  );
+  const graphic = {
+    photo: asset.id,
+    logo: null,
+    color: "#185a43",
+    alt: "Green square",
+    x: 50,
+    y: 50,
+    zoom: 1,
+    layout: "square",
+  };
+  const id = await post({}, { assetIds: [asset.id], graphic });
+  const held = await deliver(id);
+  expect(held).toMatchObject({ status: "scheduled", state: "ready" });
+  expect(held.reason).toMatch(/^The picture storage did not answer/);
+  expect(calls).toEqual([]);
+  const again = async (review: string) => {
+    await admin.query(
+      "UPDATE outbox o SET next_attempt=now()-interval '1 second' FROM publications p WHERE p.id=o.publication_id AND p.review_id=$1",
+      [review],
+    );
+    for (const job of await claim(w)) await processDelivery(job);
+    return one("SELECT * FROM publications WHERE review_id=$1", [review]);
+  };
+  answer = () => new Response(new Uint8Array(png));
+  expect(await again(id)).toMatchObject({
+    status: "confirmed",
+    receipt: { kind: "photo", remoteId: "p1" },
+  });
+  expect(calls.filter((c) => c.endsWith("/threads_publish"))).toHaveLength(1);
+  // A file that differs from the approved picture is never sent.
+  answer = () => new Response("exchanged");
+  calls.length = 0;
+  const wrong = await deliver(
+    await post({}, { assetIds: [asset.id], graphic }),
+  );
+  expect(wrong).toMatchObject({ status: "failed" });
+  expect(wrong.reason).toMatch(/differs from the uploaded one/);
+  expect(calls).toEqual([]);
 });
 it("takes an article and a post from draft to receipt", async () => {
   live();

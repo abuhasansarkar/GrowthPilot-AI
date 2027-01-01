@@ -3,7 +3,6 @@ import { db } from ".";
 import { settings } from "../providers";
 import { tokenKeys, lock, unlock } from "../providers/keys";
 import { mediaLink } from "../providers/media";
-import { photo } from "../providers/photo";
 import {
   ChannelError,
   channels,
@@ -19,7 +18,8 @@ import {
 } from "../contracts/channels";
 import { networkIds, networks, type Network } from "../contracts/demo";
 import type { Review } from "../contracts/review";
-import { asOwner, currentApproval, graphic, permalink } from "./delivery";
+import { artwork, asOwner, currentApproval, permalink } from "./delivery";
+import type { Artwork } from "./pictures";
 import { Held } from "./held";
 type Tx = Prisma.TransactionClient;
 const context = (w: string, network: string) => "channel:" + network + ":" + w;
@@ -193,7 +193,15 @@ export async function prepareChannel(
   workspace_id: string,
   actor: string,
   r: Review,
-): Promise<{ channel: ChannelIdentity; posting: Posting } | undefined> {
+): Promise<
+  | {
+      channel: ChannelIdentity;
+      posting: Posting;
+      art?: Artwork;
+      url: string | null;
+    }
+  | undefined
+> {
   const { channel, item } = r.snapshot;
   if (!channel || item.channel !== networks[channel.network].channel)
     throw new Held("Missing channel approval.");
@@ -203,16 +211,14 @@ export async function prepareChannel(
   const access = await openChannel(tx, workspace_id, actor, channel);
   const cta = await permalink(tx, workspace_id, r);
   if (!cta) return;
-  const image = await photo(item, await graphic(tx, workspace_id, r));
   return {
     channel,
     posting: {
       ...access,
       item: { ...item, cta },
-      ...(item.graphic
-        ? { picture: { ...image, url: mediaLink(workspace_id, r) } }
-        : {}),
     },
+    art: await artwork(tx, workspace_id, r),
+    url: mediaLink(workspace_id, r),
   };
 }
 // Runs every hour. A network that refuses a new token asks the owner to sign in again.

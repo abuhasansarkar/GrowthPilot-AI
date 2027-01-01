@@ -177,18 +177,19 @@ test("a customer buys and manages a plan on the payment page", async ({
   const bill = {
     state: {
       plan: "trial",
-      status: "active",
+      status: "trial",
       start: now,
-      end: now + 14 * 86400000,
+      end: now + 7 * 86400000,
       cycle: randomUUID(),
       offset: 0,
-      next: null,
+      next: null as string | null,
       sequence: 0,
     },
     used: 2,
     checkout: null as null,
     readonly: false,
     subscribed: false,
+    linked: false,
     invoices: [] as object[],
     deletion: null as null,
     erases: null as null,
@@ -196,6 +197,8 @@ test("a customer buys and manages a plan on the payment page", async ({
     cost: 0,
     sandbox: false,
     online: true,
+    partner: "Stripe",
+    test: true,
     automationExport: false,
     contact: "help@growthpilot-fixture.com",
   };
@@ -203,6 +206,20 @@ test("a customer buys and manages a plan on the payment page", async ({
   const bodies: unknown[] = [];
   await p.route("**/v1/workspaces/" + wid + "/billing**", (r) => {
     const { pathname } = new URL(r.request().url());
+    if (pathname.endsWith("/start")) {
+      if (offline)
+        return r.fulfill({
+          status: 409,
+          json: { message: "The card was refused, so your trial goes on." },
+        });
+      Object.assign(bill.state, {
+        plan: "agency",
+        status: "active",
+        next: null,
+        end: now + month,
+      });
+      return r.fulfill({ status: 201, json: { result: "applied" } });
+    }
     if (pathname.endsWith("/checkout") || pathname.endsWith("/portal")) {
       bodies.push(r.request().postDataJSON());
       if (offline)
@@ -215,34 +232,80 @@ test("a customer buys and manages a plan on the payment page", async ({
     return r.fulfill({ json: bill });
   });
   await p.goto("/workspace/billing/" + wid);
-  await expect(p.getByText(/secure page of our payment partner/)).toBeVisible();
+  await expect(
+    p.getByText(/secure page of our payment partner Stripe/),
+  ).toBeVisible();
+  await expect(p.getByText(/Only the test cards of Stripe work/)).toBeVisible();
+  await expect(p.getByText(/7-day trial with 12 credits/)).toBeVisible();
   await expect(p.getByText(/sandbox/i)).toHaveCount(0);
   await expect(button(p, "Manage subscription")).toHaveCount(0);
   await button(p, "Choose agency").click();
   await expect(p.getByRole("alert").first()).toContainText("did not answer");
   offline = false;
+  await expect(p.getByText(/Your trial stays free until/)).toBeVisible();
   await button(p, "Choose agency").click();
   await expect(p).toHaveURL(/\/pricing\?to=2$/);
-  expect(bodies).toEqual([{ plan: "agency" }, { plan: "agency" }]);
+  await p.goto("/workspace/billing/" + wid);
+  await p.getByLabel("Skip the trial and start today").check();
+  await expect(p.getByText(/You pay today/)).toBeVisible();
+  await button(p, "Choose solo").click();
+  await expect(p).toHaveURL(/\/pricing\?to=3$/);
+  expect(bodies).toEqual([
+    { plan: "agency" },
+    { plan: "agency" },
+    { plan: "solo", today: true },
+  ]);
   // Back from the payment page before the confirmation has arrived.
   await p.goto("/workspace/billing/" + wid + "?paid=1");
   await expect(
     p.getByText(/Waiting for the payment to be confirmed/),
   ).toBeVisible();
   await clean(p);
-  Object.assign(bill, {
-    subscribed: true,
-    state: { ...bill.state, plan: "agency", end: now + month },
-  });
-  await expect(p.getByRole("region", { name: "Current plan" })).toContainText(
-    "Agency plan",
+  Object.assign(bill, { subscribed: true, linked: true });
+  bill.state.next = "agency";
+  const current = p.getByRole("region", { name: "Current plan" });
+  // The trial goes on with the chosen plan behind it.
+  await expect(current).toContainText(
+    "Agency starts then for $149.00 each month. Cancel before that day and you pay nothing.",
     { timeout: 15000 },
   );
+  await expect(current).toContainText("Trial plan");
   await expect(p.getByText(/Waiting for the payment/)).toHaveCount(0);
+  await clean(p);
+  await capture(p, "live-billing-trial");
+  offline = true;
+  await button(p, "Pay $149.00 and start agency today").click();
+  await expect(p.getByRole("alert").first()).toContainText("card was refused");
+  offline = false;
+  await button(p, "Pay $149.00 and start agency today").click();
+  await expect(current).toContainText("Agency plan");
+  await expect(button(p, "Pay $149.00 and start agency today")).toHaveCount(0);
   await expect(button(p, "Choose solo")).toHaveCount(0);
   await capture(p, "live-billing");
   await button(p, "Manage subscription").click();
-  await expect(p).toHaveURL(/\/pricing\?to=3$/);
+  await expect(p).toHaveURL(/\/pricing\?to=4$/);
+  // A payment that failed, and a plan that was cancelled.
+  bill.state.status = "grace";
+  await p.goto("/workspace/billing/" + wid);
+  await expect(p.getByRole("alert").first()).toContainText(
+    "The last payment did not go through",
+  );
+  await clean(p);
+  await p.setViewportSize({ width: 320, height: 800 });
+  expect(
+    await p.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(0);
+  bill.state.status = "cancelled";
+  bill.subscribed = false;
+  await p.reload();
+  await expect(current).toContainText("Access ends");
+  // It still runs at the payment service, so it is renewed there.
+  await expect(button(p, "Manage subscription")).toBeVisible();
+  await expect(button(p, "Choose solo")).toHaveCount(0);
+  Object.assign(bill, { readonly: true, linked: false });
+  await p.reload();
+  await expect(button(p, "Choose solo")).toBeVisible();
+  await expect(p.getByLabel("Skip the trial and start today")).toHaveCount(0);
 });
 test("the landing page lists planned work without offering it", async ({
   page: p,
