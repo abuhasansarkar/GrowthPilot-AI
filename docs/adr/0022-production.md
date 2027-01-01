@@ -12,7 +12,7 @@ The owner asked on 2026-12-27 for everything that still separated the local prev
 - **Sale by invoice.** An operator command records a paid invoice and starts the plan through the same event table as the sandbox. A card provider can replace it later without a schema change.
 - **Deletion is real.** A workspace is erased seven days after the request, which can be withdrawn until then. Requests recorded before migration 0022 have no date and are never erased automatically. Invoice numbers and amounts stay. A restore removes erased workspaces again.
 - **Closed sign-up.** By default only listed owners and invited people can create an account.
-- **Scripts need a nonce.** The page policy now limits scripts too, which completes the open point of ADR 0021. Every page is therefore rendered per request. Styles still allow inline values, because the interface libraries set them on elements.
+- **Scripts need a nonce.** The page policy now limits scripts too, which completes the open point of ADR 0021. Every page is therefore rendered per request. Styles still allow inline values, because the interface libraries set them on elements. Parts that load later get the same nonce from apps/web/instrumentation-client.ts.
 - **Errors have a code.** The customer sees a code and the log holds the type, the place and the same code. Messages are left out, because they can quote customer data.
 
 ## Left out, with the reason

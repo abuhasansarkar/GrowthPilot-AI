@@ -347,3 +347,4 @@ The owner authorized the whole [plan](CUSTOMER-NEEDS-PLAN.md) on 2027-01-01.
 - "Start free for 7 days" is the same button everywhere. The sign-up page repeats what is free. A shared link shows a picture of the harbor.
 - System status and the demo workspace moved from the home page to the Status page.
 - No migration, no new package and no new setting. Decision [0054](adr/0054-landing-funnel.md), [evidence](evidence/Landing-Funnel/README.md).
+- Scripts that load after a page carry the same nonce as the page itself.

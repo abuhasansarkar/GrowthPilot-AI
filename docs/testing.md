@@ -184,13 +184,24 @@ Follow the click path in [the report](evidence/UI-Refresh/report.md). tests/shel
 
 In a second copy of the repository, set COMPOSE_PROJECT_NAME to a different name before pnpm test:e2e, pnpm restore:check or any docker compose command.
 
+GitHub runs the browser tests in Linux. A failure that never shows on Windows can be looked for with a Linux browser against the local app:
+
+```sh
+docker run -d --name linux-browser --shm-size 1g -p 127.0.0.1:3999:3999 node:26.13.0-bookworm-slim \
+  sh -c "npx -y playwright@1.66.1 install --with-deps --only-shell chromium && npx -y playwright@1.66.1 run-server --port 3999 --host 0.0.0.0"
+PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:3999/ PW_TEST_CONNECT_EXPOSE_NETWORK='<loopback>' pnpm exec playwright test
+docker rm -f linux-browser
+```
+
+Use the Playwright version of package.json. On Windows, first take `channel` out of the configuration in a private copy, because this container has no Chrome. Three tests read a downloaded file and cannot do so with a browser elsewhere: client-pilot, insights and outcomes. Run them with the local browser. Delete `apps/web/.next` before a build that adds a file Next.js looks for by name, such as instrumentation-client.ts. The old cache does not notice it.
+
 ## Demo data check
 
 Run `pnpm demo:data` with the app running. Sign in with the owner from .local/demo-accounts.json. Harbor Wash shows two scheduled items, two in review, one returned, two simulated receipts, six leads and simulated search data. Quote requests shows two people who wait, Google reviews two people to ask, and Customer emails one draft. North Studio has two items for the owner to decide. Green Leaf Gardens starts empty.
 
 ## Production server check
 
-tests/production.test.ts covers settings, keys, alerts, the public texts and the page policy. tests/server.test.ts covers deletion, invited sign-up, SMTP mail, the operator commands and the stored WordPress login with a real database. tests/site.spec.ts covers the connection screen, account deletion and script nonces in the browser. The first test of a real server follows step 5 of [the deployment guide](deployment.md).
+tests/production.test.ts covers settings, keys, alerts, the public texts and the page policy. tests/server.test.ts covers deletion, invited sign-up, SMTP mail, the operator commands and the stored WordPress login with a real database. tests/site.spec.ts covers the connection screen, account deletion and script nonces in the browser, also of parts that load later. The first test of a real server follows step 5 of [the deployment guide](deployment.md).
 
 ## 2026-12-29 · Campaign assistant
 

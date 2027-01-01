@@ -119,6 +119,29 @@ test("every page runs only scripts with its own nonce", async ({ page: p }) => {
   p.on("console", (m) => {
     if (m.type() === "error") problems.push(m.text());
   });
+  // A part that loads later takes its script tag away again, so each new tag is noted at once.
+  await p.addInitScript(() => {
+    const seen: { late: boolean; nonce: string }[] = [];
+    Object.assign(window, { seenScripts: seen });
+    new MutationObserver((changes) => {
+      for (const { addedNodes } of changes)
+        for (const node of addedNodes)
+          if (node instanceof HTMLScriptElement)
+            seen.push({
+              late: !!node.dataset.webpack,
+              nonce: node.nonce ?? "",
+            });
+    }).observe(document, { childList: true, subtree: true });
+  });
+  const seen = () =>
+    p.evaluate(
+      () =>
+        (
+          window as unknown as {
+            seenScripts: { late: boolean; nonce: string }[];
+          }
+        ).seenScripts,
+    );
   for (const path of ["/", "/account", "/pricing", "/support", "/privacy"]) {
     const res = await p.goto(path);
     const policy = res!.headers()["content-security-policy"]!;
@@ -129,6 +152,14 @@ test("every page runs only scripts with its own nonce", async ({ page: p }) => {
       .evaluateAll((all) => all.map((s) => (s as HTMLScriptElement).nonce));
     expect(found.length).toBeGreaterThan(0);
     expect(new Set(found)).toEqual(new Set([nonce]));
+    // The harbor on the home page is such a later part.
+    if (path === "/")
+      await expect
+        .poll(async () => (await seen()).filter((s) => s.late).length)
+        .toBeGreaterThan(0);
+    expect(new Set((await seen()).map((s) => s.nonce))).toEqual(
+      new Set([nonce]),
+    );
   }
   expect(problems).toEqual([]);
 });
