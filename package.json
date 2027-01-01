@@ -33,6 +33,7 @@
     "prod:check": "tsx infra/environment.ts .env.production"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "6.0.2",
     "@fontsource-variable/figtree": "6.0.0",
     "@nestjs/common": "11.2.15",
     "@nestjs/core": "11.2.15",
@@ -63,6 +64,7 @@
     "rxjs": "7.8.2",
     "sharp": "0.35.6",
     "tailwind-merge": "3.7.3",
+    "three": "0.188.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -77,6 +79,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@types/supertest": "7.2.1",
+    "@types/three": "0.188.0",
     "eslint": "9.39.5",
     "jsqr": "1.4.0",
     "postcss": "8.5.35",

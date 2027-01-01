@@ -218,3 +218,11 @@ Local PASS on phase/ui-refresh, 2026-12-31. Solo and Agency can be sold by the m
 
 - 273 unit, 181 integration and 68 browser tests, and the preview with a Redis outage. Every new test failed on the old code first.
 - **Live gate:** unchanged. No live service was called. Owner acceptance is open.
+
+## Landing page with a 3D harbor
+
+**Local PASS** on phase/ui-refresh, 2027-01-01. The home page has a new design with 2D and 3D animation, made after a look at twelve other home pages. [Evidence](evidence/Landing/README.md), [decision](adr/0047-landing-page.md). New packages `three` and `@fontsource-variable/archivo`. No migration and no new setting.
+
+- The page names no customers, ratings or results, because there are none yet. Sample content is marked.
+- After a local backup the preview on port 3100 runs this build. The 11 landing page tests passed there.
+- **Open:** a look on a real phone, and the owner's acceptance. Nothing was published.

@@ -264,3 +264,12 @@ First test with a Stripe test key, after part খ of [the owner list](OWNER-CHEC
 
 - tests/unsaved.spec.ts types like a person: words during a save in Studio, a save that fails, planner edits before a change of campaign, a form during failed background checks, and a comment that goes out with a decision.
 - tests/resilience.test.ts covers the largest content pack, the largest cost import, every read page without Redis in demo and live mode, and a verified website that does not answer. Names are answered by the test, so it needs no network.
+
+## Landing page
+
+- tests/landing.spec.ts approves the sample posts with the keyboard, changes an approved text, pauses the sample schedule, switches the screens, looks for cut-off parts at five widths, and opens the page with motion, with less motion and without 3D graphics.
+- tests/preview.spec.ts checks the same page for accessibility at 360, 768 and 1440 px. tests/live.spec.ts checks the list of planned work.
+
+By hand: open the home page, press Approve and watch the plane leave. Press "Ask for changes" on the next post. Scroll slowly through the four steps and change a word in the second one. Then repeat on a phone.
+
+New pictures of the first scene: open the page with "reduce motion", take a picture of the harbor without text at 1600 × 1000 and at 430 × 932, and save them as `harbor-wide.webp` and `harbor-tall.webp` in `apps/web/public`.

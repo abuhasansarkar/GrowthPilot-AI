@@ -286,3 +286,11 @@ Added optional value branches for internal B2B and B2C tasks, role-aware replay 
 - Read pages open without Redis. A verified website stays verified while it does not answer.
 - Each account gets at most 3 verification emails a minute, 6 an hour and 15 a day, and at most 3 reset emails a minute and 6 an hour. The reset page says when no email can be sent.
 - No migration, no new package and no new setting. [Defects](bugs.md#whole-product-check-2026-12-31), [evidence](evidence/Bug-Check/README.md).
+
+## Landing page with a 3D harbor, 2027-01-01
+
+- The home page opens with a harbor in 3D. Posts are paper planes on a pier and channels are islands. A visitor approves a sample post and the plane leaves.
+- Four steps follow the real work: plan, approve, schedule, measure. In each of the middle two the visitor can try the rule, for example that a changed word removes the approval.
+- New parts: versions and comments in one place, real screens with demo data, the limits of the product and a last call to start. Channels, prices, questions and planned work have a new design.
+- Without 3D graphics, with data saving or with less motion the page stays complete.
+- New packages `three` and `@fontsource-variable/archivo`. No migration and no new setting. Decision [0047](adr/0047-landing-page.md), [evidence](evidence/Landing/README.md).
