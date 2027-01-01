@@ -265,4 +265,5 @@ Local PASS on phase/ui-refresh, 2026-12-31. Solo and Agency can be sold by the m
 **Local PASS** on phase/ui-refresh, 2027-01-01. The owner asked for real channel icons, the newest features and a page that turns visitors into customers. [Decision](adr/0054-landing-funnel.md), [evidence](evidence/Landing-Funnel/README.md). No migration, no new package and no new setting.
 
 - 444 unit, 259 integration and 97 browser tests. 73 pages opened in three roles without an error.
+- The owner asked for it on the preview. Port 3100 runs commit 34c747b after 17 seconds of downtime. No migration was needed, the rows of all 99 tables were the same before and after, and the same 73 pages opened there without an error.
 - **Open:** owner acceptance, real customer quotes or results, a decision about counting visits, and a look at the brand rules before a public launch. Nothing was deployed.
