@@ -8,8 +8,11 @@ import {
   type Action,
   type Link,
   type View,
+  type Allowance,
+  allowance,
   plans,
   expired,
+  noPlan,
   dayMs,
   eraseDays,
 } from "../contracts/billing";
@@ -17,6 +20,7 @@ import {
   authentic,
   sign,
   trial,
+  noTrial,
   quote,
   transition,
 } from "../providers/billing";
@@ -37,9 +41,34 @@ export async function writable(tx: Tx, id: string) {
   if (expired(s))
     throw new ForbiddenException({
       code: "plan_ended",
-      message: "Read-only workspace. Export or renew from Billing.",
+      message: noPlan(s)
+        ? "Read-only workspace. It has no plan yet. The owner can choose one in Billing."
+        : "Read-only workspace. Its plan has ended. The owner can choose a plan in Billing.",
     });
   return s;
+}
+// What the signed-in account may create next.
+export async function nextWorkspace(tx: Tx, user_id: string) {
+  const owned = await tx.$queryRaw<
+    { id: string; name: string; state: State | null }[]
+  >`SELECT * FROM owned_plans()`;
+  return allowance(!!(await tx.trials.count({ where: { user_id } })), owned);
+}
+// Called once for a new workspace, in the same transaction.
+export async function firstPlan(
+  tx: Tx,
+  workspace_id: string,
+  user_id: string,
+  next: Allowance["next"],
+) {
+  if (next === "trial") {
+    await tx.trials.create({ data: { user_id } });
+    return;
+  }
+  const state = noTrial(Date.now());
+  await tx.subscriptions.create({
+    data: { workspace_id, entitlement: state, provider_state: { state } },
+  });
 }
 export async function usage(tx: Tx, workspace_id: string, cycle: string) {
   return (

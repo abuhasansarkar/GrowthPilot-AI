@@ -17,6 +17,10 @@ export default function Pricing() {
         p.credits +
         (name === "trial" ? ` for ${trialDays} days` : " each month"),
     ],
+    [
+      "Workspaces",
+      ([name]) => (name === "trial" ? "One" : "Each has its own plan"),
+    ],
     ["Channels", () => "All " + channels.length],
     ["Team members and reviewers", () => "Included"],
   ];

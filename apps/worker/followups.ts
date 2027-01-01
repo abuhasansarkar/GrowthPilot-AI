@@ -114,7 +114,7 @@ export async function followup(t: Task, mail = sendMail, now = Date.now()) {
           steps.parse(row.steps).length +
           " follow-up emails from " +
           name +
-          ". This link expires in 24 hours.\n\n" +
+          ". The link expires in 24 hours.\n\nConfirm these emails:\n" +
           mailUrl(row, "confirm")
         : item.body + "\n\n" + name) +
       "\n\nUnsubscribe from quote emails\n" +

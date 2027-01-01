@@ -77,6 +77,8 @@ Test আর live-এর key আলাদা। আগে test দিয়ে �
 - Refund দিলে access বন্ধ হয়, কিন্তু subscription চলতে থাকে। টাকা ফেরত দিয়ে সম্পর্ক শেষ করতে চাইলে Stripe-এ subscription-ও বাতিল করুন।
 - Stripe বিক্রেতা হয় না, বিক্রেতা আপনি। তাই VAT বা sales tax-এর হিসাব আপনার দায়িত্ব। Polar হলে সেটা তারা দেখে।
 - খরচ, আমেরিকার দাম অনুযায়ী: 2.9% + $0.30, বিদেশি card-এ আরও 1.5%, মুদ্রা বদলালে আরও 1%, subscription-এর জন্য 0.7% ([দাম](https://stripe.com/pricing))।
+- Trial শেষের ২ দিন আগে, টাকা কাটতে না পারলে আর plan শেষ হলে app নিজেই মালিককে notice ও email পাঠায়। Stripe-এর নিজের email আলাদা, সেটাও চালু রাখুন।
+- এক account একবারই ৭ দিনের trial পায়, একটি workspace-এ। Plan-এর টাকা দেওয়ার পর সে আরও workspace খুলতে পারে, প্রতিটির নিজের plan লাগে ([সিদ্ধান্ত](adr/0053-one-trial.md))। অন্য email দিয়ে কেউ নতুন account খুললে সেটি আলাদা account।
 - কোনো message হারিয়ে গেলে `pnpm ops stripe-sync` Stripe থেকে পড়ে plan ঠিক করে।
 
 ### Polar: Stripe না হলে
@@ -162,7 +164,7 @@ Setting: `BILLING_PROVIDER=polar`। Polar বাংলাদেশে টাক
 
 ## চ. চালু করার ক্রম
 
-1. ক অংশ শেষ করে `deploy.sh`। তখনো কিছুই publish হবে না।
+1. ক অংশ শেষ করে `deploy.sh`। তখনো কিছুই publish হবে না। Server-এ নতুন খালি database বসবে। এই computer-এর database, demo business বা test account সেখানে কপি করবেন না।
 2. নিজের workspace-এ একটি CMS জোড়া দিয়ে draft বানান।
 3. `OUTBOUND_CANARY`-তে নিজের workspace ID, তারপর `LIVE_PUBLISH_ENABLED=true`। Calendar থেকে একটি article পাঠান।
 4. প্রতিটি network-এ একটি করে post, receipt-এর link খুলে মিলিয়ে দেখুন, তারপর Disconnect করে দেখুন।

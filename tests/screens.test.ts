@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { describe, splitTags } from "../packages/contracts/tools";
-import { when } from "../packages/ui/lib/when";
+import { clock, when } from "../packages/ui/lib/when";
 import { ceiling, group } from "../apps/web/app/workspace/insights/chart";
 import { progress, readable } from "../apps/web/app/workspace/ui";
 beforeAll(() => {
@@ -16,6 +16,8 @@ it("keeps wall times as written and converts instants to the workspace zone", ()
     "Mon, Dec 28, 2:30 AM",
   );
   expect(when("soon")).toBe("soon");
+  expect(clock("2026-12-31T09:05")).toBe("9:05 AM");
+  expect(clock("2030-12-31T16:00")).toBe("4:00 PM");
 });
 it("labels the year of the workspace zone at a year boundary", () => {
   expect(when("2026-12-31T20:00:00.000Z", "Asia/Dhaka")).toBe(

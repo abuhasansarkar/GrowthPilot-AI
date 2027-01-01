@@ -5,12 +5,14 @@ import { Button } from "../../../../packages/ui/components/button";
 import { request } from "../request";
 import { useWhen } from "./shell";
 import { Pill } from "./ui";
+const few = 5;
 // Every browser and phone that can open this account.
 export function Devices() {
   const when = useWhen(),
     [list, setList] = useState<Sessions>(),
     [info, setInfo] = useState(""),
     [error, setError] = useState(""),
+    [all, showAll] = useState(false),
     [busy, setBusy] = useState(false);
   const load = (signal?: AbortSignal) =>
     request<Sessions>("/v1/sessions", undefined, undefined, signal).then(
@@ -37,15 +39,19 @@ export function Devices() {
       setBusy(false);
     }
   }
+  // This device leads, so it stays in sight when the rest is folded.
+  const ordered = [...(list ?? [])].sort(
+    (a, b) => Number(b.current) - Number(a.current),
+  );
   return (
     <div className="more stack tight">
       <h3>Devices</h3>
       <p>Lost a device or used a shared computer? Sign it out here.</p>
       {!!list?.length && (
         <ul className="divided" aria-label="Signed-in devices">
-          {list.map((d) => (
-            <li key={d.id} className="row between">
-              <span>
+          {(all ? ordered : ordered.slice(0, few)).map((d) => (
+            <li key={d.id} className="row between flex-nowrap!">
+              <span className="min-w-0">
                 <b className="font-semibold">{d.name}</b>
                 {d.app && " · App"}
                 <small className="meta block">
@@ -80,6 +86,18 @@ export function Devices() {
             </li>
           ))}
         </ul>
+      )}
+      {ordered.length > few && (
+        <button
+          type="button"
+          className="link justify-self-start"
+          aria-expanded={all}
+          onClick={() => showAll(!all)}
+        >
+          {all
+            ? "Show fewer devices"
+            : "Show all " + ordered.length + " devices"}
+        </button>
       )}
       <Button
         variant="outline"

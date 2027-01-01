@@ -271,3 +271,43 @@ Found while the new parts were built and tested. None of them was ever on the pr
 - A hint under a field in Customer emails stayed after the field was corrected. Covered in tests/customer-mail.spec.ts.
 - The list of reviews and the workspace export contained `reminded_at` and `escalated_at`, which the API document does not name. A client that checks answers against the document could refuse them. Covered in tests/care.test.ts.
 - The monthly cost test in tests/office.test.ts failed on the first day of a month and stopped the checks on GitHub. The product was right, and the test now follows the date.
+
+## Look and wording check, 2027-01-01
+
+Every page was opened as owner, editor and client at 1440, 1024, 768 and 390 px, first on the preview and then with fresh demo data. Nothing crashed and no page scrolled sideways. These small defects were found and fixed.
+
+- The new pages made the menu longer than the screen. Billing, Settings and Sign out were out of sight even at 1080 px, and the open page was sometimes not visible in the menu. The foot of the menu now stays in place, and the menu scrolls to the open page. Covered in tests/layout.spec.ts.
+- The search offered the Inbox on servers where this page does not exist.
+- The text of a dropdown ran over its arrow on every page, because a general rule won over the padding of `select`.
+- The website preview in Content Studio had no space at its edge, and cards in the Inbox touched each other.
+- Dates had three forms: `2026-12-29`, `29 Dec` and `Dec 29`. Sales, costs, tasks, reports, the CMO desk and Insights now write them alike. Time zones are written as places.
+- The same thing had two names. The channel is "Website" everywhere now, and the card in Insights is "Website leads", because "Quote requests" is a page of its own. The planner understands "two website articles" and "publish to my website". Covered in tests/brief.test.ts.
+- Settings listed every device that ever signed in. It now shows five, this device first. Covered in tests/identity.spec.ts. The activity log moved to the wide column.
+- Empty halves in Automation and Client reports, a clipped contact field and an icon that was not centered.
+- One line on the landing page was not readable on a phone. The Status page named internal parts.
+- British words in a product for the US, and missing accents in the Spanish texts.
+- Screen readers heard the week buttons on Home in another order than the eye sees them.
+- `pnpm demo:data` had nothing for the newest pages. Harbor Wash now has quote requests, jobs, a review link and a draft letter.
+
+## Subscription, email and every function, 2027-01-01
+
+A new customer was played from the trial to the payment, the failed card, the end and the return, against a copy of Stripe on this computer. Then every button of the workspace was pressed, and the small functions of each page were used by hand. [Evidence](evidence/Subscription-Check/README.md).
+
+**The plan**
+
+- Nobody was told that a trial ends or that a payment failed, except on the Billing page. The owner now gets a notice and an email two days before the end, at a failed payment and at the end, each one once. Every page shows a line on top. Covered in tests/payments.test.ts and tests/billing.spec.ts.
+- Stripe takes the first payment about an hour after a trial. In that hour the workspace was read-only for a customer who had chosen a plan. A plan that renews now stays open for one more hour. Covered in tests/stripe.test.ts.
+- Workflows, weekly emails and customer emails stopped at the end of a plan with "Workspace is read-only" or without a word. They now say that the plan has ended and what to do. Covered in tests/office.test.ts.
+- Billing named days in UTC, said nothing about a cancelled plan, did not say where the invoices for the bookkeeping are, and led customers to an internal page for questions. Covered in tests/live.spec.ts.
+
+**Email**
+
+- Codes, password links, invitations and notices were bare text. They now have a large code or a button, with the same words and the real address below it. An invitation names the person who sent it, the workspace and the role. A name with a web address in it is left out, because anybody can name a workspace. Covered in tests/system-mail.test.ts.
+- Emails to customers showed the business name twice when it was also the first line of the address. Covered in tests/system-mail.test.ts.
+
+**Other pages**
+
+- Quote requests: "Undo" was refused after "Won" or "Not won" on a request that was still waiting. Covered in tests/quotes.test.ts and tests/quotes.spec.ts.
+- Sales counted "0 paid opportunitys", and the monthly figures showed "-$0.00".
+- The planner showed raw JSON under "Source and checks before launch".
+- The workflow builder wrote "between 09:00 and 18:00" and the calendar "10:00", where the rest of the product uses 9:00 AM. Covered in tests/screens.test.ts.

@@ -4,6 +4,7 @@ import { expect, type Browser, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import type { Pool } from "pg";
+import type { Allowance } from "../packages/contracts/billing";
 import { day, type Brief } from "../packages/contracts/planner";
 import { blocks, type Item } from "../packages/contracts/studio";
 import { compile } from "../packages/providers/planner";
@@ -123,11 +124,37 @@ export async function enroll(p: Page, password: string) {
   await p.goto("/workspace");
   return otp;
 }
+// A plan from the local sandbox, which takes no money.
+export async function buy(p: Page, id: string, plan = "solo") {
+  const path = root + "/" + id + "/billing";
+  const bill = async () => (await p.request.get(path)).json();
+  const act = async (data: object) =>
+    expect((await p.request.post(path, { headers, data })).ok()).toBe(true);
+  const { state } = await bill();
+  await act({ action: "checkout", plan, sequence: state.sequence });
+  const { checkout } = await bill();
+  await act({
+    action: "confirm",
+    checkout: checkout.id,
+    sequence: state.sequence,
+  });
+}
+// The first workspace has the trial. For another one the first needs a paid
+// plan, and the new one starts with a plan of its own.
 export async function create(p: Page, name: string, city: string) {
+  const allowed: Allowance = await (
+    await p.request.get("/v1/account/allowance")
+  ).json();
+  if (allowed.workspace) await buy(p, allowed.workspace.id);
   await button(p, "New workspace").click();
   await p.getByLabel("Business name").fill(name);
   await p.getByLabel("City").fill(city);
   await button(p, "Create workspace").click();
+  if (allowed.next !== "trial") {
+    await p.waitForURL(/\/workspace\/billing\//);
+    await buy(p, new URL(p.url()).pathname.split("/").at(-1)!);
+    await p.goto("/workspace");
+  }
   await expect(p.getByRole("heading", { name, exact: true })).toBeVisible();
   return p.getByLabel("Active workspace").inputValue();
 }

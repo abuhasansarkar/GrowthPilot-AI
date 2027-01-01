@@ -10,17 +10,18 @@ import {
 } from "../../../../../packages/contracts/customer-sources";
 import { waitingFor } from "../../../../../packages/contracts/leads";
 import { usd } from "../../../../../packages/contracts/strategy";
-import { ChannelIcon, Empty, Loading, PageHead, readable } from "../ui";
+import {
+  ChannelIcon,
+  Empty,
+  Loading,
+  monthName,
+  PageHead,
+  readable,
+} from "../ui";
 import { InWorkspace, Messages, useResource } from "../resource";
 import { GoogleNumbers } from "./google-numbers";
 import css from "./performance.module.css";
 import own from "./sources.module.css";
-const monthName = (m: string) =>
-  new Date(m + "-01T12:00:00Z").toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
 const minutes = (n: number) =>
   n < 1 ? "Under a minute" : n < 60 ? n + " min" : waitingFor(n * 60000);
 export function SourcesScreen({ wid }: { wid: string }) {

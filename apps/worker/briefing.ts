@@ -1,3 +1,4 @@
+import { planStop } from "../../packages/contracts/billing";
 import { ForbiddenException } from "@nestjs/common";
 import { asOwner } from "../../packages/db/delivery";
 import { writable } from "../../packages/db/billing";
@@ -40,7 +41,7 @@ export async function briefingTask(t: Task, now = Date.now()) {
       await writable(tx, workspace_id);
     } catch (e) {
       if (e instanceof ForbiddenException)
-        return stop("The workspace is read-only.");
+        return stop(planStop("turn the brief on again"));
       throw e;
     }
     const { evidence, timezone } = await gather(tx, workspace_id, now);

@@ -11,6 +11,7 @@ For the person who builds the GrowthPilot app with React Native and Expo. The AP
 | Start              | `info`, `signedIn`, `updateDevice`               | GET /v1/app, PUT /v1/sessions/current/device               |
 | Sign in            | `signIn`, `verify`, `signInWithBrowser`          | POST /v1/sessions, /verify, /browser                       |
 | Choose a workspace | `workspaces`                                     | GET /v1/workspaces                                         |
+| New workspace      | `allowance`                                      | GET /v1/account/allowance                                  |
 | Brand              | `brand`, `reviseFact`                            | GET .../brand, PATCH .../facts/:id                         |
 | Monthly revenue    | `monthlySales`                                   | GET .../sales/monthly with month and segment               |
 | Workflow builder   | `workflows`, `previewWorkflow`, `changeWorkflow` | GET and POST .../journeys                                  |
@@ -110,7 +111,7 @@ const push = granted
 await api.updateDevice(push);
 ```
 
-A message says only what kind of news waits, for example "Changes requested". It names no client and no text, because a lock screen is public. Its data holds `workspace`, `kind` and `review`. Open `approval(workspace, review)` when `review` is set and the list of notices otherwise. The quiet hours of the person apply. Notifications need a development build, because Expo Go does not receive them on Android.
+A message says only what kind of news waits, for example "Changes requested". It names no client and no text, because a lock screen is public. Its data holds `workspace`, `kind` and `review`. Open `approval(workspace, review)` when `review` is set and the list of notices otherwise. The kinds `plan_ending`, `plan_payment` and `plan_ended` are about the plan and go to the owner only. Show their text and sell nothing in the app, see [the store rules](OWNER-CHECKLIST.md). The quiet hours of the person apply. Notifications need a development build, because Expo Go does not receive them on Android.
 
 The server sends nothing until `PUSH_LIVE=true` and `EXPO_ACCESS_TOKEN` are set.
 
@@ -154,6 +155,7 @@ Every refusal has the same shape and becomes an `ApiFailure`.
 | sign_in_required                                | 401    | The client forgets the token and calls `signedOut`             |
 | mfa_required                                    | 403    | Asks to set up the authenticator on the website                |
 | plan_ended                                      | 403    | Shows a read-only notice                                       |
+| plan_needed                                     | 403    | The account needs a paid plan first. Shows the message         |
 | forbidden                                       | 403    | Hides the action. The role may have changed                    |
 | not_found                                       | 404    | Returns to the list                                            |
 | conflict                                        | 409    | Loads the item again                                           |

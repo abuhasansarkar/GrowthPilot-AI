@@ -391,6 +391,19 @@ it("follows a request to the won job and counts the answer time once", async () 
   expect((await move("new", 5)).items[0]!.answered).toBeNull();
   expect(await task("lead", lead.id)).not.toBeNull();
   expect((await move("won", 6)).items[0]!.answered).not.toBeNull();
+  // A wrong click right after the request came in can be undone as well.
+  expect((await move("new", 7)).items[0]).toMatchObject({
+    state: "new",
+    value: null,
+    answered: null,
+  });
+  expect(await task("lead", lead.id)).not.toBeNull();
+  await move("lost", 8);
+  expect((await move("new", 9)).items[0]!.state).toBe("new");
+  await move("spam", 10);
+  expect(await move("won", 11).catch(code)).toBe(409);
+  await move("new", 11);
+  await move("won", 12);
   expect((await view()).typicalMinutes).toBe(0);
 });
 it("adds the person to Sales CRM once, with the number", async () => {

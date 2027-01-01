@@ -527,9 +527,6 @@ export function PlanScreen({
                       Before launch:{" "}
                       {plan.audit.join(", ") || "Review source and CTA"}
                     </p>
-                    <code className="code">
-                      {JSON.stringify(campaign.snapshot.trace)}
-                    </code>
                   </div>
                 </details>
               </div>

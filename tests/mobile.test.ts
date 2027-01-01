@@ -82,6 +82,23 @@ it("quotes the brand revision and skips automatic retries of stale facts", async
   expect(send).toHaveBeenCalledTimes(1);
   expect(header(send.mock.calls[0]!, "If-Match")).toBe('"4"');
 });
+it("asks whether the account may add a workspace", async () => {
+  const answer = {
+    next: "none",
+    workspace: { id: randomUUID(), name: "Harbor Wash" },
+    message: "The free trial covers one workspace.",
+  };
+  const send = vi.fn<Send>(async () => Response.json(answer));
+  const api = mobileApi({
+    origin,
+    device,
+    store: memory({ "growthpilot.session": "secret" }),
+    fetch: send,
+    pause,
+  });
+  expect(await api.allowance()).toEqual(answer);
+  expect(send.mock.calls[0]![0]).toBe(origin + "/v1/account/allowance");
+});
 it("signs in through both steps and keeps the token out of the screens", async () => {
   const store = memory();
   const send = vi.fn(async (url: string, init: RequestInit) =>

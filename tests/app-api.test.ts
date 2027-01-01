@@ -16,7 +16,7 @@ import { redis } from "../apps/api/limits";
 import { configure } from "../apps/api/setup";
 import { channels } from "../packages/contracts/planner";
 import { sign } from "../packages/providers/crm";
-import { sign as billingSign } from "../packages/providers/billing";
+import { sign as billingSign, trial } from "../packages/providers/billing";
 const localKey = vi.hoisted(() => {
   const key = globalThis.crypto.randomUUID();
   vi.stubEnv("SANDBOX_WEBHOOK_SECRET", key);
@@ -92,6 +92,19 @@ const createWorkspace = (token: string, key?: string, name = "Harbor Wash") => {
   const req = call("post", "/v1/workspaces", token);
   if (key) req.set("Idempotency-Key", key);
   return req.send({ ...business, name });
+};
+// As if the payment service had confirmed a plan for thirty days.
+const paidPlan = (workspace: string) => {
+  const state = {
+    ...trial(Date.now()),
+    end: Date.now() + 30 * 86400000,
+    plan: "solo",
+    status: "active",
+  };
+  return admin.query(
+    "INSERT INTO subscriptions(workspace_id,entitlement,provider_state) VALUES($1,$2,$3)",
+    [workspace, state, { state }],
+  );
 };
 it("signs a phone in with a token and never with a cookie", async () => {
   const who = await person();
@@ -347,6 +360,11 @@ it("answers a repeated write once more without doing it again", async () => {
   ).toMatchObject({ code: "invalid_idempotency_key" });
   // A refused request leaves its key free.
   const next = randomUUID();
+  // The trial covers one workspace. More of them need a paid plan.
+  expect(
+    (await createWorkspace(token, next, "Second").expect(403)).body,
+  ).toMatchObject({ code: "plan_needed", retryable: false });
+  await paidPlan(first.body.id);
   await createWorkspace(token, next, "").expect(400);
   await createWorkspace(token, next, "Second").expect(201);
   expect(await count(token)).toBe(2);

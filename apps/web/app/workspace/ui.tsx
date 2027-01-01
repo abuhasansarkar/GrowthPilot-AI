@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { when } from "../../../../packages/ui/lib/when";
-export { when };
+import { clock, monthName, when } from "../../../../packages/ui/lib/when";
+export { clock, monthName, when };
 // Stored labels keep ISO dates. People read them as Mon, Dec 28.
 export const readable = (text: string) =>
   text.replace(/\b\d{4}-\d\d-\d\d\b/g, (date) => when(date));

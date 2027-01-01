@@ -346,10 +346,10 @@ export function InsightsScreen({ wid }: { wid: string }) {
           </section>
           {s && now && before && (
             <>
-              <section className="card stack" aria-label="Quote requests">
+              <section className="card stack" aria-label="Website leads">
                 <h2>
                   <Target aria-hidden />
-                  Quote requests
+                  Website leads
                 </h2>
                 <p>
                   {data.site.lastEvent
@@ -602,7 +602,7 @@ export function InsightsScreen({ wid }: { wid: string }) {
                       "Leads",
                     ]}
                     rows={data.daily.map((d) => [
-                      d.date,
+                      when(d.date),
                       plain(d.clicks),
                       plain(d.impressions),
                       d.visits,

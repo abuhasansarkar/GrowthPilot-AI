@@ -188,13 +188,13 @@ The health and destination responses now include OpenAPI content schemas. See th
 
 Every route needs a session and membership. Another workspace returns 404.
 
-| Route                                           | Role          | Purpose                                                                                                          |
-| ----------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------- |
-| GET /v1/workspaces/:wid/overview                | Member        | Credits and runs (owner, editor), leads (not reviewer), items to decide, last delivery and channel state (owner) |
-| GET /v1/workspaces/:wid/search?q=               | Member        | Campaigns, posts and ideas the role may read. Two to 80 characters. A viewer gets an empty list                  |
-| GET /v1/workspaces/:wid/activity?group=&cursor= | Owner         | Ten entries for each page, with nextCursor                                                                       |
-| GET and POST /v1/workspaces/:wid/ideas          | Owner, editor | List, create, edit, move and delete. A change needs the current revision, or it returns 409                      |
-| PUT /v1/workspaces/:wid                         | Owner         | Business profile with its revision. A stale revision returns 409                                                 |
+| Route                                           | Role          | Purpose                                                                                                                                                                                      |
+| ----------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET /v1/workspaces/:wid/overview                | Member        | Credits and runs (owner, editor), leads (not reviewer), items to decide, last delivery and channel state (owner), and the plan: name, status, end, days left, readonly, renews and unstarted |
+| GET /v1/workspaces/:wid/search?q=               | Member        | Campaigns, posts and ideas the role may read. Two to 80 characters. A viewer gets an empty list                                                                                              |
+| GET /v1/workspaces/:wid/activity?group=&cursor= | Owner         | Ten entries for each page, with nextCursor                                                                                                                                                   |
+| GET and POST /v1/workspaces/:wid/ideas          | Owner, editor | List, create, edit, move and delete. A change needs the current revision, or it returns 409                                                                                                  |
+| PUT /v1/workspaces/:wid                         | Owner         | Business profile with its revision. A stale revision returns 409                                                                                                                             |
 
 POST /v1/workspaces/:wid/access accepts leave from any member except the owner, who gets 409. POST /v1/workspaces/:wid/billing accepts keep to withdraw a deletion request. Campaign briefs accept days, a list of weekdays from Sunday 0. Without it Tuesday and Thursday apply.
 
@@ -279,6 +279,7 @@ Owner routes. All of them need a signed-in owner.
 - POST /v1/channels/:wid/:network takes action select, check or disconnect with the current revision.
 - POST /v1/workspaces/:wid/reviews/website/connect takes platform, site and login. The WordPress route /connect stays.
 - POST /v1/workspaces/:wid/reviews/channel/verify reads a sent post again and never sends one.
+- GET /v1/account/allowance says what the signed-in person can do next: next is `trial` (the first workspace, free), `plan` (another workspace, which needs its own plan) or `none`, with the workspace that needs a plan first, and a message for the page. POST /v1/workspaces follows the same rule and answers 403 with `plan_needed`. Decision [0053](adr/0053-one-trial.md).
 - POST /v1/workspaces/:wid/billing/checkout takes plan, and today to skip the rest of the trial. It returns an address at Stripe or Polar. /billing/portal returns the page where the customer changes or cancels the plan. Both answer 404 while BILLING_LIVE is off and 409 with a reason when a subscription is already running or the service does not answer.
 - POST /v1/workspaces/:wid/billing/start ends the trial of a chosen plan and takes the first payment. A refused card answers 409 and the trial goes on.
 - GET /v1/workspaces/:wid/billing also returns linked (a subscription runs at the payment service), partner (its name) and test (only test cards work). During a trial with a chosen plan subscribed is true and state.next names the plan.
@@ -317,7 +318,7 @@ The app uses the same routes as the website. [Guide for the app](MOBILE.md) · [
 | GET /v1/workspaces/:wid/reviews/:rid/image | `?width=320`, 640 or 1080 returns a smaller JPEG                                               |
 | POST /v1/connect                           | The app collects the result of a provider sign-in with the ticket from the link                |
 
-**Errors.** Every refusal has `statusCode`, `code`, `retryable` and `message`. Codes: sign_in_required, mfa_required, plan_ended, forbidden, not_found, conflict, in_progress, already_done, idempotency_mismatch, invalid_idempotency_key, invalid_fields with `field` and `fields`, invalid_request, too_large (more than 1 MB of JSON), rate_limited with Retry-After, unavailable and server_error with `trace`.
+**Errors.** Every refusal has `statusCode`, `code`, `retryable` and `message`. Codes: sign_in_required, mfa_required, plan_ended, plan_needed, forbidden, not_found, conflict, in_progress, already_done, idempotency_mismatch, invalid_idempotency_key, invalid_fields with `field` and `fields`, invalid_request, too_large (more than 1 MB of JSON), rate_limited with Retry-After, unavailable and server_error with `trace`.
 
 **Brand updates.** PATCH /v1/workspaces/:wid/facts/:id requires the current revision in If-Match, including double quotes. A stale value returns 412 with `precondition_failed`. Reload the latest fact before offering the action again. An updated revision needs a new replay key.
 

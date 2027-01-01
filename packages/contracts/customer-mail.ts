@@ -219,12 +219,16 @@ export function newsEmail(
     subject = fillName(l.subject, who.name);
   const why = reason(s.name);
   const button = l.button;
+  // Many people write the name as the first line of the address as well.
+  const address = s.address.startsWith(s.name + "\n")
+    ? s.address.slice(s.name.length + 1)
+    : s.address;
   return {
     subject,
     text: [
       body,
       button && button.label + ":\n" + button.url,
-      s.name + "\n" + s.address,
+      s.name + "\n" + address,
       why + " Stop these emails: " + who.stop,
     ]
       .filter(Boolean)
@@ -236,6 +240,6 @@ export function newsEmail(
       )
       .join(
         "",
-      )}${button ? `<p style="margin:22px 0 8px"><a href="${safe(button.url)}" style="display:inline-block;background:#0b6b5f;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:10px">${safe(button.label)}</a></p>` : ""}</td></tr></table><p style="max-width:560px;font-size:13px;line-height:1.5;color:#52696b">${safe(s.name)}<br><span style="white-space:pre-line">${safe(s.address)}</span><br><br>${safe(why)}<br><a href="${safe(who.stop)}" style="color:#52696b">Stop these emails</a></p></td></tr></table></body></html>`,
+      )}${button ? `<p style="margin:22px 0 8px"><a href="${safe(button.url)}" style="display:inline-block;background:#0b6b5f;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:10px">${safe(button.label)}</a></p>` : ""}</td></tr></table><p style="max-width:560px;font-size:13px;line-height:1.5;color:#52696b">${safe(s.name)}<br><span style="white-space:pre-line">${safe(address)}</span><br><br>${safe(why)}<br><a href="${safe(who.stop)}" style="color:#52696b">Stop these emails</a></p></td></tr></table></body></html>`,
   };
 }

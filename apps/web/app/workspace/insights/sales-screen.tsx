@@ -28,7 +28,7 @@ import {
   type Stage,
 } from "../../../../../packages/contracts/sales";
 import { request } from "../../request";
-import { Loading, PageHead } from "../ui";
+import { Loading, monthName, PageHead, readable, when } from "../ui";
 import { useShell, useGuard } from "../shell";
 import styles from "./performance.module.css";
 import css from "./sales.module.css";
@@ -160,7 +160,7 @@ function Workspace({ wid, today }: { wid: string; today: string }) {
   const selected = sales.find((s) => s.ref === deal) ?? sales[0];
   const campaignName = (key: string) =>
     key
-      ? (data.campaigns.find((c) => c.id === key)?.title ?? key)
+      ? readable(data.campaigns.find((c) => c.id === key)?.title ?? key)
       : "Unassigned";
   const openValue = report.sales.reduce(
     (n, s) =>
@@ -444,7 +444,7 @@ function Workspace({ wid, today }: { wid: string; today: string }) {
                 <ul>
                   {preview.rows.map((row, i) => (
                     <li key={i}>
-                      {row.day} · {row.sale} / {row.ref} · {row.kind}{" "}
+                      {when(row.day)} · {row.sale} / {row.ref} · {row.kind}{" "}
                       {money(row.amount)}
                     </li>
                   ))}
@@ -490,7 +490,7 @@ function Workspace({ wid, today }: { wid: string; today: string }) {
                         <option value="">Unassigned</option>
                         {data.campaigns.map((c) => (
                           <option key={c.id} value={c.id}>
-                            {c.title}
+                            {readable(c.title)}
                           </option>
                         ))}
                       </select>
@@ -619,7 +619,7 @@ function Workspace({ wid, today }: { wid: string; today: string }) {
       <section className={styles.summary} aria-label="Sales summary">
         <div className={styles.heading}>
           <span>
-            {business ? "Business" : "Consumer"} revenue · {month}
+            {business ? "Business" : "Consumer"} revenue · {monthName(month)}
           </span>
           <small>By transaction date</small>
         </div>
@@ -685,7 +685,7 @@ function Workspace({ wid, today }: { wid: string; today: string }) {
                 <tbody>
                   {groups.map((g) => (
                     <tr key={g.month}>
-                      <th scope="row">{g.month}</th>
+                      <th scope="row">{monthName(g.month)}</th>
                       <td>{g.buyers}</td>
                       <td>
                         {g.returned}{" "}
@@ -757,7 +757,7 @@ function Workspace({ wid, today }: { wid: string; today: string }) {
                   <small>Do not contact</small>
                 ) : c.due ? (
                   <small>
-                    {c.due <= today ? "Due" : "Review"} · {c.due}
+                    {c.due <= today ? "Due" : "Review"} · {when(c.due)}
                   </small>
                 ) : null}
               </button>
@@ -812,13 +812,17 @@ function Workspace({ wid, today }: { wid: string; today: string }) {
                     {customer.blocked
                       ? "Do not contact"
                       : customer.due
-                        ? "Review on " + customer.due
+                        ? "Review on " + when(customer.due)
                         : "No review scheduled"}
                   </p>
                   <p>
                     Lifetime net <b>{money(customer.net)}</b> · {customer.paid}{" "}
-                    paid {sale}
-                    {customer.paid === 1 ? "" : "s"}{" "}
+                    paid{" "}
+                    {customer.paid === 1
+                      ? sale
+                      : business
+                        ? "opportunities"
+                        : "orders"}{" "}
                     {customer.paid > 1 && "· Repeat buyer"}
                   </p>
                   {!customer.erased && (
@@ -944,7 +948,7 @@ function SaleDetails({
           .sort((a, b) => b.day.localeCompare(a.day))
           .map((e, i) => (
             <li key={i}>
-              <time>{e.day}</time>
+              <time dateTime={e.day}>{when(e.day)}</time>
               <span>{e.text}</span>
             </li>
           ))}

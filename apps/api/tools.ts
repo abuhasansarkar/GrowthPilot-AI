@@ -19,13 +19,18 @@ import * as shape from "../../packages/contracts/responses";
 import { z } from "zod";
 import { principal, type Actor } from "./identity";
 import { audit, member, parse, scoped } from "./workspaces";
-import { entitlement, usage } from "../../packages/db/billing";
+import { entitlement, subscribed, usage } from "../../packages/db/billing";
 import { channelStates, reconnectText } from "../../packages/db/channels";
 import { siteState } from "../../packages/db/wordpress";
 import { endsSoon } from "../../packages/contracts/channels";
 import { settings } from "../../packages/providers";
 import { networkIds, networks } from "../../packages/contracts/demo";
-import { plans } from "../../packages/contracts/billing";
+import {
+  dayMs,
+  expired,
+  noPlan,
+  plans,
+} from "../../packages/contracts/billing";
 import type { Review } from "../../packages/contracts/review";
 import {
   groups,
@@ -194,7 +199,22 @@ export async function overviewOf(
         select: { id: true, reason: true, units: true, created_at: true },
       })
     : [];
+  const row = owner
+    ? await tx.subscriptions.findUnique({ where: { workspace_id } })
+    : null;
   return {
+    plan: {
+      name: state.plan,
+      status: state.status,
+      ends: new Date(state.end).toISOString(),
+      days: Math.max(
+        0,
+        Math.ceil((state.end - state.offset - Date.now()) / dayMs),
+      ),
+      readonly: expired(state),
+      unstarted: noPlan(state),
+      renews: owner ? !!row && !!subscribed(row) : null,
+    },
     credits: writes
       ? {
           used: await usage(tx, workspace_id, state.cycle),

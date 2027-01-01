@@ -55,11 +55,11 @@ export function Settings() {
               busy={busy}
               access={access}
             />
+            <Log wid={current.id} />
           </div>
         )}
         <div className="stack">
           <Security mfa={user.mfa} google={user.google} />
-          {owner && <Log key={current.id} wid={current.id} />}
           {current && !owner && <Leave detail={current} />}
           <CloseAccount />
         </div>

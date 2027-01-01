@@ -223,7 +223,7 @@ export const view = z.strictObject({
   cursor: z.uuid().optional(),
   id: z.uuid().optional(),
 });
-// Which steps are possible. Every one of them can be undone.
+// Which steps the cards offer.
 export const moves: Record<State, State[]> = {
   new: ["answered", "won", "lost", "spam"],
   answered: ["new", "won", "lost"],
@@ -231,6 +231,9 @@ export const moves: Record<State, State[]> = {
   lost: ["answered", "won"],
   spam: ["new"],
 };
+// Every step can also be undone, so the way back is open too.
+export const canMove = (from: State, to: State) =>
+  moves[from].includes(to) || moves[to].includes(from);
 // The owner is told again while nobody has answered.
 const hour = 3600000;
 export const reminders = [hour, 24 * hour, 72 * hour];

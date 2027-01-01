@@ -169,6 +169,20 @@ The trial is now 7 days. A workspace without a row counts from its creation, so 
 
 Take a dump, stop the app, then run pnpm migrate and pnpm generate. For rollback set BILLING_LIVE=false first and keep the column. The older build does not know subscriptions at Stripe and cannot stop them when a workspace is deleted, so cancel those in the Dashboard of Stripe.
 
+## Migration 0046
+
+Adds the kind `plan` to automation_queue and two triggers. `watch_trial` plans a daily look at the plan for each new workspace. `watch_plan` starts it at once when a plan changes. Workspaces with an owner whose plan still runs get their first look with the migration, and no other row changes.
+
+**The first look can send a real email.** An owner whose trial ends within two days hears about it, when SMTP is on. That is the purpose, but tell your test accounts before.
+
+Take a dump, stop the app, then run pnpm migrate and pnpm generate. For rollback stop the worker, drop both triggers and run `DELETE FROM automation_queue WHERE kind='plan'` as the migration role, because an older worker does not know these jobs.
+
+## Migration 0047
+
+Adds the table `trials` with one row for each account that has used its free trial, and the function `owned_plans()`, which returns the plans of all workspaces that the signed-in person owns. Row security shows everybody only the own row. The runtime role can read and add, not change or delete. Everybody who owns a workspace gets a row with the migration. No existing workspace, plan or trial changes.
+
+Take a dump, stop the app, then run pnpm migrate and pnpm generate. For rollback keep the table and the function: the older build ignores both and gives each new workspace a trial again. Workspaces that were made without a trial stay read-only there until they have a plan.
+
 ## Migrations 0041 to 0045
 
 Five migrations for the customer needs of [the plan](CUSTOMER-NEEDS-PLAN.md). They add tables and columns and change no existing row, except that open posts get their first daily look.

@@ -3,6 +3,10 @@
   --line: #dfe7e7;
   --soft: #f5f8f9;
   --plain: #edf2f3;
+  --track: #e3ebec;
+  --hover: #e9f0f0;
+  --color-border: #d3dede;
+  --color-muted: #edf2f3;
   --ink: #132e32;
   --ink-soft: #50656c;
   --shadow: 0 2px 3px #10383c04, 0 6px 20px #153e4605;
@@ -573,6 +577,16 @@
 .shell .side-nav a[aria-current="page"] svg {
   color: inherit;
 }
+/* Links fade out above the foot, so half a line does not look like a mistake. */
+@media (min-width: 961px) and (min-height: 560px) {
+  .shell .side-foot::before {
+    content: "";
+    position: absolute;
+    inset: -22px 0 100%;
+    background: linear-gradient(to top, var(--nav-bg), transparent);
+    pointer-events: none;
+  }
+}
 .shell .side-foot small {
   color: #b4cccc;
   border-top: 1px solid #315156;
@@ -780,6 +794,7 @@
   min-inline-size: 0;
 }
 .gp-rule-new {
+  container: rule / inline-size;
   scroll-margin-top: 80px;
 }
 .gp-rule-new > h2 {
@@ -859,7 +874,8 @@
   border-radius: 12px;
   padding: 16px;
 }
-@media (max-width: 1110px) {
+/* The form sits beside the settings on wide screens, so its own width counts. */
+@container rule (max-width: 980px) {
   .gp-rule-form {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -867,7 +883,7 @@
     grid-column: 1/-1;
   }
 }
-@media (max-width: 660px) {
+@container rule (max-width: 560px) {
   .gp-rule-form {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1034,6 +1050,10 @@
   text-align: center;
   color: #215a53;
 }
+.gp-crm .gp-hook-empty svg {
+  display: block;
+  margin-inline: auto;
+}
 .gp-crm .gp-hook-empty h3 {
   margin: 10px auto 6px;
 }
@@ -1134,6 +1154,9 @@
   }
 }
 
+.ib-page > details.card {
+  margin-bottom: 18px;
+}
 .ib-page .ib-desk {
   display: grid;
   grid-template-columns: minmax(305px, 0.88fr) minmax(0, 1.65fr);
@@ -1179,7 +1202,7 @@
 }
 .ib-page .ib-filters select {
   padding-left: 9px;
-  padding-right: 24px;
+  padding-right: 30px;
   font-size: 13px;
 }
 .ib-page select,
@@ -1373,12 +1396,6 @@
   }
   .ib-page .ib-history article {
     max-width: 100%;
-  }
-  .ib-page .ib-filters {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .ib-page .ib-filters select {
-    font-size: 15px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

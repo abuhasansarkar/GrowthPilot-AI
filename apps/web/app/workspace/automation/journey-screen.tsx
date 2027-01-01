@@ -29,7 +29,7 @@ import {
 } from "../../../../../packages/contracts/journeys";
 import { readNumber } from "../../../../../packages/contracts/outcomes";
 import { request } from "../../request";
-import { Loading, PageHead } from "../ui";
+import { Loading, PageHead, place, when, zone } from "../ui";
 import { useGuard } from "../shell";
 import css from "./journeys.module.css";
 const warning = "Discard unsaved workflow changes?";
@@ -130,15 +130,7 @@ export function JourneyScreen({ wid }: { wid: string }) {
     });
   const name = (seat: string) =>
     data?.team.find((t) => t.id === seat)?.label ?? "Unavailable teammate";
-  const date = (ms: number | string) =>
-    new Date(ms).toLocaleString("en-GB", {
-      timeZone: data?.timezone,
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+  const date = (ms: number | string) => when(new Date(ms), data?.timezone);
   async function send(
     action: string,
     target?: { id: string; revision: number },
@@ -604,13 +596,13 @@ export function JourneyScreen({ wid }: { wid: string }) {
                     />
                   </label>
                   <p>
-                    0–365 calendar days from the event. Due at 09:00 in{" "}
-                    {data.timezone}.
+                    0–365 calendar days from the event. Due at 9:00 AM in{" "}
+                    {place(data.timezone)}.
                   </p>
                   {!business && (
                     <p className="hint">
-                      Retention reviews open between 09:00 and 18:00, at most
-                      once every seven days per customer across workflows.
+                      Retention reviews open between 9:00 AM and 6:00 PM, at
+                      most once every seven days per customer across workflows.
                     </p>
                   )}
                 </>
@@ -755,7 +747,7 @@ export function JourneyScreen({ wid }: { wid: string }) {
             </div>
           </div>
           <p>
-            {reviewCount} awaiting approval · {data.timezone}
+            {reviewCount} awaiting approval · {zone(data.timezone)}
             {active && data.next
               ? " · Next workspace check " + date(data.next)
               : ""}

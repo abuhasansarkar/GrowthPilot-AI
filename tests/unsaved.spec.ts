@@ -48,6 +48,8 @@ test("Studio saves while somebody keeps writing", async ({ page: p }) => {
   const box = p.getByLabel("Draft text");
   await box.click();
   await p.keyboard.press("Control+End");
+  // A line of their own, so that the words never wrap and the box never grows.
+  await p.keyboard.press("Enter");
   const words = [" alpha", " bravo", " charlie", " delta "];
   for (const word of words) {
     await p.keyboard.type(word, { delay: 40 });

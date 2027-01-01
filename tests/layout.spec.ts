@@ -148,6 +148,11 @@ test("route layout and navigation across twelve viewports", async ({
       "cmo",
       "tasks",
       "client-reports",
+      "ideas",
+      "photo-post",
+      "leads",
+      "reputation",
+      "customer-mail",
     ]) {
       await inspect(
         key === "plan" ? "planner" : key,
@@ -162,6 +167,8 @@ test("route layout and navigation across twelve viewports", async ({
     await inspect("sales", "/workspace/insights/" + wid + "/sales");
     await inspect("economics", "/workspace/insights/" + wid + "/economics");
     await inspect("ads", "/workspace/insights/" + wid + "/ads");
+    await inspect("sources", "/workspace/insights/" + wid + "/sources");
+    await inspect("google", "/workspace/reputation/" + wid + "/google");
     await inspect("portfolio", "/workspace/portfolio");
     await inspect("shared-report", "/shared-report");
     await inspect("builder", "/workspace/automation/" + wid + "/builder");
@@ -169,6 +176,27 @@ test("route layout and navigation across twelve viewports", async ({
     await inspect("library", "/workspace/studio/" + wid);
     await inspect("settings", "/workspace/settings");
     await inspect("demo", "/workspace/insights/" + wid + "/demo");
+    // The menu is longer than a laptop screen. Its foot and the open page stay in sight.
+    for (const [width, height] of [
+      [1280, 720],
+      [1366, 768],
+      [1920, 1080],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      for (const key of ["leads", "insights", "billing"]) {
+        active = "menu " + key;
+        await page.goto("/workspace/" + key + "/" + wid);
+        const menu = page.getByRole("navigation", { name: "Workspace" });
+        await expect(menu.locator("[aria-current=page]")).toBeInViewport({
+          ratio: 1,
+        });
+        for (const name of ["Billing", "Settings"])
+          await expect(
+            menu.getByRole("link", { name, exact: true }),
+          ).toBeInViewport({ ratio: 1 });
+        await expect(button(page, "Sign out")).toBeInViewport({ ratio: 1 });
+      }
+    }
     active = "logout";
     await page.goto("/workspace");
     await button(page, "Sign out").click();

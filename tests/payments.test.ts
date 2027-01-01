@@ -6,8 +6,10 @@ import { Pool } from "pg";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { AppModule } from "../apps/api/app";
+import { claimTasks, processTask } from "../apps/worker/automation";
 import { configure } from "../apps/api/setup";
-import type { View } from "../packages/contracts/billing";
+import type { Allowance, View } from "../packages/contracts/billing";
+import type { Overview } from "../packages/contracts/tools";
 import { syncStripe } from "../infra/stripe";
 import type { Event, State } from "../packages/contracts/billing";
 import { StripeServer } from "./stripe-server";
@@ -87,8 +89,15 @@ async function owner() {
   return {
     id,
     email,
+    token,
     post: (path = "", data?: object) =>
       call("post", root + path, token).send(data),
+    overview: async () =>
+      (
+        await call("get", "/v1/workspaces/" + id + "/overview", token).expect(
+          200,
+        )
+      ).body as Overview,
     async view() {
       return (await call("get", root, token).expect(200)).body as View & {
         online: boolean;
@@ -453,4 +462,246 @@ it("makes a new customer when the old one is gone at Stripe", async () => {
   await subscribe(ana);
   await deliver();
   expect((await ana.view()).subscribed).toBe(true);
+});
+// Runs what waits for one workspace and returns the emails that left.
+async function work(id: string) {
+  const mails: { subject: string; text: string }[] = [];
+  for (let turn = 0; turn < 3; turn++)
+    for (const task of await claimTasks(id))
+      await processTask(task, async (_to, subject, text) => {
+        mails.push({ subject, text });
+      });
+  return mails;
+}
+const told = async (id: string) =>
+  (
+    await admin.query(
+      "SELECT kind,title FROM notices WHERE workspace_id=$1 ORDER BY created_at,id",
+      [id],
+    )
+  ).rows as { kind: string; title: string }[];
+const due = (id: string) =>
+  admin.query(
+    "UPDATE automation_queue SET next_at=now() WHERE workspace_id=$1 AND kind='plan'",
+    [id],
+  );
+const aged = (id: string, days: number) =>
+  admin.query(
+    "UPDATE workspaces SET created_at=now()-make_interval(hours=>$2) WHERE workspace_id=$1",
+    [id, Math.round(days * 24)],
+  );
+it("tells the owner before the trial ends and when it has ended, once each", async () => {
+  const ana = await owner();
+  const planned = async () =>
+    (
+      await admin.query(
+        "SELECT next_at FROM automation_queue WHERE workspace_id=$1 AND kind='plan'",
+        [ana.id],
+      )
+    ).rows[0]?.next_at as Date | undefined;
+  expect(+(await planned())! - Date.now()).toBeGreaterThan(day / 2);
+  await due(ana.id);
+  expect(await work(ana.id)).toEqual([]);
+  // The next look is two days before the end.
+  expect(Math.round((+(await planned())! - Date.now()) / day)).toBe(5);
+  expect((await ana.overview()).plan).toMatchObject({
+    name: "trial",
+    days: 7,
+    readonly: false,
+    renews: false,
+  });
+  await aged(ana.id, 5.5);
+  await due(ana.id);
+  const [first, ...more] = await work(ana.id);
+  expect(more).toEqual([]);
+  expect(first!.text).toContain("Your free trial ends on ");
+  expect(first!.text).toContain("/workspace/billing/" + ana.id);
+  await due(ana.id);
+  expect(await work(ana.id)).toEqual([]);
+  expect((await ana.overview()).plan.days).toBe(2);
+  await aged(ana.id, 7.1);
+  await due(ana.id);
+  expect((await work(ana.id))[0]!.text).toContain("Nothing is deleted.");
+  expect((await told(ana.id)).map((n) => n.kind)).toEqual([
+    "plan_ending",
+    "plan_ended",
+  ]);
+  expect((await ana.overview()).plan).toMatchObject({
+    days: 0,
+    readonly: true,
+  });
+  // Nothing is left to say until the plan changes.
+  expect(await planned()).toBeUndefined();
+  await subscribe(ana, "solo");
+  await deliver();
+  await work(ana.id);
+  expect(await told(ana.id)).toHaveLength(2);
+  expect((await ana.overview()).plan).toMatchObject({
+    name: "solo",
+    readonly: false,
+    renews: true,
+  });
+});
+it("tells the owner about a failed payment, a refund and the day a chosen plan starts", async () => {
+  const ana = await owner();
+  await aged(ana.id, 5.5);
+  await subscribe(ana, "solo");
+  await deliver();
+  await work(ana.id);
+  expect((await told(ana.id)).at(-1)!.title).toMatch(
+    /^Your free trial ends on \w+ \d+\. The Solo plan starts then for \$49\.00 a month\.$/,
+  );
+  // The payment of the next month fails now.
+  const cora = await owner();
+  stripe.now -= 120;
+  const paid = await subscribe(cora, "solo", true);
+  await deliver();
+  await work(cora.id);
+  expect(await told(cora.id)).toEqual([]);
+  stripe.cardWorks = false;
+  stripe.subs.get(paid).items.data[0].current_period_end = stripe.now + 60;
+  stripe.renew(paid);
+  stripe.settle(paid);
+  await deliver();
+  const [failed, ...more] = await work(cora.id);
+  expect(more).toEqual([]);
+  expect(failed!.text).toContain(
+    "The last payment did not go through: Update the card in Billing before ",
+  );
+  expect((await cora.overview()).plan).toMatchObject({
+    status: "grace",
+    days: 3,
+    readonly: false,
+  });
+  // Stripe tries again and says so each time. The owner hears it once.
+  stripe.settle(paid);
+  await deliver();
+  expect(await work(cora.id)).toEqual([]);
+  stripe.cardWorks = true;
+  stripe.settle(paid);
+  stripe.refund(paid);
+  await deliver();
+  expect((await work(cora.id))[0]!.text).toContain(
+    "Your Solo plan has ended. Nothing is deleted.",
+  );
+  expect(await told(cora.id)).toHaveLength(2);
+  // Somebody who asked to delete the workspace is left alone.
+  const ben = await owner();
+  await aged(ben.id, 5.5);
+  await ben.post("", { action: "delete", sequence: 0 }).expect(201);
+  await work(ben.id);
+  expect(
+    (await told(ben.id)).filter((n) => n.kind.startsWith("plan_")),
+  ).toEqual([]);
+});
+const add = (token: string, name: string) =>
+  call("post", "/v1/workspaces", token).send({
+    name,
+    city: "Austin",
+    service: "",
+    cta: "",
+    timezone: "UTC",
+    locale: "en-US",
+  });
+const allowed = async (token: string) =>
+  (await call("get", "/v1/account/allowance", token).expect(200))
+    .body as Allowance;
+it("keeps an account at one workspace until its paid plan runs", async () => {
+  const ana = await owner();
+  expect(await allowed(ana.token)).toMatchObject({
+    next: "none",
+    workspace: { id: ana.id, name: "Harbor Wash" },
+  });
+  expect((await add(ana.token, "North Studio").expect(403)).body).toMatchObject(
+    { code: "plan_needed", retryable: false },
+  );
+  // A chosen plan is still the free trial, until it starts.
+  await subscribe(ana);
+  await deliver();
+  const waits = await add(ana.token, "North Studio").expect(403);
+  expect(waits.body.message).toContain("Start it today in Billing");
+  await ana.post("/start").expect(201);
+  await deliver();
+  expect((await ana.view()).state).toMatchObject({ status: "active" });
+  expect(await allowed(ana.token)).toMatchObject({
+    next: "plan",
+    workspace: null,
+  });
+  const second = (await add(ana.token, "North Studio").expect(201)).body.id;
+  const path = "/v1/workspaces/" + second;
+  const overview = async () =>
+    (await call("get", path + "/overview", ana.token).expect(200))
+      .body as Overview;
+  expect((await overview()).plan).toMatchObject({
+    name: "trial",
+    days: 0,
+    readonly: true,
+    unstarted: true,
+  });
+  const idea = () =>
+    call("post", path + "/ideas", ana.token).send({
+      action: "create",
+      title: "Spring offer",
+      note: "",
+      tags: [],
+    });
+  const refused = await idea().expect(403);
+  expect(refused.body).toMatchObject({ code: "plan_ended" });
+  expect(refused.body.message).toContain("It has no plan yet.");
+  // Nobody hears that a trial ended which never was.
+  await due(second);
+  expect(await work(second)).toEqual([]);
+  expect(await told(second)).toEqual([]);
+  // The second workspace is paid from the first day.
+  const { body } = await call("post", path + "/billing/checkout", ana.token)
+    .send({ plan: "solo" })
+    .expect(201);
+  const session = stripe.sessions.get(
+    new URL(body.url).pathname.split("/")[2]!,
+  )!;
+  expect(session).toMatchObject({ metadata: { workspace: second } });
+  expect(session.free).toBeFalsy();
+  stripe.complete(session.id);
+  await deliver();
+  expect((await overview()).plan).toMatchObject({
+    name: "solo",
+    readonly: false,
+    unstarted: false,
+  });
+  await idea().expect(201);
+  expect((await ana.view()).state).toMatchObject({ plan: "solo" });
+});
+it("never gives the trial again, also after the workspace is erased", async () => {
+  const ben = await owner();
+  await admin.query("SELECT repeat_erasures(ARRAY[$1::uuid])", [ben.id]);
+  expect(await allowed(ben.token)).toMatchObject({ next: "plan" });
+  const { id } = (await add(ben.token, "Again").expect(201)).body;
+  expect(
+    (
+      await call("get", "/v1/workspaces/" + id + "/overview", ben.token).expect(
+        200,
+      )
+    ).body.plan,
+  ).toMatchObject({ readonly: true, unstarted: true });
+  expect(await allowed(ben.token)).toMatchObject({
+    next: "none",
+    workspace: { id },
+  });
+  await add(ben.token, "And again").expect(403);
+});
+it("makes one workspace from two requests at the same moment", async () => {
+  const eva = await owner();
+  await admin.query("SELECT repeat_erasures(ARRAY[$1::uuid])", [eva.id]);
+  await admin.query(
+    'DELETE FROM trials WHERE user_id=(SELECT id FROM "user" WHERE email=$1)',
+    [eva.email],
+  );
+  expect(await allowed(eva.token)).toMatchObject({ next: "trial" });
+  const both = await Promise.all([
+    add(eva.token, "Left").then((r) => r.status),
+    add(eva.token, "Right").then((r) => r.status),
+  ]);
+  expect(both.sort()).toEqual([201, 403]);
+  // Another account has a trial of its own.
+  expect((await (await owner()).view()).state.status).toBe("trial");
 });

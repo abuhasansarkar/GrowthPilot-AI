@@ -19,7 +19,7 @@ import {
   type Pilot,
   type View,
 } from "../../../../../packages/contracts/client-pilot";
-import { Loading, PageHead } from "../ui";
+import { Loading, PageHead, when } from "../ui";
 import { useGuard } from "../shell";
 const states = {
   preparing: "Preparation",
@@ -58,9 +58,16 @@ export function PilotScreen({ wid }: { wid: string }) {
     return () => c.abort();
   }, [load]);
   const p = view?.pilot;
+  const back = (
+    <Link className="link" href={"/workspace/automation/" + wid}>
+      <ArrowLeft size={15} aria-hidden />
+      Automation
+    </Link>
+  );
   if (!view || !p)
     return (
       <main className="page">
+        <PageHead title="Client pilot" over={back} />
         {error ? (
           <p role="alert">
             {error}{" "}
@@ -154,12 +161,7 @@ export function PilotScreen({ wid }: { wid: string }) {
     <main className="page gp-emails gp-crm cp">
       <PageHead
         title="Client pilot"
-        over={
-          <Link className="link" href={"/workspace/automation/" + wid}>
-            <ArrowLeft size={15} aria-hidden />
-            Automation
-          </Link>
-        }
+        over={back}
         actions={
           <Button
             variant="outline"
@@ -202,9 +204,7 @@ export function PilotScreen({ wid }: { wid: string }) {
             </h2>
             <p>
               {p.started
-                ? stats.days +
-                  " days elapsed · Started " +
-                  new Date(p.started).toLocaleDateString()
+                ? stats.days + " days elapsed · Started " + when(p.started)
                 : p.checks.filter(Boolean).length +
                   " of " +
                   checks.length +

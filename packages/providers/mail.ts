@@ -6,6 +6,7 @@ import {
   type EmailInput,
   type EmailReceipt,
 } from "../contracts/email";
+import { systemEmail } from "../contracts/system-mail";
 import { smtpSettings } from "./smtp";
 // Server only. ESLint refuses this folder in the website and the phone client.
 type Reason = "invalid" | "settings" | "login" | "refused" | "unreachable";
@@ -209,5 +210,10 @@ export async function sendEmail(
 // Plain text from our own code. A business name in the subject can hold a break.
 export async function sendMail(to: string, subject: string, text: string) {
   const line = subject.replace(/[\s\p{Cc}]+/gu, " ").trim();
-  await sendEmail({ to, subject: [...line].slice(0, 200).join(""), text });
+  await sendEmail({
+    to,
+    subject: [...line].slice(0, 200).join(""),
+    text,
+    html: systemEmail(text),
+  });
 }

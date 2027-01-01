@@ -74,7 +74,7 @@ Run pnpm migrate and pnpm generate before building. In [Workspace](http://127.0.
 
 ## P11 billing sandbox
 
-Open [Workspaces](http://127.0.0.1:3000/workspace) as a workspace owner and choose Billing. With DEMO_ENABLED enabled locally you can exercise checkout, renewals, refunds and expiry without payment details. Trial time starts at workspace creation, including for existing workspaces. Older workspaces can export or use sandbox checkout. See the [owner check](docs/testing.md#p11-owner-check).
+Open [Workspaces](http://127.0.0.1:3000/workspace) as a workspace owner and choose Billing. With DEMO_ENABLED enabled locally you can exercise checkout, renewals, refunds and expiry without payment details. The 7-day trial starts with the first workspace of an account, and each account gets one. Another workspace needs a paid plan in the first one and then a plan of its own. Older workspaces can export or use sandbox checkout. See the [owner check](docs/testing.md#p11-owner-check).
 
 ## P12 private release rehearsal
 
@@ -106,7 +106,7 @@ Follow [Send a live draft to WordPress staging](docs/wordpress-staging.md). Run 
 
 ## CMO desk, sales, ad costs and client reports
 
-Run pnpm migrate and pnpm generate before building. `pnpm demo:data` fills Harbor Wash with fictional customers, sales, ad costs, goals and a report. On a workspace that already has demo data, a second run adds them once.
+Run pnpm migrate and pnpm generate before building. `pnpm demo:data` fills Harbor Wash with fictional customers, sales, ad costs, goals, a report, quote requests and a review link. On a workspace that already has demo data, a second run adds them once.
 
 - [CMO desk and tasks](docs/qa/CMO-DESK.md): risks, recommendations with evidence, goals, tests, decisions and a weekly brief
 - [Sales CRM](docs/qa/SALES.md) and [workflow builder](docs/qa/JOURNEYS.md)

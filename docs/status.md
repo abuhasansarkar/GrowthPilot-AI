@@ -234,3 +234,28 @@ Local PASS on phase/ui-refresh, 2026-12-31. Solo and Agency can be sold by the m
 - 428 unit, 253 integration and 89 browser tests. Migration, restore, scale and load checks passed. The upgrade was rehearsed on a copy of the preview database.
 - After a local backup, migrations 0041 to 0045 were applied to the `growthpilot` QA database. The rows of all 85 older tables were the same before and after, apart from the migration list and 97 new reminder jobs. The preview on port 3100 runs this build, and 17 workspace pages opened there without an error. Customer emails stay local on it. Nothing was published.
 - **Live gate BLOCKED:** real emails need SMTP on a server, and customer emails also need `CUSTOMER_MAIL_LIVE=true`. Reviews and profile numbers need Google's Basic API Access. The steps are in the [owner list](OWNER-CHECKLIST.md). The privacy text needs legal review. Owner acceptance is open.
+
+## Look and wording check
+
+**Local PASS** on phase/ui-refresh, 2027-01-01. The owner asked for a check of the whole product, the newest features and the demo data. Every page was opened in three roles and at up to four widths. Nothing crashed. About twenty small defects in look, wording and dates were found and fixed. [Evidence](evidence/Look-Check/README.md), [list](bugs.md#look-and-wording-check-2027-01-01). No migration, no new package and no new setting.
+
+- 428 unit, 253 integration and 89 browser tests.
+- `pnpm demo:data` now fills the newest pages too. The preview database holds many leftovers of automated tests, so a real server starts with a new and empty database.
+- **Open:** a real phone, Safari and Firefox were not used. Owner acceptance is open. The steps to a live server are in the [owner list](OWNER-CHECKLIST.md).
+
+## Subscription, email and every function
+
+**Local PASS** on phase/ui-refresh, 2027-01-01. The owner asked whether the Stripe subscription works after the trial, whether SendPulse works, and for a check of every function in a browser. [Evidence](evidence/Subscription-Check/README.md), [defects](bugs.md#subscription-email-and-every-function-2027-01-01). Migration 0046, no new package and no new setting.
+
+- 435 unit, 256 integration and 89 browser tests. A customer was played from the trial to the payment, the failed card, the end and the return, against a copy of Stripe.
+- New: notices, emails and a line on every page when a trial ends or a payment fails. A plan that renews stays open until the first payment is confirmed. Our own emails have a clear layout.
+- **Live gate BLOCKED:** no Stripe account, so no payment was made there, not even with a test card. SendPulse accepts the login, but the arrival of emails at Gmail or Outlook is not confirmed.
+- **Open decision:** the country for Stripe, or Polar. Owner acceptance is open.
+
+## One free trial for each account
+
+**Local PASS** on phase/ui-refresh, 2027-01-01. The owner decided: an account uses the 7-day trial once, with one workspace, and can have more workspaces with a subscription. Each further workspace needs its own plan. [Decision](adr/0053-one-trial.md), [evidence](evidence/One-Trial/README.md). Migration 0047, no new package and no new setting.
+
+- 438 unit, 259 integration and 90 browser tests. Migration, restore and scale checks passed.
+- The preview on port 3100 still runs the build before the look and wording check. Migrations 0046 and 0047 are not applied there. They need the owner's word, because real accounts on it would then get the emails about the end of their trial.
+- **Open:** owner acceptance. Nothing was deployed.

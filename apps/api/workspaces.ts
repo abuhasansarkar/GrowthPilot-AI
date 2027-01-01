@@ -29,9 +29,15 @@ import {
   profile,
   type Change,
 } from "../../packages/contracts/access";
-import { writable } from "../../packages/db/billing";
+import { firstPlan, nextWorkspace, writable } from "../../packages/db/billing";
 import { transaction } from "../../packages/db";
-import { auth, sendLink, principal, origin, type Actor } from "./identity";
+import {
+  auth,
+  sendInvitation,
+  principal,
+  origin,
+  type Actor,
+} from "./identity";
 import { limits } from "./limits";
 
 type Tx = Prisma.TransactionClient;
@@ -186,7 +192,11 @@ async function applyChange(
       },
     });
     await audit(tx, actor, workspace_id, "invite:" + input.role, invite.id);
-    return { token, email: input.email };
+    const { name } = await tx.workspace.findUniqueOrThrow({
+      where: { id: workspace_id },
+      select: { name: true },
+    });
+    return { token, email: input.email, name, role: input.role };
   }
   if (input.action === "cancel") {
     const result = await tx.invitations.updateMany({
@@ -258,6 +268,14 @@ async function confirmSelf(actor: Actor, secret: string) {
 const closeRequest = z.strictObject({ password: z.string().max(128) });
 @Controller("v1/account")
 export class Accounts {
+  // The website asks before it shows the form for another workspace.
+  @Get("allowance")
+  @Returns(shape.allowance)
+  @Header("Cache-Control", "private, no-store")
+  async allowance(@Req() req: Request) {
+    const actor = await principal(req);
+    return scoped(actor, "", (tx) => nextWorkspace(tx, actor.id));
+  }
   @Post("close")
   @Creates(shape.done)
   @JsonBody(closeRequest)
@@ -317,6 +335,11 @@ export class Workspaces {
     const data = parse(brand, body),
       id = randomUUID();
     return scoped(actor, id, async (tx) => {
+      // Two requests at once must not both count as the first workspace.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"account:" + actor.id},0))::text`;
+      const { next, message } = await nextWorkspace(tx, actor.id);
+      if (next === "none")
+        throw new ForbiddenException({ code: "plan_needed", message });
       const org = await tx.organizations.upsert({
         where: { payer: actor.id },
         create: { payer: actor.id },
@@ -328,6 +351,7 @@ export class Workspaces {
       await tx.memberships.createMany({
         data: [{ workspace_id: id, user_id: actor.id, role: "owner" }],
       });
+      await firstPlan(tx, id, actor.id, next);
       await audit(tx, actor, id, "create");
       return { id };
     });
@@ -428,11 +452,12 @@ export class Workspaces {
     );
     if (mail) {
       try {
-        await sendLink(
-          mail.email,
-          "Join a GrowthPilot workspace",
-          origin + "/account#invite=" + id + "." + mail.token,
-        );
+        await sendInvitation(mail.email, {
+          name: mail.name,
+          by: actor.email,
+          role: mail.role,
+          url: origin + "/account#invite=" + id + "." + mail.token,
+        });
       } catch {
         throw new ServiceUnavailableException(
           "Mail delivery failed. Cancel or resend the pending invitation.",

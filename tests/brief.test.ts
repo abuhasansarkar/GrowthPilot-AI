@@ -13,6 +13,19 @@ it("extracts written channel quantities through twelve", () => {
   expect(
     parseCommand("Zero Facebook posts and one WordPress article"),
   ).toMatchObject({ Facebook: 0, WordPress: 1 });
+  // The screen calls this channel "Website", so people do too.
+  expect(
+    parseCommand("Two website articles and three Facebook posts"),
+  ).toMatchObject({ Facebook: 3, WordPress: 2 });
+  expect(parseCommand("One blog post for my website")).toMatchObject({
+    WordPress: 1,
+  });
+  expect(
+    parseCommand("Publish to my website one helpful website article"),
+  ).toMatchObject({ WordPress: 1 });
+  expect(() => parseCommand("Post on TikTok")).toThrow(
+    "Choose Website, Facebook",
+  );
 });
 it("distinguishes contradictory and equivalent local times", () => {
   expect(() => parseCommand("Schedule at 10 am and 14:00")).toThrow();

@@ -8,6 +8,7 @@ import {
   create,
   button,
   capture,
+  person,
   root,
   headers,
 } from "./helpers";
@@ -20,6 +21,7 @@ const plan = async (p: Page, name: string, state: string) => {
 };
 test("owner sandbox billing, expiry, data export and audited support", async ({
   page: p,
+  browser,
 }) => {
   test.setTimeout(90000);
   p.setDefaultTimeout(9000);
@@ -51,6 +53,45 @@ test("owner sandbox billing, expiry, data export and audited support", async ({
       })
     ).status(),
   ).toBe(403);
+  // Every other page says it too, and shows the way back.
+  const ended = p.getByText(/Your Solo plan has ended, so nothing new can be/);
+  await expect(ended).toHaveCount(0);
+  await p.getByRole("link", { name: "Ideas", exact: true }).click();
+  await expect(ended).toBeVisible();
+  await capture(p, "plan-ended");
+  const db = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL }),
+    editor = await person(browser);
+  try {
+    await db.query(
+      `INSERT INTO memberships(workspace_id,user_id,role) SELECT $1,id,'editor' FROM "user" WHERE email=$2`,
+      [id, editor.address],
+    );
+    await editor.page.goto("/workspace/ideas/" + id);
+    await expect(
+      editor.page.getByText(/so it is read only. The owner can choose a plan/),
+    ).toBeVisible();
+    await expect(
+      editor.page.getByRole("link", { name: "Choose a plan" }),
+    ).toHaveCount(0);
+    // The worker tells the owner, and the message leads to Billing.
+    await expect
+      .poll(
+        async () =>
+          (
+            await db.query(
+              "SELECT count(*)::int AS n FROM notices WHERE workspace_id=$1 AND kind='plan_ended'",
+              [id],
+            )
+          ).rows[0].n,
+        { timeout: 20000 },
+      )
+      .toBe(1);
+  } finally {
+    await editor.page.context().close();
+    await db.end();
+  }
+  await p.getByRole("link", { name: "Choose a plan" }).click();
+  await expect(p).toHaveURL(new RegExp("/workspace/billing/" + id));
   await p.getByText("Download automation data", { exact: true }).click();
   const archive = p.waitForEvent("download");
   await p.getByRole("link", { name: "Export automation data" }).click();

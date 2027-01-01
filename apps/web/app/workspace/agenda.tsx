@@ -6,7 +6,7 @@ import {
   type Publication,
 } from "../../../../packages/contracts/calendar";
 import { day } from "../../../../packages/contracts/planner";
-import { ChannelIcon, Pill, when } from "./ui";
+import { ChannelIcon, monthName, Pill, when } from "./ui";
 export function Agenda({
   items,
   timezone,
@@ -25,10 +25,7 @@ export function Agenda({
   const visible = date
     ? dated.filter((x) => x.date === date)
     : dated.slice(0, 4);
-  const format = (d: string, weekday: "short" | "long") =>
-    new Intl.DateTimeFormat("en-US", { weekday, timeZone: "UTC" }).format(
-      new Date(d),
-    );
+  const weekday = (d: string) => when(d).slice(0, 3);
   return (
     <section className="card stack gp-agenda">
       <div className="row between">
@@ -54,11 +51,19 @@ export function Agenda({
               key={d}
               aria-pressed={date === d}
               aria-current={i === 0 ? "date" : undefined}
-              aria-label={format(d, "long") + " " + d + ", " + n + " scheduled"}
+              aria-label={
+                weekday(d) +
+                " " +
+                Number(d.slice(-2)) +
+                ", " +
+                monthName(d.slice(0, 7)) +
+                ", " +
+                n +
+                " scheduled"
+              }
               onClick={() => select(date === d ? "" : d)}
             >
-              <span>{format(d, "short")}</span>
-              <b>{Number(d.slice(-2))}</b>
+              <span>{weekday(d)}</span> <b>{Number(d.slice(-2))}</b>
               <i aria-hidden data-filled={!!n} />
             </button>
           );

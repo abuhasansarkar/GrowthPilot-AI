@@ -16,7 +16,7 @@ import type {
   Plan,
 } from "../../../../../packages/contracts/reports";
 import { request } from "../../request";
-import { Loading, PageHead } from "../ui";
+import { Loading, PageHead, when as stamp, zone } from "../ui";
 import { useGuard } from "../shell";
 const days = [
   "Sunday",
@@ -27,18 +27,12 @@ const days = [
   "Friday",
   "Saturday",
 ];
-const stamp = (s: string, zone: string) =>
-  new Intl.DateTimeFormat("en-GB", {
-    timeZone: zone,
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(s));
 function Counts({ item }: { item: Digest }) {
   return (
     <>
       <p className="hint">
-        {stamp(item.from, item.timezone)} – {stamp(item.to, item.timezone)} ·{" "}
-        {item.timezone}
+        {stamp(item.from, item.timezone)} to {stamp(item.to, item.timezone)},{" "}
+        {zone(item.timezone)}
       </p>
       <dl className="gp-report-grid">
         {(
@@ -51,7 +45,7 @@ function Counts({ item }: { item: Digest }) {
         ).map(([label, value]) => (
           <div key={label}>
             <dt>{label}</dt>
-            <dd>{value.toLocaleString("en-GB")}</dd>
+            <dd>{value.toLocaleString("en-US")}</dd>
           </div>
         ))}
       </dl>
@@ -169,8 +163,8 @@ export function ReportsScreen({ wid }: { wid: string }) {
                 {view.next
                   ? "Next report · " +
                     stamp(view.next, view.timezone) +
-                    " · " +
-                    view.timezone
+                    ", " +
+                    zone(view.timezone)
                   : "Choose a day and time for your first report."}
               </p>
             </div>
@@ -269,7 +263,7 @@ export function ReportsScreen({ wid }: { wid: string }) {
                   }}
                 />
               </label>
-              <small>Workspace time · {view.timezone}</small>
+              <small>{zone(view.timezone)}</small>
               <Button
                 type="submit"
                 disabled={busy || (!dirty && view.plan.active)}

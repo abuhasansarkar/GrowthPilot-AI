@@ -32,6 +32,8 @@ export function trial(created: number): State {
     cycle: "trial",
   };
 }
+// A workspace of an account whose trial is used. It is read-only until a plan starts.
+export const noTrial = (now: number): State => ({ ...trial(now), end: now });
 export function quote(s: State, to: "solo" | "agency", now: number): Checkout {
   if (
     !expired(s, now) &&

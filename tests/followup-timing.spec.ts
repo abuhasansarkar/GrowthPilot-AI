@@ -43,7 +43,12 @@ test("Mailpit delivers both approved steps once a minute apart and retains the e
   const contact = async () =>
     ((await (await p.request.get(path)).json()) as FlowView).contacts[0]!;
   const messages = async () => {
-    const data = (await (await fetch(inbox + "messages?limit=50")).json()) as {
+    // Other tests may fill the same inbox, so only this person is searched.
+    const data = (await (
+      await fetch(
+        inbox + "search?query=" + encodeURIComponent("to:" + recipient),
+      )
+    ).json()) as {
       messages: {
         Subject: string;
         To: { Address: string }[];

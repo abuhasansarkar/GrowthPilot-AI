@@ -50,74 +50,76 @@ function Workspace({ wid }: { wid: string }) {
       {!panel && !desk.error && <Loading />}
       {panel?.data.owner && (
         <div className="cols halves print:hidden">
-          <form
-            key={"r" + version}
-            className="card stack"
-            onChange={() => panel.mark(true)}
-            onSubmit={onSubmit(
-              (f) =>
-                void panel
-                  .send(
-                    {
-                      action: "create",
-                      title: text(f, "title"),
-                      from: text(f, "from"),
-                      to: text(f, "to"),
-                      note: text(f, "note"),
-                      sales: f.get("sales") === "on",
-                    },
-                    "Draft created. Read it, then publish.",
-                  )
-                  .then((saved) => saved && select(saved.reports[0]!.id)),
-            )}
-          >
-            <h2>New report</h2>
-            <div className="fields">
+          <div className="stack gap-[18px]!">
+            <form
+              key={"r" + version}
+              className="card stack"
+              onChange={() => panel.mark(true)}
+              onSubmit={onSubmit(
+                (f) =>
+                  void panel
+                    .send(
+                      {
+                        action: "create",
+                        title: text(f, "title"),
+                        from: text(f, "from"),
+                        to: text(f, "to"),
+                        note: text(f, "note"),
+                        sales: f.get("sales") === "on",
+                      },
+                      "Draft created. Read it, then publish.",
+                    )
+                    .then((saved) => saved && select(saved.reports[0]!.id)),
+              )}
+            >
+              <h2>New report</h2>
+              <div className="fields">
+                <label>
+                  Title
+                  <input
+                    name="title"
+                    required
+                    maxLength={120}
+                    defaultValue="Marketing report"
+                  />
+                </label>
+                <label>
+                  From
+                  <input
+                    name="from"
+                    type="date"
+                    required
+                    max={panel.data.today}
+                    defaultValue={day(panel.data.today, -29)}
+                  />
+                </label>
+                <label>
+                  To
+                  <input
+                    name="to"
+                    type="date"
+                    required
+                    max={panel.data.today}
+                    defaultValue={panel.data.today}
+                  />
+                </label>
+              </div>
               <label>
-                Title
-                <input
-                  name="title"
-                  required
-                  maxLength={120}
-                  defaultValue="Marketing report"
-                />
+                What should the client know?
+                <textarea name="note" rows={4} maxLength={2000} />
               </label>
-              <label>
-                From
-                <input
-                  name="from"
-                  type="date"
-                  required
-                  max={panel.data.today}
-                  defaultValue={day(panel.data.today, -29)}
-                />
+              <label className="row">
+                <input type="checkbox" name="sales" />
+                Include net sales from Sales CRM
               </label>
-              <label>
-                To
-                <input
-                  name="to"
-                  type="date"
-                  required
-                  max={panel.data.today}
-                  defaultValue={panel.data.today}
-                />
-              </label>
-            </div>
-            <label>
-              What should the client know?
-              <textarea name="note" rows={4} maxLength={2000} />
-            </label>
-            <label className="row">
-              <input type="checkbox" name="sales" />
-              Include net sales from Sales CRM
-            </label>
-            <div>
-              <Button type="submit" disabled={busy}>
-                Create draft
-              </Button>
-            </div>
-          </form>
-          <Brand key={"b" + version} {...panel} />
+              <div>
+                <Button type="submit" disabled={busy}>
+                  Create draft
+                </Button>
+              </div>
+            </form>
+            <Brand key={"b" + version} {...panel} />
+          </div>
           <Weekly wid={wid} />
         </div>
       )}
@@ -186,7 +188,7 @@ function Brand({ data, busy, send, run, set, mark, path, fail }: Panel) {
             ),
         )}
       >
-        <div className="fields">
+        <div className="grid gap-3.5 sm:grid-cols-2">
           <label>
             Name on the report
             <input

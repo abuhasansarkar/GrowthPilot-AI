@@ -158,7 +158,7 @@ export function generate(s: Snapshot, index: number, previous?: Item): Item {
         "Revisa los detalles",
       ]
     : [
-        "Prepare your enquiry",
+        "Prepare your request",
         "Define the scope",
         "A useful photo",
         "Questions before booking",
@@ -188,17 +188,17 @@ export function generate(s: Snapshot, index: number, previous?: Item): Item {
       6,
       ...(es
         ? [
-            "Describe la entrada y su superficie. Indica si hay hormigon, adoquines o grava y menciona cualquier zona que te preocupe.",
-            "Marca hasta donde llega la entrada. Aclara si quieres incluir la acera, el borde y el camino hasta la puerta.",
-            "Fotografia la entrada desde la calle y toma otra imagen de las manchas. Evita mostrar matriculas o caras.",
-            "Pregunta como se evaluan las manchas de aceite y que resultado es razonable para tu superficie.",
-            "Comprueba donde puedes aparcar mientras se trabaja. Menciona las puertas, el acceso al garaje y las plantas cercanas.",
-            "Revisa si el presupuesto incluye los bordes y el camino peatonal. Pregunta cuando podras volver a aparcar.",
+            "Describe la entrada y su superficie. Indica si hay hormigón, adoquines o grava y menciona cualquier zona que te preocupe.",
+            "Marca hasta dónde llega la entrada. Aclara si quieres incluir la acera, el borde y el camino hasta la puerta.",
+            "Fotografía la entrada desde la calle y toma otra imagen de las manchas. Evita mostrar matrículas o caras.",
+            "Pregunta cómo se evalúan las manchas de aceite y qué resultado es razonable para tu superficie.",
+            "Comprueba dónde puedes estacionar mientras se trabaja. Menciona las puertas, el acceso al garaje y las plantas cercanas.",
+            "Revisa si el presupuesto incluye los bordes y el camino peatonal. Pregunta cuándo podrás volver a estacionar.",
           ]
         : [
-            "Start at the street and walk up to the garage. Is the surface concrete, gravel or paving stone? Note any cracks or loose edges so you can ask how they should be handled.",
+            "Start at the street and walk up to the garage. Is the surface concrete, gravel or pavers? Note any cracks or loose edges so you can ask how they should be handled.",
             "Where should the cleaning stop? A photo with a line across the driveway can make it clear whether the public sidewalk, apron and path to the front door belong in the quote.",
-            "Photograph the whole driveway from the street, then take a closer shot of any stains. Keep faces, house numbers and registration plates out of the frame.",
+            "Photograph the whole driveway from the street, then take a closer shot of any stains. Keep faces, house numbers and license plates out of the frame.",
             "Oil marks near the garage? Ask how the surface will be assessed and what outcome is realistic before you choose a date.",
             "Think about access before booking. Where can you park while the driveway is in use? Mention gates, garage access and nearby planting.",
             "Check the quote against your photo. Are the edges and walkway included? Ask when you can park on the driveway again.",

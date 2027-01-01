@@ -186,7 +186,7 @@ In a second copy of the repository, set COMPOSE_PROJECT_NAME to a different name
 
 ## Demo data check
 
-Run `pnpm demo:data` with the app running. Sign in with the owner from .local/demo-accounts.json. Harbor Wash shows two scheduled items, two in review, one returned, two simulated receipts, four leads and simulated search data. North Studio has two items for the owner to decide. Green Leaf Gardens starts empty.
+Run `pnpm demo:data` with the app running. Sign in with the owner from .local/demo-accounts.json. Harbor Wash shows two scheduled items, two in review, one returned, two simulated receipts, six leads and simulated search data. Quote requests shows two people who wait, Google reviews two people to ask, and Customer emails one draft. North Studio has two items for the owner to decide. Green Leaf Gardens starts empty.
 
 ## Production server check
 
@@ -258,7 +258,11 @@ First test with R2, after part ক of [the owner list](OWNER-CHECKLIST.md): run 
 
 ## Monthly plans
 
-First test with a Stripe test key, after part খ of [the owner list](OWNER-CHECKLIST.md): open Billing in a new workspace, choose Solo and pay with card 4242 4242 4242 4242. Expect a trial with "Solo starts then for $49.00 each month". Press "Pay $49.00 and start solo today", then cancel under "Manage subscription". Refund the payment in the Dashboard of Stripe and expect "Read only".
+First test with a Stripe test key, after part খ of [the owner list](OWNER-CHECKLIST.md): open Billing in the first workspace of a new account, choose Solo and pay with card 4242 4242 4242 4242. Expect a trial with "Solo starts then for $49.00 each month". Press "Pay $49.00 and start solo today", then cancel under "Manage subscription". Refund the payment in the Dashboard of Stripe and expect "Read only".
+
+One trial for each account: tests/trial.spec.ts walks from the first workspace to the refusal, the plan and a second workspace. tests/payments.test.ts checks a deleted workspace, a plan that was only chosen and two requests at the same moment. The helper `create` in tests/helpers.ts buys a sandbox plan whenever a browser test needs a second workspace.
+
+Notices about the plan: tests/payments.test.ts moves the end of a trial and expects each notice once. tests/billing.spec.ts looks for the line on top of other pages, also for an editor. At Stripe, a [test clock](https://docs.stripe.com/billing/testing/test-clocks) moves a subscription through a month in minutes, and card 4000 0000 0000 0341 can be saved but fails at the payment.
 
 ## Unsaved text and short outages
 

@@ -1,3 +1,4 @@
+import { planStop } from "../../packages/contracts/billing";
 import { ForbiddenException } from "@nestjs/common";
 import {
   letter,
@@ -56,7 +57,7 @@ export async function newsTask(
       await writable(tx, workspace_id);
     } catch (e) {
       if (e instanceof ForbiddenException)
-        return pause(tx, owner.id, "The workspace is read-only.");
+        return pause(tx, owner.id, planStop("continue the email"));
       throw e;
     }
     const hourly = newsHourly();

@@ -44,6 +44,7 @@ import type { Overview } from "../../../../packages/contracts/tools";
 import { when } from "../../../../packages/ui/lib/when";
 import { passing, request } from "../request";
 import { Bar } from "./bar";
+import { PlanBanner } from "./plan-banner";
 const path = "/v1/workspaces";
 const everyone = ["owner", "editor", "reviewer", "viewer"];
 type Section = [string, string, LucideIcon, string[]];
@@ -178,7 +179,8 @@ export function Shell({
     [compact, setCompact] = useState(false),
     [inbox, setInbox] = useState<Inbox>(),
     [overview, setOverview] = useState<Overview>();
-  const menu = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLButtonElement>(null),
+    rail = useRef<HTMLElement>(null);
   const railKey = "workspace-sidebar:" + user.id;
   useEffect(() => {
     try {
@@ -312,6 +314,12 @@ export function Shell({
       clearInterval(timer);
     };
   }, [loaded?.id, role, pathname]);
+  // The list of pages is longer than most screens, so the open one is moved into sight.
+  useEffect(() => {
+    rail.current
+      ?.querySelector(':not(.side-foot) > [aria-current="page"]')
+      ?.scrollIntoView({ block: "nearest" });
+  }, [pathname, role, open]);
   const leave = () => !guard.current || confirm(guard.current);
   function choose(id: string) {
     if (!leave()) return;
@@ -462,6 +470,7 @@ export function Shell({
           </div>
           <nav
             id="navigation"
+            ref={rail}
             className="side-nav"
             aria-label="Workspace"
             data-open={open}
@@ -499,7 +508,12 @@ export function Shell({
             compact={compact}
             toggleRail={toggleRail}
             pages={sections
-              .filter(([, , , roles]) => role && roles.includes(role))
+              .filter(
+                ([key, , , roles]) =>
+                  (key !== "inbox" || localInbox) &&
+                  role &&
+                  roles.includes(role),
+              )
               .map(([key, label, icon]) => ({
                 label,
                 icon,
@@ -508,6 +522,15 @@ export function Shell({
             leave={leave}
           />
           <ConnectionStatus />
+          {/* The Billing page says the same in more detail. */}
+          {loaded && overview && section !== "billing" && (
+            <PlanBanner
+              plan={overview.plan}
+              owner={role === "owner"}
+              timezone={loaded.timezone}
+              href={"/workspace/billing/" + loaded.id}
+            />
+          )}
           {children}
         </div>
       </div>

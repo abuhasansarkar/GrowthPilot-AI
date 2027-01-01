@@ -28,7 +28,7 @@ test("owner previews a private weekly report, edits the time and pauses it", asy
   await clock.fill("11:15");
   await button(p, "Enable weekly reports").click();
   await expect(button(p, "Pause reports")).toBeVisible();
-  await expect(p.getByText(/Next report ·/)).toContainText("11:15");
+  await expect(p.getByText(/Next report ·/)).toContainText("11:15 AM");
   const r = await p.request.post(path, {
     headers,
     data: { revision: 0, active: false, clock: "09:00", weekday: 1 },
@@ -41,7 +41,7 @@ test("owner previews a private weekly report, edits the time and pauses it", asy
   ).toBeLessThanOrEqual(320);
   await clock.fill("13:30");
   await button(p, "Save schedule").click();
-  await expect(p.getByText(/Next report ·/)).toContainText("13:30");
+  await expect(p.getByText(/Next report ·/)).toContainText("1:30 PM");
   await button(p, "Pause reports").click();
   await expect(button(p, "Resume reports")).toBeVisible();
   await p.reload();

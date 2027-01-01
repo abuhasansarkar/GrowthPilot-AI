@@ -1,3 +1,4 @@
+import { planStop } from "../../packages/contracts/billing";
 import { ForbiddenException } from "@nestjs/common";
 import { asOwner } from "../../packages/db/delivery";
 import { writable } from "../../packages/db/billing";
@@ -35,7 +36,7 @@ export async function reportTask(t: Task, now = Date.now()) {
       await writable(tx, workspace_id);
     } catch (err) {
       if (err instanceof ForbiddenException)
-        return stop("Workspace is read-only.");
+        return stop(planStop("turn reports on again"));
       throw err;
     }
     const workspace = await tx.workspace.findUniqueOrThrow({

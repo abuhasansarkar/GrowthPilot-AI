@@ -313,3 +313,27 @@ The owner authorized the whole [plan](CUSTOMER-NEEDS-PLAN.md) on 2027-01-01.
 - The website check looks for structured business details and for the name of the area. The optional AI uses `gpt-6-luna`, because OpenAI ends the old model on 2027-01-14.
 - A test in tests/office.test.ts failed on the first day of each month. Its expected cost now follows the date.
 - Migrations 0041 to 0045 and the settings `CUSTOMER_MAIL_LIVE`, which is off, and `CUSTOMER_MAIL_HOURLY`. The privacy text now says what is stored about customers of a business.
+
+## Look and wording check, 2027-01-01
+
+- All pages were checked with fresh demo data for three roles and four widths. About twenty small defects are fixed. [List](bugs.md#look-and-wording-check-2027-01-01).
+- The menu keeps Billing, Settings and Sign out in sight and shows the open page.
+- Dates, channel names and words are the same on every page.
+- `pnpm demo:data` also fills Quote requests, Google reviews, Customer emails and Where customers came from. A second run adds them once. No email is sent.
+- No migration, no new package and no new setting.
+
+## Subscription, email and every function, 2027-01-01
+
+- The owner hears in time that a trial ends, a payment failed or a plan is over: as a notice, by email and as a line on top of every page.
+- A plan that renews stays open for one more hour, until the payment is confirmed.
+- Codes, password links, invitations and notices have a clear layout with a button. Invitations name the sender, the workspace and the role.
+- Nine smaller defects on other pages. [List](bugs.md#subscription-email-and-every-function-2027-01-01).
+- Migration 0046. No new package and no new setting.
+
+## One free trial for each account, 2027-01-01
+
+- An account can use the 7-day trial once, with one workspace. With a paid plan it can add more workspaces, each with its own plan. Decision [0053](adr/0053-one-trial.md).
+- "New workspace" says before the form what the account can do, and leads to Billing when a plan is needed first.
+- A workspace without a trial shows "No plan yet" and is read-only until its owner chooses a plan.
+- Prices, questions and the terms say the same. New question on the home page: "How many workspaces can I have?"
+- Migration 0047 and GET /v1/account/allowance. Accounts that own a workspace count as having had the trial. No new package and no new setting.

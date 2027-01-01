@@ -135,7 +135,7 @@ export function policies(s: Install): Policies {
       ],
       [
         "Plans and payment",
-        `A trial lasts ${trialDays} days. ` +
+        `Each account gets one trial of ${trialDays} days with one workspace. ` +
           (s.checkout
             ? (s.partner === "Polar"
                 ? "Paid plans are sold by Polar, our payment partner."

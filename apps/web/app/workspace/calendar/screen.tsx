@@ -38,6 +38,7 @@ import {
   zone,
   stateName,
   when,
+  clock,
 } from "../ui";
 type View = "month" | "week" | "list";
 type Fold = "earlier" | "later" | "";
@@ -47,7 +48,7 @@ const views = [
   ["list", "List", Rows3],
 ] as const;
 const weekday = (date: string) => (new Date(date).getUTCDay() + 6) % 7;
-const utc = (iso: string) => iso.slice(0, 16).replace("T", " ") + " UTC";
+const utc = (iso: string) => when(iso, "UTC") + " UTC";
 function range(view: View, date: string) {
   if (view === "week") {
     const from = day(date, -weekday(date));
@@ -78,7 +79,7 @@ function When({
   return (
     <>
       <label>
-        Date and time ({timezone})
+        Date and time ({zone(timezone)})
         <input
           type="datetime-local"
           value={value}
@@ -90,7 +91,8 @@ function When({
       </label>
       {value && !found.length && (
         <p role="alert" className="banner bad">
-          This time does not exist in {timezone}. Clocks move forward here.
+          This time does not exist in {zone(timezone)}. Clocks move forward
+          here.
         </p>
       )}
       {found.length > 1 && (
@@ -109,8 +111,7 @@ function When({
       )}
       {found.length === 1 && (
         <p className="hint">
-          Local {value.replace("T", " ")} is{" "}
-          {utc(new Date(found[0]!).toISOString())}
+          Local {when(value)} is {utc(new Date(found[0]!).toISOString())}
         </p>
       )}
     </>
@@ -531,7 +532,7 @@ export function CalendarScreen({
     >
       <span>
         <ChannelIcon name={p.channel} small />
-        {p.local.slice(11)} {channelName(p.channel)}
+        <span>{clock(p.local)}</span> <span>{channelName(p.channel)}</span>
       </span>
       <em>{p.title}</em>
       <small>{stateName(p.status)}</small>

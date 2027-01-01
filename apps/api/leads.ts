@@ -28,7 +28,7 @@ import {
   addDays,
   command,
   desk,
-  moves,
+  canMove,
   publicForm,
   received,
   reminders,
@@ -218,7 +218,7 @@ async function change(tx: Tx, workspace_id: string, input: Command) {
     if (
       state === row.state
         ? state !== "won"
-        : !moves[row.state as State].includes(state)
+        : !canMove(row.state as State, state)
     )
       throw new ConflictException("Choose another step for this request.");
     if (value !== null && state !== "won")

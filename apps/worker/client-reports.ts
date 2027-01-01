@@ -1,3 +1,4 @@
+import { planStop } from "../../packages/contracts/billing";
 import { ForbiddenException } from "@nestjs/common";
 import { nextWeekly } from "../../packages/contracts/agency";
 import {
@@ -52,7 +53,7 @@ export async function clientReportTask(
       await writable(tx, workspace_id);
     } catch (e) {
       if (e instanceof ForbiddenException)
-        return stop("The workspace is read-only.");
+        return stop(planStop("turn the email on again"));
       throw e;
     }
     if (plan.next_at.getTime() <= now) {

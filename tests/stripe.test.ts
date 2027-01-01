@@ -1,13 +1,18 @@
 import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
+  allowance,
   dayMs,
+  expired,
+  noPlan,
+  paid,
+  planNews,
   serviceOf,
   trialDays,
   type State,
 } from "../packages/contracts/billing";
 import { checkStripe, setUpStripe } from "../infra/stripe";
-import { trial } from "../packages/providers/billing";
+import { noTrial, trial } from "../packages/providers/billing";
 import { brokenConnections } from "../packages/providers/connections";
 import { deploymentChecks } from "../packages/providers/environment";
 import {
@@ -310,4 +315,116 @@ it("sets up Stripe once and finds what is missing", async () => {
   stripe.prices.solo.unit_amount = 5900;
   expect(await checkStripe()).toBe(false);
   expect(lines.join("\n")).not.toContain(stripe.key);
+});
+it("keeps a renewing plan open while its payment is confirmed", () => {
+  const end = trialDays * dayMs,
+    chosen: State = { ...trial(0), next: "solo" };
+  // Nothing was chosen, so the trial ends to the minute.
+  expect(expired(trial(0), end)).toBe(true);
+  expect(expired(chosen, end + 59 * 60000)).toBe(false);
+  expect(expired(chosen, end + 61 * 60000)).toBe(true);
+  const active: State = {
+    ...chosen,
+    plan: "solo",
+    next: null,
+    status: "active",
+  };
+  expect(expired(active, end + 59 * 60000)).toBe(false);
+  for (const status of ["cancelled", "grace"] as const)
+    expect(expired({ ...active, status }, end)).toBe(true);
+  expect(expired({ ...active, status: "refunded" }, 1)).toBe(true);
+});
+it("gives an account one trial with one workspace, and more once it pays", () => {
+  const now = Date.now(),
+    at = (state: State | null, id = "a") => ({
+      id,
+      name: "Harbor Wash",
+      state,
+    }),
+    solo = { ...trial(now), plan: "solo", status: "active" } as const;
+  expect(allowance(false, [])).toMatchObject({
+    next: "trial",
+    workspace: null,
+  });
+  // The trial does not come back with a new workspace.
+  expect(allowance(true, [])).toMatchObject({ next: "plan", workspace: null });
+  for (const state of [
+    null,
+    trial(now),
+    trial(now - 8 * dayMs),
+    { ...trial(now), next: "solo" },
+    { ...solo, status: "refunded" },
+    { ...solo, status: "cancelled", end: now - 1 },
+    noTrial(now),
+  ] as (State | null)[])
+    expect(allowance(true, [at(state)])).toMatchObject({
+      next: "none",
+      workspace: { id: "a", name: "Harbor Wash" },
+    });
+  for (const status of ["active", "grace", "cancelled"] as const)
+    expect(
+      allowance(true, [at(null), at({ ...solo, status }, "b")]),
+    ).toMatchObject({ next: "plan", workspace: null });
+  expect(
+    allowance(true, [at({ ...trial(now), next: "solo" })]).message,
+  ).toContain("Start it today in Billing");
+});
+it("keeps a workspace without a trial closed until it is paid for", () => {
+  const now = Date.now(),
+    state = noTrial(now);
+  expect(noPlan(state)).toBe(true);
+  expect(expired(state)).toBe(true);
+  expect(noPlan(trial(now))).toBe(false);
+  expect(noPlan(trial(now - 30 * dayMs))).toBe(false);
+  // It had no trial, so nobody hears that one has ended.
+  expect(planNews(state, false, String)).toEqual([]);
+  const solo = { ...state, plan: "solo", status: "active" } as const;
+  expect(paid({ ...solo, end: now + dayMs })).toBe(true);
+  expect(noPlan(solo)).toBe(false);
+});
+it("knows what the owner has to hear about a plan, and when", () => {
+  const day = (at: number) => "day " + at / dayMs;
+  const news = (over: Partial<State> = {}, renews = false) =>
+    planNews({ ...trial(0), ...over }, renews, day).map((n) => [
+      n.kind,
+      n.from / dayMs,
+      n.text,
+    ]);
+  expect(news()).toEqual([
+    [
+      "plan_ended",
+      7,
+      "Your free trial has ended. Nothing is deleted. Choose a plan in Billing to go on.",
+    ],
+    [
+      "plan_ending",
+      5,
+      "Your free trial ends on day 7. Choose a plan in Billing to keep working.",
+    ],
+  ]);
+  // Somebody who chose a plan hears the price and not that the work stops.
+  expect(news({ next: "agency" }, true)[1]).toEqual([
+    "plan_ending",
+    5,
+    "Your free trial ends on day 7. The Agency plan starts then for $149.00 a month.",
+  ]);
+  const solo = { plan: "solo", status: "active", end: 30 * dayMs } as const;
+  // A plan that renews by itself needs no reminder. One paid by invoice does.
+  expect(news(solo, true).map(([kind]) => kind)).toEqual(["plan_ended"]);
+  expect(news(solo)[1]![2]).toBe(
+    "Your Solo plan ends on day 30. Renew it in Billing to keep working.",
+  );
+  expect(news({ ...solo, status: "cancelled" })[1]![1]).toBe(28);
+  expect(news({ ...solo, status: "grace", end: 33 * dayMs }, true)[1]).toEqual([
+    "plan_payment",
+    30,
+    "Update the card in Billing before day 33 to keep the Solo plan.",
+  ]);
+  expect(news({ ...solo, start: 5 * dayMs, status: "refunded" })).toEqual([
+    [
+      "plan_ended",
+      5,
+      "Your Solo plan has ended. Nothing is deleted. Choose a plan in Billing to go on.",
+    ],
+  ]);
 });

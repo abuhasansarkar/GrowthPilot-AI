@@ -166,6 +166,11 @@ test("Quote requests • form, alert, answer, won job and a form on another webs
   await p.getByRole("button", { name: "Undo for Dana Reed" }).click();
   await expect(p.getByText("Put back.")).toBeVisible();
   await expect(card).toBeVisible();
+  // The same from the last step, with one wrong click.
+  await card.getByRole("button", { name: "Not won", exact: true }).click();
+  await expect(card).toHaveCount(0);
+  await p.getByRole("button", { name: "Undo for Dana Reed" }).click();
+  await expect(card).toBeVisible();
   await button(p, "Mark as answered").click();
   await p.getByRole("button", { name: /^Answered/ }).click();
   await expect(card).toBeVisible();

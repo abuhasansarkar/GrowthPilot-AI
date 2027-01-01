@@ -108,7 +108,7 @@ export function Assistant({
             >
               <option value="educate">Explain the service</option>
               <option value="compare">Help buyers compare</option>
-              <option value="enquiries">Encourage enquiries</option>
+              <option value="enquiries">Encourage quote requests</option>
             </select>
           </label>
           {drafts && (
@@ -192,7 +192,7 @@ export function Assistant({
         <p className={styles.note}>
           {paid
             ? "Local preview is free. The paid option sends your brief, approved brand guidance, edits, earlier excerpts and selected text to OpenAI. It reserves two US cents from your daily budget."
-            : "Local templates support shorter, more detail, compare, explain and enquiries. Paid AI is off."}
+            : "Local templates support shorter, more detail, compare, explain and quote. Paid AI is off."}
         </p>
         <div className="row">
           <Button

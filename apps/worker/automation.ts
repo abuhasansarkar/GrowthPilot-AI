@@ -9,6 +9,7 @@ import { newsTask } from "./customer-mail";
 import { googleTask } from "./google";
 import { waitingTask } from "./waiting";
 import { crmTask } from "./crm";
+import { planTask } from "./plan";
 import { followup } from "./followups";
 import { expo, pushTask } from "./push";
 import { done, held, later, type Task } from "./tasks";
@@ -31,6 +32,7 @@ import {
   urgentNotices,
   nextWeekly,
   draftWindow,
+  noticePages,
   noticeText,
   type Preferences,
 } from "../../packages/contracts/agency";
@@ -123,11 +125,12 @@ async function notify(t: Task, mail: typeof sendMail, now: number) {
     if (rows.length === 50 || waiting.length > rows.length)
       await later(tx, t, now);
     else await done(tx, t);
+    const pages = new Set(rows.map((r) => noticePages[r.kind] ?? "reviews"));
     const path =
       seat.role === "reviewer"
         ? "portal"
-        : rows.every((r) => urgentNotices.includes(r.kind))
-          ? "leads"
+        : pages.size === 1
+          ? [...pages][0]
           : "reviews";
     return {
       ids,
@@ -140,7 +143,7 @@ async function notify(t: Task, mail: typeof sendMail, now: number) {
         rows
           .map((r) => (noticeText[r.kind] ?? "Update") + ": " + r.title)
           .join("\n") +
-        "\n\nSign in to respond: " +
+        "\n\nOpen it in GrowthPilot: " +
         process.env.APP_URL +
         "/workspace/" +
         path +
@@ -460,6 +463,7 @@ export async function processTask(
   else if (t.kind === "ask") await askTask(t);
   else if (t.kind === "waiting") await waitingTask(t, now);
   else if (t.kind === "google") await googleTask(t, now);
+  else if (t.kind === "plan") await planTask(t, now);
   else if (t.kind === "news") await newsTask(t, now, letters);
   else if (t.kind === "client_report") await clientReportTask(t, now, letters);
   else if (t.kind === "report") await reportTask(t, now);

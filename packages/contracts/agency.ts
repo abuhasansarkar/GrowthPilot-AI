@@ -259,7 +259,28 @@ export type Inbox = {
   preferences: Preferences;
 };
 // Sent right away, even to somebody who reads one email a day.
-export const urgentNotices = ["lead", "lead_waiting"];
+export const urgentNotices = [
+  "lead",
+  "lead_waiting",
+  "plan_ending",
+  "plan_payment",
+  "plan_ended",
+];
+// The page that a notice opens when it is not about one post.
+export const noticePages: Record<string, string> = {
+  report: "insights",
+  search: "insights",
+  briefing: "cmo",
+  task: "tasks",
+  client_report: "client-reports",
+  lead: "leads",
+  lead_waiting: "leads",
+  ask: "reputation",
+  google_review: "reputation",
+  plan_ending: "billing",
+  plan_payment: "billing",
+  plan_ended: "billing",
+};
 export const noticeText: Record<string, string> = {
   review_requested: "Review requested",
   review_waiting: "Still waiting for your decision",
@@ -286,6 +307,9 @@ export const noticeText: Record<string, string> = {
   lead_waiting: "A quote request is still waiting",
   ask: "Job finished? Ask for a review",
   google_review: "New review on Google",
+  plan_ending: "About your plan",
+  plan_payment: "The last payment did not go through",
+  plan_ended: "Your plan has ended",
 };
 export type PortalItem = {
   id: string;

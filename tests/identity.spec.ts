@@ -343,7 +343,7 @@ test("Brand Hub ownership, scan, lock, edit, rescan and manual sources", async (
   await expect(
     p
       .locator("article")
-      .getByRole("heading", { name: "Prepare your enquiry", exact: true }),
+      .getByRole("heading", { name: "Prepare your request", exact: true }),
   ).toBeVisible();
   await p.getByText("Open simulated staging post").click();
   const download = p.waitForEvent("download");
@@ -1033,6 +1033,34 @@ test("password reset and session revocation", async ({
   await expect(devices.getByRole("listitem")).toHaveCount(2);
   expect((await app.get(root)).status()).toBe(401);
   await app.dispose();
+  // A long list stays short until somebody asks for it. This device leads.
+  for (let i = 1; i <= 5; i++) {
+    const more = await patient(
+      () =>
+        p.request.post("/v1/sessions", {
+          data: {
+            email: address,
+            password,
+            device: {
+              name: "Tablet " + i,
+              platform: "android",
+              version: "1.0.0",
+            },
+          },
+        }),
+      waiting,
+    );
+    expect(more.status()).toBe(201);
+  }
+  await p.reload();
+  await expect(devices.getByRole("listitem")).toHaveCount(5);
+  await expect(devices.getByRole("listitem").first()).toContainText(
+    "This device",
+  );
+  await button(p, "Show all 7 devices").click();
+  await expect(devices.getByRole("listitem")).toHaveCount(7);
+  await button(p, "Show fewer devices").click();
+  await expect(devices.getByRole("listitem")).toHaveCount(5);
   expect((await second.request.get(root)).status()).toBe(200);
   await button(p, "Sign out other sessions").click();
   await expect(p.getByText("Other sessions revoked.")).toBeVisible();

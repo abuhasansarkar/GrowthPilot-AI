@@ -51,7 +51,7 @@ test("owner checks real monthly arithmetic, isolated markets and revision confli
   const input = (name: string) => p.getByLabel(name, { exact: true });
   await expect(input("Gross sales")).toBeVisible();
   await input("Report month").fill("2026-02");
-  await expect(p.getByText("Sales vs 2026-01")).toBeVisible();
+  await expect(p.getByText("Sales vs January 2026")).toBeVisible();
   for (const [name, value] of Object.entries({
     "Gross sales": "2500.35",
     Refunds: "100.10",

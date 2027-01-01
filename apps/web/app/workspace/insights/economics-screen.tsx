@@ -21,7 +21,7 @@ import {
 import { usd } from "../../../../../packages/contracts/strategy";
 import { request } from "../../request";
 import { useShell } from "../shell";
-import { Empty, Loading, PageHead, Pill, readable } from "../ui";
+import { Empty, Loading, monthName, PageHead, Pill, readable } from "../ui";
 import {
   InWorkspace,
   Messages,
@@ -294,7 +294,7 @@ function Months({ data, wid }: { data: Economics; wid: string }) {
             {data.months.map((m) => (
               <tr key={m.month + m.market}>
                 <th scope="row">
-                  {m.month} · {m.market}
+                  {monthName(m.month)} · {m.market}
                 </th>
                 <td>{usd(m.imported)}</td>
                 <td>{m.saved === null ? "Not entered" : usd(m.saved)}</td>

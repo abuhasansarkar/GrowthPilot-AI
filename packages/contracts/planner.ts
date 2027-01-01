@@ -8,8 +8,9 @@ export const channels = [
   "Threads",
   "Pinterest",
 ] as const;
+// In the words of the screen, where the first channel is called "Website".
 export const channelList =
-  channels.slice(0, -1).join(", ") + " or " + channels.at(-1);
+  ["Website", ...channels.slice(1, -1)].join(", ") + " or " + channels.at(-1);
 const text = z.string().trim().max(300);
 export const briefSchema = z.strictObject({
   command: z.string().trim().max(3000),
@@ -56,7 +57,7 @@ function namedDays(command: string) {
   );
 }
 export const sample =
-  "Plan four weeks for Harbor Wash. Use the verified driveway service page. Create one helpful WordPress article, two Facebook posts and two Instagram captions from the same source. Use my photo. Send traffic to /quote. Avoid price claims. Prepare previews and schedule the approved versions for Tuesday and Thursday at 10 am local time. Report quote submissions after seven days.";
+  "Plan four weeks for Harbor Wash. Use the verified driveway service page. Create one helpful website article, two Facebook posts and two Instagram captions from the same source. Use my photo. Send traffic to /quote. Avoid price claims. Prepare previews and schedule the approved versions for Tuesday and Thursday at 10 am local time. Report quote submissions after seven days.";
 export const day = (date: string, n: number) =>
   new Date(Date.parse(date) + n * 86400000).toISOString().slice(0, 10);
 export const slot = z.strictObject({
@@ -150,9 +151,13 @@ export function parseCommand(command: string) {
   const time = [...times][0] ?? "";
   // "Post on Monday" names a day, not a channel.
   const target = command.match(
-    /\b(?:post|publish|share)\s+(?:on|to)\s+(?!weekdays|(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b)(google business|[a-z]+)/i,
+    /\b(?:post|publish|share)\s+(?:on|to)\s+(?:(?:my|our|the)\s+)?(?!weekdays|(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b)(google business|[a-z]+)/i,
   )?.[1];
-  if (target && !channels.some((c) => c.toLowerCase() === target.toLowerCase()))
+  if (
+    target &&
+    !/^(?:(?:web)?site|blog)$/i.test(target) &&
+    !channels.some((c) => c.toLowerCase() === target.toLowerCase())
+  )
     throw new Correction("Unsupported channel. Choose " + channelList + ".");
   if (
     /\b(tiktok|twitter|youtube|snapchat|reddit|mastodon|bluesky|whatsapp|x)\b/i.test(
@@ -195,7 +200,8 @@ export function parseCommand(command: string) {
     time,
     ...(days.length ? { days } : {}),
     cta: command.match(/(?:^|\s)(\/[\w/-]+)/)?.[1] ?? "",
-    WordPress: count("WordPress"),
+    // The website channel keeps its first name. People also call it a blog.
+    WordPress: count("(?:WordPress|(?:website|blog) (?:article|post)s?)"),
     Facebook: count("Facebook"),
     Instagram: count("Instagram"),
     LinkedIn: count("LinkedIn"),

@@ -9,6 +9,7 @@ import {
 } from "../../../../../packages/contracts/planner";
 import type { QueueData } from "../../../../../packages/contracts/review";
 import { splitTags } from "../../../../../packages/contracts/tools";
+import { channelName } from "../../../../../packages/contracts/website";
 import { request } from "../../request";
 import { ChannelIcon, Empty, Loading, PageHead, Pill, when } from "../ui";
 export function Library({ wid }: { wid: string }) {
@@ -217,7 +218,7 @@ export function Library({ wid }: { wid: string }) {
                           className="flex items-center gap-1.5 text-[13px]"
                         >
                           <ChannelIcon name={c} small />
-                          {s.brief[c]} {c}
+                          {s.brief[c]} {channelName(c)}
                         </span>
                       ))}
                   </div>

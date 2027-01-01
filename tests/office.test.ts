@@ -1027,6 +1027,37 @@ it("gives an editor the workflow task without the customer and stops for a new o
   ]);
   expect(await as("editor", () => flows.mine(req, wid))).toEqual([]);
 });
+it("stops the workflows with a message when the plan has ended", async () => {
+  const flows = documented(new Journeys()),
+    id = randomUUID();
+  const post = (body: object) => as("owner", () => flows.post(req, wid, body));
+  const design = { ...preset("proposal", seats.editor!), approval: false };
+  await post({ action: "save", id, revision: 0, design });
+  await post({ action: "enable", id, revision: 1 });
+  const age = (days: number) =>
+    admin.query(
+      "UPDATE workspaces SET created_at=now()-make_interval(days=>$2) WHERE workspace_id=$1",
+      [wid, days],
+    );
+  await age(8);
+  const task = await claim("journey");
+  await processTask(task, {} as never);
+  await age(0);
+  const board = journeyBoard.parse(
+    await as("owner", () => flows.get(req, wid)),
+  );
+  expect(board.flows.find((f) => f.id === id)!.active).toBe(false);
+  const { rows } = await admin.query(
+    "SELECT title FROM notices WHERE workspace_id=$1 AND kind='automation' AND title LIKE 'Workflows stopped%'",
+    [wid],
+  );
+  expect(rows).toEqual([
+    {
+      title:
+        "Workflows stopped. The plan has ended. Choose one in Billing, then turn the workflows on again.",
+    },
+  ]);
+});
 it("immediately retires an editor's active workflows even without another sale", async () => {
   const flows = documented(new Journeys()),
     id = randomUUID();

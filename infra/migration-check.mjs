@@ -201,6 +201,38 @@ INSERT INTO conversion_events(workspace_id,source_event_id,type,digest,occurred_
     .map((d) => d.name)
     .sort();
   for (const version of pending) migrate(version);
+  // Every owner of today has had the trial, and the app cannot take that back.
+  assert.equal(
+    sql(
+      "SELECT count(*) FROM memberships m WHERE role='owner' AND NOT EXISTS(SELECT FROM trials t WHERE t.user_id=m.user_id)",
+    ),
+    "0",
+  );
+  const trials = (actor, query) =>
+    sql(
+      `SET ROLE gp_runtime;SELECT set_config('app.actor','${actor}',false);${query}`,
+    )
+      .split(/\r?\n/)
+      .at(-1);
+  assert.equal(trials("test", "SELECT count(*) FROM trials"), "1");
+  assert.equal(trials("nonmember", "SELECT count(*) FROM trials"), "0");
+  assert.notEqual(trials("test", "SELECT count(*) FROM owned_plans()"), "0");
+  assert.equal(trials("nonmember", "SELECT count(*) FROM owned_plans()"), "0");
+  for (const query of [
+    "DELETE FROM trials",
+    "UPDATE trials SET started_at=now()",
+  ])
+    assert.throws(
+      () => trials("test", query),
+      (err) => String(err.stderr).includes("permission denied"),
+    );
+  // Trials that run already are looked at, and a changed plan at once.
+  assert.equal(
+    sql(
+      "SELECT count(*) FROM memberships m WHERE m.role='owner' AND NOT EXISTS(SELECT FROM automation_queue q WHERE q.workspace_id=m.workspace_id AND q.kind='plan')",
+    ),
+    "0",
+  );
   assert.equal(
     sql(
       "SELECT count(*) FROM rules WHERE review_limit IS NULL AND NOT wait_for_changes AND NOT respect_pause",

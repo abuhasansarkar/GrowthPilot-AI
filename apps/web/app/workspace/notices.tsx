@@ -7,21 +7,11 @@ import { useShell, useWhen } from "./shell";
 import { readable } from "./ui";
 import { Button } from "../../../../packages/ui/components/button";
 import {
+  noticePages,
   noticeText,
   type Inbox,
   type Preferences,
 } from "../../../../packages/contracts/agency";
-const noticePages: Record<string, string> = {
-  report: "insights",
-  search: "insights",
-  briefing: "cmo",
-  task: "tasks",
-  client_report: "client-reports",
-  lead: "leads",
-  lead_waiting: "leads",
-  ask: "reputation",
-  google_review: "reputation",
-};
 export function Notices({ wid, link }: { wid: string; link: string }) {
   const root = "/v1/workspaces/" + wid + "/notices";
   const [inbox, setInbox] = useState<Inbox>(),

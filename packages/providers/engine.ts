@@ -34,7 +34,7 @@ export type Grounding = {
 };
 const angles = {
   educate: "Teach a buyer how to assess the service",
-  enquiries: "Make the next enquiry easier",
+  enquiries: "Make the next request easier",
   compare: "Help buyers compare their options",
 };
 const privateText =
@@ -106,7 +106,7 @@ export function optimize(g: Grounding, a: Assist) {
     return {
       focus: "enquiries" as const,
       reason:
-        "Clicks without enquiries. Test a clearer next step after verifying the form.",
+        "Clicks without quote requests. Test a clearer next step after verifying the form.",
     };
   if (!past || past.clicks < 30)
     return {
@@ -174,7 +174,7 @@ export function recommendation(g: Grounding) {
   if (!g.leads)
     return (
       g.clicks +
-      " tracked clicks and no attributed enquiries in 28 days. Check the form, then test one clearer call to action."
+      " tracked clicks and no attributed quote requests in 28 days. Check the form, then test one clearer call to action."
     );
   return (
     g.leads +
@@ -260,7 +260,7 @@ const leads = {
   ],
   enquiries: [
     "Ask what matters most for",
-    "Explain what to include in an enquiry about",
+    "Explain what to include in a request about",
     "Address a hesitation about",
     "Invite a quote request for",
   ],
@@ -292,7 +292,7 @@ export function localSuggestion(g: Grounding, a: Assist) {
     else if (/expand|longer|detail|বিস্তারিত/i.test(request)) short = false;
     else if (!focus)
       throw new Correction(
-        "Local edits support shorter, more detail, compare, explain or enquiries. Try one of these requests.",
+        "Local edits support shorter, more detail, compare, explain or quote. Try one of these requests.",
       );
   }
   const p = g.campaign.plan!,

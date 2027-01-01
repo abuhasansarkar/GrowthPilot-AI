@@ -20,7 +20,8 @@ export type Task = {
     | "waiting"
     | "client_report"
     | "google"
-    | "news";
+    | "news"
+    | "plan";
   subject: string;
   token: string;
 };

@@ -13,7 +13,12 @@ import * as app from "../contracts/app";
 import { changed } from "../contracts/automation-responses";
 import { taskPage, taskReceipt, taskStatus } from "../contracts/office";
 import { decision } from "../contracts/review";
-import { done, notices, workspaceList } from "../contracts/responses";
+import {
+  allowance,
+  done,
+  notices,
+  workspaceList,
+} from "../contracts/responses";
 import { createTransport, type Config } from "./transport";
 // The part of expo-secure-store that this client uses.
 export type SecureStore = {
@@ -126,6 +131,8 @@ export function mobileApi({ store, device, signedOut, ...config }: Setup) {
         .then(() => keep(null)),
     workspaces: (q?: string, signal?: AbortSignal) =>
       get(["v1", "workspaces"], workspaceList, { q }, signal),
+    // Whether the account may add a workspace, and whether that one is free.
+    allowance: () => get(["v1", "account", "allowance"], allowance),
     brand: (wid: string, signal?: AbortSignal) =>
       get(at(wid, "brand"), brand, undefined, signal),
     reviseFact: (

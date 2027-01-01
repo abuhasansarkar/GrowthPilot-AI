@@ -219,7 +219,12 @@ export const en = {
   unavailable: "Workspace unavailable",
   refresh: "Refresh status",
   empty: "Not set",
-  services: ["API", "PostgreSQL", "Redis", "Queue worker"],
+  services: [
+    "Website and app",
+    "Database",
+    "Sign-in and queue",
+    "Background work",
+  ],
   fields: ["Service", "Location", "Call to action", "Time zone", "Locale"],
   menu: {
     pricing: "Pricing",
@@ -287,6 +292,10 @@ export const en = {
       [
         "Does each workspace need its own plan?",
         "Yes. Credits and billing belong to one workspace.",
+      ],
+      [
+        "How many workspaces can I have?",
+        "One during the free trial. As soon as you pay for a plan you can add more, each with its own plan. Every account gets one free trial.",
       ],
       [
         "What happens after the trial?",
@@ -371,7 +380,7 @@ export const en = {
     parts: [
       "Answers every screen",
       "Keeps your data",
-      "Holds the queue and sign-in limits",
+      "Protects sign-in and lines up the work",
       "Scans websites and sends scheduled posts",
     ],
     history: "Past incidents are not recorded in this version.",

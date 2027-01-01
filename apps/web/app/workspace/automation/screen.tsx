@@ -388,6 +388,157 @@ export function AutomationScreen({ wid }: { wid: string }) {
                   {controls("rule", r)}
                 </section>
               ))}
+              <section className="card stack gp-rule-new" id="new-rule">
+                <h2>
+                  <CalendarClock size={19} aria-hidden />
+                  Weekly draft rule
+                </h2>
+                {data.campaigns.length ? (
+                  <form
+                    method="post"
+                    className="gp-rule-form"
+                    onChange={() => show(undefined)}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const f = new FormData(e.currentTarget);
+                      const fields = {
+                        conditions: readConditions(f),
+                        campaign: String(f.get("campaign")),
+                        reviewer: String(f.get("reviewer")),
+                        weekday: Number(f.get("weekday")),
+                        time: String(f.get("time")).slice(0, 5),
+                        cap: Number(f.get("cap")),
+                      };
+                      show(undefined);
+                      const button = (e.nativeEvent as SubmitEvent).submitter;
+                      if (button?.getAttribute("value") === "create")
+                        void act(
+                          { action: "rule", ...fields },
+                          "Rule created.",
+                        );
+                      else void simulate({ action: "rule_preview", ...fields });
+                    }}
+                  >
+                    <div className="stack">
+                      <label>
+                        Campaign
+                        <select name="campaign" required>
+                          {data.campaigns.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {readable(c.label)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        Draft reviewer
+                        <select name="reviewer" required>
+                          {data.reviewers.map((r) => (
+                            <option key={r.id} value={r.id}>
+                              {r.email}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <div className="grid grid-cols-2 gap-3">
+                        <label>
+                          Day
+                          <select name="weekday" defaultValue="1">
+                            {days.map((d, i) => (
+                              <option key={d} value={i}>
+                                {d}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          Time ({place(data.timezone)})
+                          <input
+                            type="time"
+                            name="time"
+                            defaultValue="09:00"
+                            required
+                          />
+                        </label>
+                      </div>
+                      <label>
+                        Monthly draft cap
+                        <input
+                          type="number"
+                          name="cap"
+                          min={1}
+                          max={100}
+                          defaultValue={8}
+                          required
+                        />
+                      </label>
+                      <p className="hint">
+                        Each run drafts the next seven days of the plan. After
+                        the last week it continues with the same brief.
+                      </p>
+                    </div>
+                    <Conditions />
+                    <div className="stack gp-rule-result">
+                      <b>Review before activating</b>
+                      <p className="hint">
+                        Preview with current workspace data. Conditions are
+                        checked again at run time.
+                      </p>
+                      <div className="row">
+                        <Button variant="outline" type="submit" value="preview">
+                          Preview rule
+                        </Button>
+                        <Button type="submit" value="create">
+                          Create rule
+                        </Button>
+                      </div>
+                      <div aria-live="polite">
+                        {preview && (
+                          <section
+                            className="gp-rule-preview stack tight"
+                            aria-label="Rule preview"
+                          >
+                            <strong>
+                              First run · {when(preview.next, preview.timezone)}
+                            </strong>
+                            <p>{place(preview.timezone)} · Current plan only</p>
+                            <Decision result={preview.check} />
+                            <b>
+                              {preview.drafts.length}{" "}
+                              {preview.drafts.length === 1 ? "draft" : "drafts"}{" "}
+                              for review
+                            </b>
+                            {preview.drafts.map((d, i) => (
+                              <div className="row" key={i}>
+                                <ChannelIcon name={d.channel} />
+                                {channelName(d.channel)} · {when(d.date)}
+                              </div>
+                            ))}
+                            <p>
+                              Already in review history · {preview.reviewed}
+                              <br />
+                              Over the monthly cap · {preview.limited}
+                            </p>
+                            {preview.continues && (
+                              <p>
+                                This window extends beyond the plan. New
+                                campaign items are excluded from this estimate.
+                              </p>
+                            )}
+                            <small>
+                              Nothing saved or sent. The actual run checks
+                              access, approved sources and available credits
+                              again.
+                            </small>
+                          </section>
+                        )}
+                      </div>
+                    </div>
+                  </form>
+                ) : (
+                  <p>Compile a campaign plan first.</p>
+                )}
+              </section>
             </div>
             <div className="stack gap-[18px]!">
               <section className="card stack">
@@ -426,153 +577,6 @@ export function AutomationScreen({ wid }: { wid: string }) {
               />
             </div>
           </div>
-          <section className="card stack gp-rule-new" id="new-rule">
-            <h2>
-              <CalendarClock size={19} aria-hidden />
-              Weekly draft rule
-            </h2>
-            {data.campaigns.length ? (
-              <form
-                method="post"
-                className="gp-rule-form"
-                onChange={() => show(undefined)}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const f = new FormData(e.currentTarget);
-                  const fields = {
-                    conditions: readConditions(f),
-                    campaign: String(f.get("campaign")),
-                    reviewer: String(f.get("reviewer")),
-                    weekday: Number(f.get("weekday")),
-                    time: String(f.get("time")).slice(0, 5),
-                    cap: Number(f.get("cap")),
-                  };
-                  show(undefined);
-                  const button = (e.nativeEvent as SubmitEvent).submitter;
-                  if (button?.getAttribute("value") === "create")
-                    void act({ action: "rule", ...fields }, "Rule created.");
-                  else void simulate({ action: "rule_preview", ...fields });
-                }}
-              >
-                <div className="stack">
-                  <label>
-                    Campaign
-                    <select name="campaign" required>
-                      {data.campaigns.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {readable(c.label)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Draft reviewer
-                    <select name="reviewer" required>
-                      {data.reviewers.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.email}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <label>
-                      Day
-                      <select name="weekday" defaultValue="1">
-                        {days.map((d, i) => (
-                          <option key={d} value={i}>
-                            {d}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Time ({place(data.timezone)})
-                      <input
-                        type="time"
-                        name="time"
-                        defaultValue="09:00"
-                        required
-                      />
-                    </label>
-                  </div>
-                  <label>
-                    Monthly draft cap
-                    <input
-                      type="number"
-                      name="cap"
-                      min={1}
-                      max={100}
-                      defaultValue={8}
-                      required
-                    />
-                  </label>
-                  <p className="hint">
-                    Each run drafts the next seven days of the plan. After the
-                    last week it continues with the same brief.
-                  </p>
-                </div>
-                <Conditions />
-                <div className="stack gp-rule-result">
-                  <b>Review before activating</b>
-                  <p className="hint">
-                    Preview with current workspace data. Conditions are checked
-                    again at run time.
-                  </p>
-                  <div className="row">
-                    <Button variant="outline" type="submit" value="preview">
-                      Preview rule
-                    </Button>
-                    <Button type="submit" value="create">
-                      Create rule
-                    </Button>
-                  </div>
-                  <div aria-live="polite">
-                    {preview && (
-                      <section
-                        className="gp-rule-preview stack tight"
-                        aria-label="Rule preview"
-                      >
-                        <strong>
-                          First run · {when(preview.next, preview.timezone)}
-                        </strong>
-                        <p>{place(preview.timezone)} · Current plan only</p>
-                        <Decision result={preview.check} />
-                        <b>
-                          {preview.drafts.length}{" "}
-                          {preview.drafts.length === 1 ? "draft" : "drafts"} for
-                          review
-                        </b>
-                        {preview.drafts.map((d, i) => (
-                          <div className="row" key={i}>
-                            <ChannelIcon name={d.channel} />
-                            {channelName(d.channel)} · {when(d.date)}
-                          </div>
-                        ))}
-                        <p>
-                          Already in review history · {preview.reviewed}
-                          <br />
-                          Over the monthly cap · {preview.limited}
-                        </p>
-                        {preview.continues && (
-                          <p>
-                            This window extends beyond the plan. New campaign
-                            items are excluded from this estimate.
-                          </p>
-                        )}
-                        <small>
-                          Nothing saved or sent. The actual run checks access,
-                          approved sources and available credits again.
-                        </small>
-                      </section>
-                    )}
-                  </div>
-                </div>
-              </form>
-            ) : (
-              <p>Compile a campaign plan first.</p>
-            )}
-          </section>
         </fieldset>
       )}
     </main>

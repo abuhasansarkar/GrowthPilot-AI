@@ -43,6 +43,7 @@ export function SharedReportScreen() {
       {error && (
         <div className="empty">
           <FileX2 aria-hidden />
+          <h2>This report cannot be opened</h2>
           <p role="alert">{error}</p>
         </div>
       )}

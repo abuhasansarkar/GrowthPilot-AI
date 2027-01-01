@@ -202,7 +202,7 @@ test("Sales CRM • owner pipeline, receipts, reconciliation and repeat orders",
     ).json(),
   ).toEqual({ customers: 1, sales: 60000, refunds: 30000, activity: true });
   await p.getByText("Do new customers come back?").click();
-  await expect(p.getByRole("row", { name: /^2026-01 1 1/ })).toBeVisible();
+  await expect(p.getByRole("row", { name: /^January 2026 1 1/ })).toBeVisible();
   await capture(p, "sales-consumer");
   await click("Remove details");
   await click("Confirm removal");

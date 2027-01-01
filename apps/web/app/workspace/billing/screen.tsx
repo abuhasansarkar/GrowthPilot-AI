@@ -5,12 +5,14 @@ import { Button } from "../../../../../packages/ui/components/button";
 import {
   plans,
   trialDays,
+  noPlan,
   usd,
   eraseDays,
   type View,
   type Action,
 } from "../../../../../packages/contracts/billing";
 import { request } from "../../request";
+import { useShell } from "../shell";
 import { Loading, PageHead, Pill, stateName, when } from "../ui";
 type Bill = View & {
   sandbox: boolean;
@@ -22,7 +24,6 @@ type Bill = View & {
   automationExport: boolean;
   contact: string;
 };
-const date = (n: number) => new Date(n).toISOString().slice(0, 10);
 const title = (plan: string) => plan[0]!.toUpperCase() + plan.slice(1);
 // The simulator names a payment by its plan and action.
 const invoiceName = (text: string) =>
@@ -37,6 +38,10 @@ export function BillingScreen({ id }: { id: string }) {
     [delay, hold] = useState(false),
     [today, payToday] = useState(false);
   const [returned, back] = useState(false);
+  const timeZone = useShell().current?.timezone ?? "UTC";
+  // The day where the business is, like on every other page.
+  const date = (n: number) =>
+    new Date(n).toLocaleDateString("en-CA", { timeZone });
   useEffect(() => {
     let mounted = true;
     const load = () =>
@@ -139,6 +144,7 @@ export function BillingScreen({ id }: { id: string }) {
       wait(false);
     }
   }
+  const unstarted = noPlan(s);
   // The trial goes on until its end, also with a chosen plan.
   const free = v.online && s.status === "trial" && !readonly,
     chosen = free && v.subscribed && s.next && s.next !== "trial" && s.next,
@@ -184,7 +190,9 @@ export function BillingScreen({ id }: { id: string }) {
         <div className="cols halves">
           <section className="card stack" aria-label="Current plan">
             <div className="row between">
-              <h2 className="text-xl!">{title(s.plan)} plan</h2>
+              <h2 className="text-xl!">
+                {unstarted ? "No plan yet" : title(s.plan) + " plan"}
+              </h2>
               <Pill
                 state={readonly ? undefined : s.status}
                 tone={readonly ? "bad" : undefined}
@@ -192,7 +200,13 @@ export function BillingScreen({ id }: { id: string }) {
                 {readonly ? "Read only" : stateName(s.status)}
               </Pill>
             </div>
-            <p>
+            {unstarted && (
+              <p>
+                Choose a plan to start working here. Your account has already
+                used its free trial in another workspace.
+              </p>
+            )}
+            <p hidden={unstarted}>
               {readonly
                 ? "Access ended"
                 : s.status === "cancelled"
@@ -202,7 +216,7 @@ export function BillingScreen({ id }: { id: string }) {
                     : free
                       ? "Trial ends"
                       : "Period ends"}{" "}
-              {when(date(s.end))} (UTC)
+              {when(date(s.end))}
             </p>
             {chosen ? (
               <p>
@@ -215,7 +229,13 @@ export function BillingScreen({ id }: { id: string }) {
             {free && v.linked && !v.subscribed && (
               <p>You cancelled the plan, so no payment follows.</p>
             )}
-            <div>
+            {v.online && !readonly && s.status === "cancelled" && (
+              <p>
+                You cancelled the plan. Renew it under Manage subscription
+                before that day to keep it.
+              </p>
+            )}
+            <div hidden={unstarted}>
               <p className="mb-2">
                 <strong>
                   {used} of {limit} credits used
@@ -279,8 +299,10 @@ export function BillingScreen({ id }: { id: string }) {
           <section className="card stack">
             <h2>Plans</h2>
             <p>
-              {trialDays}-day trial with {plans.trial.credits} credits. Paid
-              plans run for{" "}
+              Each account gets one {trialDays}-day trial with{" "}
+              {plans.trial.credits} credits for one workspace. With a paid plan
+              you can add more workspaces, each with its own plan. Paid plans
+              run for{" "}
               {sandbox
                 ? "30-day sandbox cycles"
                 : v.online
@@ -420,6 +442,11 @@ export function BillingScreen({ id }: { id: string }) {
           <section className="card stack">
             <h2>Invoices and credits</h2>
             {!v.invoices.length && <p>No payments recorded.</p>}
+            {v.online && v.linked && !!v.invoices.length && (
+              <p className="hint">
+                Invoices for your bookkeeping are under Manage subscription.
+              </p>
+            )}
             {!!v.invoices.length && (
               <div className="divided">
                 {v.invoices.map((i) => (
@@ -612,20 +639,43 @@ export function BillingScreen({ id }: { id: string }) {
               </details>
             </section>
           )}
-          <section className="card stack">
-            <h2>Owner support</h2>
-            <p>Access is audited. Identifiers are redacted.</p>
-            <Button
-              variant="outline"
-              className="justify-self-start"
-              onClick={() => act("support")}
-            >
-              Open diagnostics
-            </Button>
-            {support && (
-              <pre className="code whitespace-pre-wrap">{support}</pre>
-            )}
-          </section>
+          {sandbox ? (
+            <section className="card stack">
+              <h2>Owner support</h2>
+              <p>Access is audited. Identifiers are redacted.</p>
+              <Button
+                variant="outline"
+                className="justify-self-start"
+                onClick={() => act("support")}
+              >
+                Open diagnostics
+              </Button>
+              {support && (
+                <pre className="code whitespace-pre-wrap">{support}</pre>
+              )}
+            </section>
+          ) : (
+            contact && (
+              <section className="card stack">
+                <h2>Questions about a payment?</h2>
+                <p>
+                  Write to us and we look at it. Your workspace is named in the
+                  email.
+                </p>
+                <a
+                  className="btn-link justify-self-start"
+                  href={
+                    "mailto:" +
+                    contact +
+                    "?subject=Payment&body=" +
+                    encodeURIComponent("Workspace: " + id)
+                  }
+                >
+                  {contact}
+                </a>
+              </section>
+            )
+          )}
         </div>
       </fieldset>
     </main>

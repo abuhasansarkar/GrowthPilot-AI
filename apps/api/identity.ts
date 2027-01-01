@@ -21,6 +21,7 @@ import {
   sendMail,
   staysLocal,
 } from "../../packages/providers/mail";
+import { plainName, systemEmail } from "../../packages/contracts/system-mail";
 import { assertReady } from "../../packages/providers/environment";
 import { report } from "../../packages/providers/errors";
 
@@ -49,13 +50,24 @@ export async function maySignUp(email: string) {
   const { rows } = await pool.query("SELECT invited($1) AS ok", [email]);
   return rows[0].ok === true;
 }
-const linkText = (subject: string, url: string) =>
-  subject +
-  "\n\n" +
-  url +
-  "\n\nIf you did not request this, ignore this message.";
-export const sendLink = (to: string, subject: string, url: string) =>
-  sendMail(to, subject, linkText(subject, url));
+export const sendInvitation = (
+  to: string,
+  { name, by, role, url }: Record<"name" | "by" | "role" | "url", string>,
+) =>
+  sendMail(
+    to,
+    "Join " + plainName(name) + " on GrowthPilot",
+    [
+      by +
+        " invites you to work on " +
+        plainName(name) +
+        (role === "editor" ? " as an " : " as a ") +
+        role +
+        ".",
+      "Accept the invitation:\n" + url,
+      "It works for 48 hours and only for this email address. If you do not know who this is, ignore this message.",
+    ].join("\n\n"),
+  );
 // The library answers a sign-up the same way with and without its email, so the
 // website asks here. It is about our mail server and never about one address.
 let mailIssue = false;
@@ -76,9 +88,11 @@ async function deliver(
     const { throttle } = await import("./limits");
     for (const [key, [max, seconds]] of Object.entries(mailCaps[kind]))
       await throttle(kind + ":" + key + user.id, max, seconds);
+    const message = await compose();
     const { id, live } = await sendEmail({
       to: user.email,
-      ...(await compose()),
+      ...message,
+      html: systemEmail(message.text),
     });
     mailIssue = false;
     // Accepted by the mail server. What follows is visible in its history only.
@@ -120,7 +134,7 @@ async function sendVerification(
       "Enter it on the GrowthPilot sign-in page. It works for " +
         codeMinutes +
         " minutes, and a newer email replaces it.",
-      ...(reachable && url ? ["Or open this link:\n" + url] : []),
+      ...(reachable && url ? ["Confirm without the code:\n" + url] : []),
       ...(known
         ? [
             "You had already started an account with this address, and its first password still counts. If you no longer know it, choose Forgot password after this step.",
@@ -200,13 +214,16 @@ export const auth = betterAuth({
     },
     sendResetPassword: async ({ user, token }) => {
       if (await isGoogle(user.id)) return;
-      const subject = "Reset your password";
       await deliver("reset", user, async () => ({
-        subject,
-        text: linkText(
-          subject,
-          origin + "/account#reset=" + encodeURIComponent(token),
-        ),
+        subject: "Reset your password",
+        text: [
+          "You can choose a new password for GrowthPilot now. The link works for one hour.",
+          "Choose a new password:\n" +
+            origin +
+            "/account#reset=" +
+            encodeURIComponent(token),
+          "If you did not request this, ignore this message. Your password stays the same.",
+        ].join("\n\n"),
       }));
     },
   },

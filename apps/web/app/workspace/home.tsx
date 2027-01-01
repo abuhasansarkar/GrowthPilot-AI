@@ -2,6 +2,7 @@
 import { channelName } from "../../../../packages/contracts/website";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Plus,
   ArrowRight,
@@ -27,6 +28,7 @@ import {
   wall,
   type CalendarData,
 } from "../../../../packages/contracts/calendar";
+import type { Allowance } from "../../../../packages/contracts/billing";
 import type { Hub } from "../../../../packages/contracts/hub";
 import { day, type Library } from "../../../../packages/contracts/planner";
 import type { QueueData } from "../../../../packages/contracts/review";
@@ -241,6 +243,23 @@ function Create({
   dirty: (value: boolean) => void;
 }) {
   const { refresh, setError, setBusy, busy } = useShell();
+  const router = useRouter();
+  // The server decides. Without an answer the form is open and the server says no.
+  const [allowed, setAllowed] = useState<Allowance | "unknown">();
+  useEffect(() => {
+    const ctrl = new AbortController();
+    request<Allowance>(
+      "/v1/account/allowance",
+      undefined,
+      undefined,
+      ctrl.signal,
+    )
+      .then(setAllowed)
+      .catch(() => {
+        if (!ctrl.signal.aborted) setAllowed("unknown");
+      });
+    return () => ctrl.abort();
+  }, []);
   const [name, setName] = useState(""),
     [city, setCity] = useState(""),
     [service, setService] = useState(""),
@@ -261,6 +280,29 @@ function Create({
       <span role="alert" id="workspace-error">
         {issue.text}
       </span>
+    );
+  if (!allowed) return <Loading />;
+  const rule = allowed === "unknown" ? null : allowed;
+  if (rule?.workspace)
+    return (
+      <section className="card stack" aria-label="Another workspace">
+        <h2>
+          <Building2 aria-hidden />
+          More than one workspace
+        </h2>
+        <p>{rule.message}</p>
+        <p className="hint">
+          Each workspace has its own plan, credits, content and team.
+        </p>
+        <Link
+          className="btn-link primary justify-self-start"
+          prefetch={false}
+          href={"/workspace/billing/" + rule.workspace.id}
+        >
+          Open Billing for {rule.workspace.name}
+          <ArrowRight aria-hidden />
+        </Link>
+      </section>
     );
   return (
     <div className="gp-create">
@@ -305,6 +347,8 @@ function Create({
             dirty(false);
             close();
             await refresh(result.id);
+            if (rule?.next === "plan")
+              router.push("/workspace/billing/" + result.id);
           } catch (e) {
             setError((e as Error).message);
             setBusy(false);
@@ -321,6 +365,7 @@ function Create({
             in Brand Hub.
           </p>
         </div>
+        {rule && <p className="banner">{rule.message}</p>}
         <label>
           Business name
           <input

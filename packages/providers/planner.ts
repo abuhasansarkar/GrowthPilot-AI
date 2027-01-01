@@ -87,7 +87,7 @@ export function compile(
     "Introduce",
     "Explain the process for",
     "Answer common questions about",
-    "Invite enquiries for",
+    "Invite quote requests for",
   ];
   const weeks: Plan["weeks"] = edited
     ? structuredClone(edited)

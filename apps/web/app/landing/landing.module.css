@@ -391,7 +391,10 @@
   min-height: 1.5em;
   margin-top: 10px;
   font-size: 15px;
-  color: #d5e8df;
+  color: #fff;
+  text-shadow:
+    0 0 3px #06201f,
+    0 1px 10px #06201f;
 }
 
 /* Four steps */

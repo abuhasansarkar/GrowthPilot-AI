@@ -17,6 +17,14 @@ import {
   type Scorecard,
 } from "./strategy";
 
+// The advice is saved as text, so a date is written out here.
+const written = (date: string) =>
+  new Date(date + "T00:00Z").toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 export type Evidence = {
   wid: string;
   facts: Facts;
@@ -216,7 +224,7 @@ export function recommend(e: Evidence): Advice[] {
       key: at("tracking_missing"),
       area: "Measurement",
       title: "Start counting website leads",
-      why: "No website event has arrived yet. Without it the desk cannot tell which work brings enquiries.",
+      why: "No website event has arrived yet. Without it the desk cannot tell which work brings quote requests.",
       evidence: [
         { label: "Website events", value: "None" },
         { label: "Published, last 28 days", value: String(content.published) },
@@ -260,7 +268,7 @@ export function recommend(e: Evidence): Advice[] {
       key: at("lead_rate_down"),
       area: "Demand",
       title: "Lead rate fell by more than a fifth",
-      why: "The same traffic brings fewer enquiries than in the 28 days before. Check what changed on the page and in the posts.",
+      why: "The same traffic brings fewer quote requests than in the 28 days before. Check what changed on the page and in the posts.",
       evidence: [
         {
           label: "Leads per visit, 28 days",
@@ -616,13 +624,18 @@ export function recommend(e: Evidence): Advice[] {
       add({
         key: "goal_behind:" + g.id + ":" + month,
         area: "Strategy",
-        title: metrics[g.metric].label + " is behind the " + g.market + " goal",
+        title:
+          "The " +
+          g.market +
+          " goal for " +
+          metrics[g.metric].label.toLowerCase() +
+          " is behind",
         why: "At this pace the goal will not be reached by its end date. Change the plan or change the target while there is time.",
         evidence: [
           { label: "Recorded", value: show(g.metric, g.value) },
           { label: "Expected by today", value: show(g.metric, g.expected) },
           {
-            label: "Target by " + goalEnd(g),
+            label: "Target by " + written(goalEnd(g)),
             value: show(g.metric, g.target),
           },
         ],

@@ -376,6 +376,8 @@ No live adapters were opened. The latest phone tests exercised local sign-in, de
 
 Read on 2026-12-31. Decision: [0044](adr/0044-transactional-email.md). One real email to the owner's own address was accepted by SendPulse on port 2525. Its arrival and the shown sender are not confirmed yet.
 
+Checked again on 2027-01-01 without sending: SendPulse accepts the login on ports 465, 587 and 2525. The domain has one SPF record that names SendPulse, a DKIM record and DMARC with `p=none`. A sign-up on the preview was confirmed with an emailed code.
+
 | Topic         | What SendPulse says                                                                                                                                                                                                                                       |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Login         | [SMTP > Dashboard > Connection using server settings](https://sendpulse.com/knowledge-base/smtp/setup-smtp-server). The password is made there and shown once                                                                                             |

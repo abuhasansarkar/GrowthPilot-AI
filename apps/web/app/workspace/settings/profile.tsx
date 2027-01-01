@@ -180,11 +180,10 @@ export function Log({ wid }: { wid: string }) {
         <>
           <ul className="divided">
             {data.items.map((e) => (
-              <li key={e.id} className="text-sm">
+              <li key={e.id} className="row between text-sm">
                 <b className="font-semibold">{describe(e.action)}</b>
                 <small className="meta">
-                  {when(e.at)}
-                  <span className="block">{e.by}</span>
+                  {when(e.at)}, {e.by}
                 </small>
               </li>
             ))}

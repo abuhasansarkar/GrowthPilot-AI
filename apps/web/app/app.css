@@ -49,10 +49,31 @@
   gap: 2px;
   padding: 4px 14px 14px;
 }
-/* Every link fits on a taller screen, so only short ones scroll. */
-@media (max-height: 800px), (max-width: 960px) {
+/* The pages scroll. Billing, settings and sign out stay at the bottom. */
+.side-nav {
+  overflow-y: auto;
+  scroll-padding-block: 12px 24px;
+}
+@media (min-width: 961px) and (min-height: 560px) {
   .side-nav {
-    overflow-y: auto;
+    padding-bottom: 0;
+    scroll-padding-bottom: 190px;
+  }
+  .side-nav .side-foot {
+    position: sticky;
+    bottom: 0;
+    padding-bottom: 14px;
+    background: inherit;
+  }
+}
+/* Most laptops and desktops are this low, and more pages fit this way. */
+@media (min-width: 961px) and (max-height: 1100px) {
+  .side-nav :is(a, .signout) {
+    min-height: 34px;
+    padding-block: 5px;
+  }
+  .side-nav p {
+    margin-top: 10px;
   }
 }
 .side-nav p {
@@ -78,7 +99,7 @@
   cursor: pointer;
 }
 .side-nav :is(a, .signout):hover {
-  background: #ebe7db;
+  background: var(--hover);
 }
 .side-nav a[aria-current="page"] {
   color: var(--ink);
@@ -193,7 +214,7 @@
   cursor: pointer;
 }
 .bar-button:hover {
-  background: #ebe7db;
+  background: var(--hover);
 }
 .bar-button b {
   padding: 0 7px;
@@ -537,7 +558,7 @@
   display: grid;
   gap: 10px;
   padding: 12px;
-  background: #efebe0;
+  background: var(--track);
   border-radius: 16px;
 }
 .board > section > h2 {
@@ -598,6 +619,12 @@
   text-decoration-color: #0b6b5f55;
   text-underline-offset: 3px;
   cursor: pointer;
+}
+/* A finger needs more room than a pointer. */
+@media (pointer: coarse) {
+  .link {
+    padding-block: 3px;
+  }
 }
 .link:hover {
   text-decoration-color: currentColor;
@@ -708,7 +735,7 @@
   gap: 3px;
   max-width: 100%;
   padding: 3px;
-  background: #ece8dd;
+  background: var(--track);
   border-radius: 12px;
 }
 .segments button {
@@ -725,7 +752,7 @@
   transition: background 0.15s;
 }
 .segments button:hover {
-  background: #f8f6f0;
+  background: var(--soft);
 }
 .segments button[aria-pressed="true"] {
   color: var(--ink);
@@ -747,7 +774,7 @@
   padding: 38px 20px;
   text-align: center;
   background: var(--soft);
-  border: 1px dashed #cfcaba;
+  border: 1px dashed var(--line-strong);
   border-radius: 14px;
 }
 .empty > svg {
@@ -774,7 +801,12 @@
 .loading i {
   display: block;
   height: 120px;
-  background: linear-gradient(100deg, #ece8dd 35%, #f5f2ea 50%, #ece8dd 65%);
+  background: linear-gradient(
+    100deg,
+    var(--track) 35%,
+    var(--soft) 50%,
+    var(--track) 65%
+  );
   background-size: 300% 100%;
   border-radius: 16px;
   animation: shimmer 1.5s infinite linear;
@@ -913,7 +945,7 @@ a.item:hover {
   font-size: 13px;
   line-height: 1.5;
   word-break: break-all;
-  background: #f1eee5;
+  background: var(--plain);
   border-radius: 9px;
 }
 .prose {
@@ -1277,7 +1309,7 @@ a.tile:hover {
   background: var(--deep);
   border-radius: 50%;
 }
-.post > h2,
+.post > :is(h2, article),
 .post .copy {
   display: block;
   padding: 12px 15px;
@@ -1344,7 +1376,7 @@ a.tile:hover {
   font-weight: 600;
 }
 .day.outside {
-  background: #f7f5ef;
+  background: var(--soft);
 }
 .day.outside time {
   color: #5f6d6c;
@@ -1610,7 +1642,7 @@ a.tile:hover {
   right: 0;
   left: 34px;
   height: 1px;
-  background: #ece8dd;
+  background: var(--track);
 }
 .chart .grid-line span {
   position: absolute;
@@ -1843,12 +1875,15 @@ a.tile:hover {
 .site-foot {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 24px;
+  gap: 2px 24px;
   margin-top: 72px;
   padding-block: 24px 36px;
   font-size: 14px;
   color: var(--ink-soft);
   border-top: 1px solid var(--line);
+}
+.site-foot a {
+  padding-block: 4px;
 }
 .site-foot a:hover {
   text-decoration: underline;

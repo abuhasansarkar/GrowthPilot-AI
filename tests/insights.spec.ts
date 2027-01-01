@@ -280,7 +280,7 @@ test("tracked link, one lead per event, search totals and stale access", async (
     await button(v, "Accept invitation").click();
     await v.getByRole("link", { name: "Insights", exact: true }).click();
     await expect(
-      v.getByRole("region", { name: "Quote requests" }),
+      v.getByRole("region", { name: "Website leads" }),
     ).toContainText("Leads");
     await expect(v.getByRole("region", { name: "Data sources" })).toHaveCount(
       0,

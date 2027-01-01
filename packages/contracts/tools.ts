@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Plan, State } from "./billing";
 export const stages = ["new", "planned", "done"] as const;
 export type Stage = (typeof stages)[number];
 export const stageNames: Record<Stage, string> = {
@@ -59,7 +60,21 @@ export const splitTags = (text: string) => [
       .filter(Boolean),
   ),
 ];
+// How long a workspace can still be changed, for everybody who works in it.
+export type PlanState = {
+  name: Plan;
+  status: State["status"];
+  ends: string;
+  // Days that are left, rounded up.
+  days: number;
+  readonly: boolean;
+  // There was no plan and no trial here yet.
+  unstarted: boolean;
+  // It goes on by itself. Only the owner knows.
+  renews: boolean | null;
+};
 export type Overview = {
+  plan: PlanState;
   credits: { used: number; limit: number; plan: string } | null;
   // Leads with the last seven days, or null when this role cannot read them.
   leads: number | null;

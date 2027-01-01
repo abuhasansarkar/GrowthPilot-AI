@@ -32,6 +32,8 @@
     --sky-ink: #1b4776;
     --plain: #edeae1;
     --plain-ink: #46555a;
+    --track: #ece8dd;
+    --hover: #ebe7db;
     --shadow: 0 1px 2px #15302f0d, 0 4px 16px #15302f0a;
   }
   html {
@@ -110,7 +112,8 @@
     border-radius: 10px;
     transition: border-color 0.15s;
   }
-  select {
+  /* As exact as the rule above, so that long text stops before the arrow. */
+  select:not([multiple]) {
     appearance: none;
     padding-right: 34px;
     text-overflow: ellipsis;
@@ -157,7 +160,8 @@
   input[type="file"] {
     display: block;
     width: 100%;
-    padding: 9px;
+    min-height: 42px;
+    padding: 4px 8px;
     font-size: 13.5px;
     font-weight: 400;
     background: var(--soft);

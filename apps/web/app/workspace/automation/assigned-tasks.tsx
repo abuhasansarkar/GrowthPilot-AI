@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "../../../../../packages/ui/components/button";
 import { request } from "../../request";
+import { useWhen } from "../shell";
 import {
   recipes,
   type Trigger,
@@ -21,6 +22,7 @@ export function AssignedTasks({
   quiet?: boolean;
 }) {
   const path = "/v1/workspaces/" + wid + "/journeys/mine";
+  const when = useWhen();
   const [rows, set] = useState<Item[]>([]),
     [error, fail] = useState(""),
     [busy, wait] = useState(false),
@@ -68,8 +70,7 @@ export function AssignedTasks({
         {rows.map((r) => (
           <div className="stack" key={r.id}>
             <b>
-              {recipes[r.trigger].title} ·{" "}
-              {new Date(r.due).toLocaleDateString()}
+              {recipes[r.trigger].title} · {when(r.due)}
             </b>
             <p style={{ overflowWrap: "anywhere" }}>{r.task}</p>
             <Button disabled={busy} onClick={() => void finish(r)}>

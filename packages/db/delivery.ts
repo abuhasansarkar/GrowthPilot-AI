@@ -1,3 +1,4 @@
+import { planStop } from "../contracts/billing";
 import { ownerAccess } from "../contracts/owner-security";
 import type { Prisma } from "@prisma/client";
 import { transaction } from ".";
@@ -97,7 +98,7 @@ export async function currentApproval(tx: Tx, workspace_id: string, r: Review) {
   try {
     await writable(tx, workspace_id);
   } catch {
-    throw new Held("Check subscription before delivery.");
+    throw new Held(planStop("schedule this post again"));
   }
   if (r.state !== "approved")
     throw new Held("Approval changed. Review and schedule again.");

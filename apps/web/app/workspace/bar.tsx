@@ -137,7 +137,7 @@ export function Bar({
         </button>
       )}
       <div className="bar-end">
-        {credits && (
+        {credits && !overview?.plan.unstarted && (
           <>
             <button type="button" className="bar-button" popoverTarget="usage">
               <Coins aria-hidden />

@@ -376,19 +376,21 @@ export function EmailScreen({ wid }: { wid: string }) {
                 <Users aria-hidden />
                 Contact activity
               </h2>
-              <Link
-                href={"/workspace/automation/" + wid + "/crm"}
-                className="link"
-              >
-                CRM webhook
-              </Link>
-              <Button
-                variant="outline"
-                disabled={busy || dirty}
-                onClick={() => load(true).catch((e) => fail(e.message))}
-              >
-                Refresh contacts
-              </Button>
+              <div className="row">
+                <Link
+                  href={"/workspace/automation/" + wid + "/crm"}
+                  className="btn-link"
+                >
+                  CRM webhook
+                </Link>
+                <Button
+                  variant="outline"
+                  disabled={busy || dirty}
+                  onClick={() => load(true).catch((e) => fail(e.message))}
+                >
+                  Refresh contacts
+                </Button>
+              </div>
             </div>
             {contacts.length > 0 ? (
               <>

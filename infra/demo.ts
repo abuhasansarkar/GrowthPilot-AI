@@ -9,6 +9,7 @@ import type { Studio } from "../packages/contracts/studio";
 import type { Hub } from "../packages/contracts/hub";
 import type { Summary } from "../packages/contracts/access";
 import type { Idea, Stage } from "../packages/contracts/tools";
+import { customers } from "./demo-customers";
 import { growth } from "./demo-growth";
 
 const app = process.env.APP_URL ?? "";
@@ -110,14 +111,14 @@ async function until(check: () => Promise<boolean>, name: string) {
   }
   throw Error(name + " did not finish");
 }
-async function upgrade(owner: Person, w: string) {
+async function upgrade(owner: Person, w: string, plan = "agency") {
   const path = "/v1/workspaces/" + w + "/billing";
   type Bill = { state: { sequence: number }; checkout: { id: string } | null };
   const at = async () => owner.get<Bill>(path);
   let bill = await at();
   await owner.post(path, {
     action: "checkout",
-    plan: "agency",
+    plan,
     sequence: bill.state.sequence,
   });
   bill = await at();
@@ -276,7 +277,7 @@ async function harbor(owner: Person, client: Person, w: string) {
 
   const campaign = await plan(owner, w, {
     command:
-      "Plan four weeks for Harbor Wash. One WordPress article, three Facebook posts, one Instagram caption, one LinkedIn post, one Google Business update and one Threads post. Send traffic to /quote. Avoid price claims.",
+      "Plan four weeks for Harbor Wash. One website article, three Facebook posts, one Instagram caption, one LinkedIn post, one Google Business update and one Threads post. Send traffic to /quote. Avoid price claims.",
     goal: "Quote requests",
     time: "10:00",
     timezone: "America/New_York",
@@ -395,7 +396,7 @@ async function harbor(owner: Person, client: Person, w: string) {
 
   await plan(owner, w, {
     command:
-      "Plan four weeks for Harbor Wash. One WordPress article, two Facebook posts and one Pinterest pin. Send traffic to /quote.",
+      "Plan four weeks for Harbor Wash. One website article, two Facebook posts and one Pinterest pin. Send traffic to /quote.",
     goal: "Spring bookings",
     time: "14:30",
     timezone: "America/New_York",
@@ -462,8 +463,8 @@ async function north(owner: Person, w: string) {
   await website(owner, w, "Patio and path cleaning");
   const campaign = await plan(owner, w, {
     command:
-      "Plan four weeks for North Studio. One WordPress article, two Facebook posts and one LinkedIn post. Send traffic to /quote.",
-    goal: "New enquiries",
+      "Plan four weeks for North Studio. One website article, two Facebook posts and one LinkedIn post. Send traffic to /quote.",
+    goal: "New quote requests",
     time: "09:30",
     timezone: "Europe/London",
     frequency: 1,
@@ -546,6 +547,8 @@ async function main() {
       await ideas(owner, first.id);
       if (await growth(owner, first.id))
         console.log("Added sales, costs and CMO desk examples to Harbor Wash");
+      if (await customers(owner, first.id, await picture()))
+        console.log("Added quote requests and a review link to Harbor Wash");
     }
     console.log("Demo data already exists. Accounts in " + file);
     console.table(accounts, ["role", "email"]);
@@ -570,8 +573,13 @@ async function main() {
   await owner.signUp("Demo Owner");
   await editor.signUp("Demo Editor");
   await client.signUp("Demo Client");
-  const create = async (body: object) =>
-    (await owner.post("/v1/workspaces", body)).id;
+  // The trial covers the first workspace. The others start with a plan, which
+  // costs nothing in the local sandbox.
+  const create = async (body: object, plan?: string) => {
+    const { id } = await owner.post("/v1/workspaces", body);
+    if (plan) await upgrade(owner, id, plan);
+    return id;
+  };
   const first = await create({
     name: "Harbor Wash",
     city: "Tampa",
@@ -585,27 +593,34 @@ async function main() {
   await harbor(owner, client, first);
   await ideas(owner, first);
   await growth(owner, first);
+  await customers(owner, first, await picture());
   console.log("Harbor Wash ready");
   await north(
     owner,
-    await create({
-      name: "North Studio",
-      city: "London",
-      service: "Patio and path cleaning",
-      cta: "/quote",
-      timezone: "Europe/London",
-      locale: "en-GB",
-    }),
+    await create(
+      {
+        name: "North Studio",
+        city: "London",
+        service: "Patio and path cleaning",
+        cta: "/quote",
+        timezone: "Europe/London",
+        locale: "en-GB",
+      },
+      "solo",
+    ),
   );
   console.log("North Studio ready");
-  await create({
-    name: "Green Leaf Gardens",
-    city: "Austin",
-    service: "Garden care",
-    cta: "/quote",
-    timezone: "America/Chicago",
-    locale: "en-US",
-  });
+  await create(
+    {
+      name: "Green Leaf Gardens",
+      city: "Austin",
+      service: "Garden care",
+      cta: "/quote",
+      timezone: "America/Chicago",
+      locale: "en-US",
+    },
+    "solo",
+  );
   mkdirSync(".local", { recursive: true });
   writeFileSync(file, JSON.stringify({ app, accounts }, null, 2), {
     mode: 0o600,

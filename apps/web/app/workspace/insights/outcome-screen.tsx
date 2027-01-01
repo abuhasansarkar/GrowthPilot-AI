@@ -32,8 +32,8 @@ import type { Monthly } from "../../../../../packages/contracts/sales";
 import type { Economics } from "../../../../../packages/contracts/economics";
 import { day } from "../../../../../packages/contracts/planner";
 import { request } from "../../request";
-import { Loading, PageHead } from "../ui";
-import { useGuard, useShell } from "../shell";
+import { Loading, monthName, PageHead } from "../ui";
+import { useGuard, useShell, useWhen } from "../shell";
 import styles from "./performance.module.css";
 
 const keys = Object.keys(fields) as Field[];
@@ -41,8 +41,9 @@ const usd = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
 });
+// Zero below a target is still zero, not -$0.00.
 const money = (amount: number | null) =>
-  amount === null ? "—" : usd.format(amount / 100);
+  amount === null ? "—" : usd.format(amount / 100 || 0);
 const display = (v: Figures) =>
   Object.fromEntries(
     keys.map((k) => {
@@ -266,6 +267,7 @@ function ReportForm({
     notify(false);
     reload((n) => n + 1);
   }
+  const when = useWhen();
   const alert = error && (
     <p role="alert" className="banner bad">
       {error}{" "}
@@ -429,7 +431,7 @@ function ReportForm({
             "Sales vs target",
             money(metrics.gap === null ? null : -metrics.gap),
           ],
-          ["Sales vs " + previous(month), money(metrics.delta)],
+          ["Sales vs " + monthName(previous(month)), money(metrics.delta)],
         ].map(([title, value]) => (
           <div key={title}>
             <span>{title}</span>
@@ -455,7 +457,7 @@ function ReportForm({
             )}
             {ledger && !ledgerError && (
               <div className="stack">
-                <b>Sales CRM · {month}</b>
+                <b>Sales CRM · {monthName(month)}</b>
                 <p>
                   Payments {money(ledger.sales)} · Refunds{" "}
                   {money(ledger.refunds)} · First-time buyers {ledger.customers}
@@ -492,7 +494,7 @@ function ReportForm({
             )}
             {ads !== null && (
               <div className="stack">
-                <b>Imported ad costs · {month}</b>
+                <b>Imported ad costs · {monthName(month)}</b>
                 {ads === readNumber(draft.spend, true) ? (
                   <p>{money(ads)} · Matches marketing spend.</p>
                 ) : (
@@ -561,7 +563,7 @@ function ReportForm({
             ) : dirty ? (
               "Unsaved changes"
             ) : data.current ? (
-              "Saved " + new Date(data.current.updated).toLocaleString("en-US")
+              "Saved " + when(data.current.updated)
             ) : (
               "Enter at least one figure to save."
             )}

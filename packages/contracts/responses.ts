@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { brand, role, type Detail, type Summary } from "./access";
 import { preferences, type Inbox } from "./agency";
+import { plans, type Allowance, type Plan } from "./billing";
 import { metrics, reportPlan, type ReportView } from "./reports";
 import {
   stages,
@@ -38,7 +39,21 @@ export const workspaceDetail = obj({
     [K in "city" | "service" | "cta"]: Detail[K] | null;
   }
 >;
+export const allowance = obj({
+  next: z.enum(["trial", "plan", "none"]),
+  workspace: obj({ id, name: text }).nullable(),
+  message: text,
+}) satisfies z.ZodType<Allowance>;
 export const overview = obj({
+  plan: obj({
+    name: z.enum(Object.keys(plans) as [Plan]),
+    status: z.enum(["trial", "active", "grace", "cancelled", "refunded"]),
+    ends: date,
+    days: count,
+    readonly: z.boolean(),
+    unstarted: z.boolean(),
+    renews: z.boolean().nullable(),
+  }),
   credits: obj({ used: z.number(), limit: z.number(), plan: text }).nullable(),
   leads: count.nullable(),
   awaiting: count,

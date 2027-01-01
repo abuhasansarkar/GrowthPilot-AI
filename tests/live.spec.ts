@@ -238,6 +238,10 @@ test("a customer buys and manages a plan on the payment page", async ({
   await expect(p.getByText(/Only the test cards of Stripe work/)).toBeVisible();
   await expect(p.getByText(/7-day trial with 12 credits/)).toBeVisible();
   await expect(p.getByText(/sandbox/i)).toHaveCount(0);
+  await expect(button(p, "Open diagnostics")).toHaveCount(0);
+  await expect(
+    p.getByRole("link", { name: "help@growthpilot-fixture.com" }),
+  ).toBeVisible();
   await expect(button(p, "Manage subscription")).toHaveCount(0);
   await button(p, "Choose agency").click();
   await expect(p.getByRole("alert").first()).toContainText("did not answer");
