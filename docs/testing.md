@@ -313,3 +313,7 @@ By hand, with the demo data and the local test inbox:
 4. Open Photo to post, add two photos and choose two channels. Expect two drafts in Content Studio.
 5. Under Automation, set the reminder and the second person. Under Client reports, add an address for the weekly email and press the stop link in the test inbox.
 6. Open Customer emails, save the sender, mark one person, send a test and then the letter. Press "Stop these emails" in the test inbox and expect that person under "Stopped your emails".
+
+## Screenshots stay out of Git
+
+Since 2027-01-02 `.gitignore` leaves out every picture and recording under `docs`. Tests still write them there, and the reports next to them stay in Git, so picture links in the reports open only on the computer that made them. Pictures from before that date are in the Git history. Do not add new ones with `git add -f`. Switching to a branch from before that date and back removes the local copies of its pictures; get them back with `git restore --source=c91c939 --worktree -- 'docs/*.png' 'docs/*.webp'`.

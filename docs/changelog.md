@@ -348,3 +348,7 @@ The owner authorized the whole [plan](CUSTOMER-NEEDS-PLAN.md) on 2027-01-01.
 - System status and the demo workspace moved from the home page to the Status page.
 - No migration, no new package and no new setting. Decision [0054](adr/0054-landing-funnel.md), [evidence](evidence/Landing-Funnel/README.md).
 - Scripts that load after a page carry the same nonce as the page itself.
+
+## 2027-01-02 · Screenshots leave Git
+
+`.gitignore` now leaves out pictures and recordings under `docs`, database copies, release archives and the settings folders of editors. 1,082 screenshots are no longer tracked and stay on the owner's computer. The tracked files shrink from about 159 MB to 8 MB. Older commits still hold the pictures. No code, migration or setting changed.

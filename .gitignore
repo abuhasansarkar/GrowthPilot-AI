@@ -18,3 +18,26 @@ test-results/
 !docs/qa/test-results/*.json
 
 control/
+
+# Screenshots and recordings of test runs. They stay on this computer; the reports
+# next to them (.md, .csv, .json) are in Git.
+docs/**/*.png
+docs/**/*.webp
+docs/**/*.jpg
+docs/**/*.jpeg
+docs/**/*.gif
+docs/**/*.webm
+docs/**/*.mp4
+
+# Database copies and release archives
+*.dump
+*.dump.enc
+candidate.tar.gz
+candidate.sha256
+
+# Settings of editors and tools on one computer
+.vscode/
+.idea/
+.claude/
+Thumbs.db
+desktop.ini
