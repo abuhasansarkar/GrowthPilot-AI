@@ -32,6 +32,12 @@
 
   Free plan-এ ঘণ্টায় ৫০টি ও দিনে ৪০০টি email ([limit](https://sendpulse.com/knowledge-base/smtp/limits))। Customer বাড়লে paid plan লাগবে।
 
+- [ ] **Customer-দের email (Customer emails পাতা)।** উপরের SendPulse চালু হওয়ার পর, আলাদা করে:
+  1. SendPulse-কে জিজ্ঞেস করুন একই account থেকে marketing email পাঠানো যাবে কি না। এগুলো password reset-এর মতো email নয়।
+  2. আইনজীবীকে দেখান: পুরোনো customer-দের email আর সম্মতির লেখা। আমেরিকার নিয়ম [FTC-র পাতায়](https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business)। Canada, UK ও EU-র নিয়ম আরও কড়া।
+  3. Setting: `CUSTOMER_MAIL_LIVE=true`, তারপর app restart। এটা বন্ধ থাকলে একটি চিঠিও বাইরে যায় না, বাকি সব email চলে। `CUSTOMER_MAIL_HOURLY` হলো ঘণ্টায় সর্বোচ্চ কয়টি চিঠি যাবে, শুরুতে ৪০। SendPulse-এর free plan-এ মোট সীমা ঘণ্টায় ৫০ ও দিনে ৪০০, তাই বাকিটা sign-in email-এর জন্য খোলা থাকে। Paid plan নিলে বাড়ান।
+  4. আগে নিজের একটি ঠিকানায় পাঠান, "Stop these emails" চাপুন, তারপর দেখুন ওই ঠিকানায় আর যায় না।
+
 - [ ] **Support ও সতর্কতার ঠিকানা।** Setting: `SUPPORT_EMAIL`, `ALERT_EMAIL`।
 - [ ] **ছবি রাখার জায়গা: Cloudflare R2।** ধাপগুলো পরপর:
   1. [dash.cloudflare.com](https://dash.cloudflare.com)-এ account খুলে R2 চালু করুন। মাসে ১০ GB পর্যন্ত বিনামূল্যে ([দাম](https://developers.cloudflare.com/r2/pricing/))। চালু করতে card লাগবে কি না তাদের পাতায় লেখা নেই।
@@ -109,7 +115,7 @@ Setting: `BILLING_PROVIDER=polar`। Polar বাংলাদেশে টাক
 - [ ] [Google Cloud](https://console.cloud.google.com/)-এ একটি project ও Web application ধরনের OAuth client। Setting: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`। একই client দিয়ে Google sign-in ও Search Console-ও চলে।
 - [ ] [API access-এর আবেদন](https://developers.google.com/my-business/content/prereqs)। Project number লাগবে। Quota ০ মানে এখনো অনুমোদন হয়নি, ৩০০ মানে হয়েছে।
 - [ ] OAuth app verification, scope `business.manage`।
-- [ ] শেষে `GOOGLE_BUSINESS_LIVE=true`।
+- [ ] শেষে `GOOGLE_BUSINESS_LIVE=true`। এই একই অনুমোদনে post ছাড়াও review পড়া, উত্তর দেওয়া আর profile-এর call ও visit-এর সংখ্যা চলে। আগে নিজের profile-এ একটি review-এর উত্তর দিয়ে আবার মুছে দেখুন।
 
 ### Search Console
 
@@ -152,7 +158,7 @@ Setting: `BILLING_PROVIDER=polar`। Polar বাংলাদেশে টাক
 
 ## ঙ. AI: ইচ্ছা হলে
 
-- [ ] OpenAI API key আর দৈনিক খরচের সীমা। Setting: `OPENAI_API_KEY`, `AI_DAILY_CENTS`, `PLANNER_LIVE`, `MARKETING_AI_LIVE`। না দিলে app নিজের template দিয়ে চলে, কোনো AI খরচ হয় না।
+- [ ] OpenAI API key আর দৈনিক খরচের সীমা। Code এখন `gpt-6-luna` model ব্যবহার করে, কারণ আগেরটি ২০২৭-০১-১৪-এ বন্ধ হচ্ছে। Setting: `OPENAI_API_KEY`, `AI_DAILY_CENTS`, `PLANNER_LIVE`, `MARKETING_AI_LIVE`। না দিলে app নিজের template দিয়ে চলে, কোনো AI খরচ হয় না।
 
 ## চ. চালু করার ক্রম
 

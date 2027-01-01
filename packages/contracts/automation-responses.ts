@@ -90,6 +90,7 @@ import {
   type AutomationData,
 } from "./agency";
 import { statuses } from "./calendar";
+import { waitingRules } from "./waiting";
 const status = z.enum(statuses),
   reason = text.nullable(),
   check = obj({
@@ -114,6 +115,7 @@ export const automationView = obj({
   timezone: text,
   reviewers: z.array(obj({ id, email: text, role: text })),
   defaultReviewer: id.nullable(),
+  waiting: waitingRules,
   campaigns: z.array(obj({ id, label: text })),
   candidates: z.array(
     obj({

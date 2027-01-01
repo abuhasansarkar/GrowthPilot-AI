@@ -14,7 +14,13 @@ export type Task = {
     | "crm"
     | "report"
     | "journey"
-    | "briefing";
+    | "briefing"
+    | "lead"
+    | "ask"
+    | "waiting"
+    | "client_report"
+    | "google"
+    | "news";
   subject: string;
   token: string;
 };

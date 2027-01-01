@@ -21,7 +21,7 @@ const localPost = z.object({
   state: z.string().optional(),
   searchUrl: z.string().optional(),
 });
-async function access(grant: Grant) {
+export async function access(grant: Grant) {
   const { status, data } = await call(name, token, {
     form: {
       grant_type: "refresh_token",

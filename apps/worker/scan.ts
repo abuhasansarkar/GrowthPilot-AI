@@ -111,7 +111,15 @@ export async function processScan(input: unknown) {
         });
         return;
       }
-      const seo = auditSeo(results, current.seo as Report | null);
+      const business = await tx.workspace.findUnique({
+        where: { id: workspace_id },
+        select: { city: true },
+      });
+      const seo = auditSeo(
+        results,
+        current.seo as Report | null,
+        business?.city,
+      );
       await tx.sites.update({
         where: { id: site.id, workspace_id, seo_version: current.seo_version },
         data: { seo, seo_version: { increment: 1 } },

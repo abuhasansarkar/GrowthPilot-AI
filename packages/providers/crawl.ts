@@ -83,6 +83,28 @@ export function extract(lines: string[]) {
   }
   return [...found.values()];
 }
+// True when structured data names a business together with a phone number, an
+// address or an area. Unknown types count, because the list of types is long.
+export function namesBusiness(text: string) {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  const look = (v: unknown, depth: number): boolean => {
+    if (!v || typeof v !== "object" || depth > 3) return false;
+    if (Array.isArray(v)) return v.slice(0, 50).some((x) => look(x, depth + 1));
+    const o = v as Record<string, unknown>;
+    if (look(o["@graph"], depth + 1)) return true;
+    return (
+      !!o.name &&
+      !/^(Person|Product|Event|JobPosting)$/.test(String(o["@type"] ?? "")) &&
+      !!(o.telephone || o.address || o.areaServed)
+    );
+  };
+  return look(data, 0);
+}
 export function parsePage(body: string, url: URL) {
   const links: string[] = [],
     lines: string[] = [];
@@ -95,6 +117,8 @@ export function parsePage(body: string, url: URL) {
     missing: 0,
     decorative: 0,
     image: "",
+    // Name and contact of the business in the form that search engines read.
+    business: false,
     links,
   };
   const skip = new Set([
@@ -141,11 +165,21 @@ export function parsePage(body: string, url: URL) {
       if (headingText !== null) headingText += node.value;
       return;
     }
-    if (!("childNodes" in node) || skip.has(node.nodeName)) return;
+    if (!("childNodes" in node)) return;
     const attr = (name: string) =>
       "attrs" in node
         ? node.attrs.find((a) => a.name === name)?.value
         : undefined;
+    if (
+      node.nodeName === "script" &&
+      attr("type")?.trim().toLowerCase() === "application/ld+json"
+    )
+      meta.business ||= namesBusiness(
+        node.childNodes.map((c) => ("value" in c ? c.value : "")).join(""),
+      );
+    if (skip.has(node.nodeName)) return;
+    if (["telephone", "address", "areaServed"].includes(attr("itemprop") ?? ""))
+      meta.business = true;
     if (attr("hidden") !== undefined || attr("aria-hidden") === "true") return;
     if (blocks.has(node.nodeName)) flush();
     if (node.nodeName === "meta" && attr("name") === "description")

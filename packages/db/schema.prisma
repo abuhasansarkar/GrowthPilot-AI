@@ -32,14 +32,170 @@ model sales_customers {
  name String
  decision String
  email String?
+ phone String?
  due String?
  blocked Boolean @default(false)
  erased Boolean @default(false)
  revision Int @default(1)
  workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
  sales sales_deals[]
+ requests quote_requests[]
+ asks review_asks[]
+ consent news_consents?
+ letters news_sends[]
  @@unique([workspace_id,id])
  @@unique([workspace_id,segment,email])
+}
+model quote_forms {
+  workspace_id String    @id @db.Uuid
+  key          String    @unique
+  active       Boolean   @default(false)
+  setup        Json
+  revision     Int       @default(1)
+  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
+  workspace    Workspace @relation(fields: [workspace_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+model quote_requests {
+  id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id String           @db.Uuid
+  state        String
+  name         String
+  email        String?
+  phone        String?
+  service      String
+  area         String           @default("")
+  message      String           @default("")
+  heard        String?
+  link_id      String?          @db.Uuid
+  digest       String
+  manual       Boolean          @default(false)
+  news         Boolean          @default(false)
+  value        BigInt?
+  customer     String?          @db.Uuid
+  reminded     Int              @default(0)
+  received_at  DateTime         @default(now()) @db.Timestamptz(6)
+  answered_at  DateTime?        @db.Timestamptz(6)
+  closed_at    DateTime?        @db.Timestamptz(6)
+  erased       Boolean          @default(false)
+  revision     Int              @default(1)
+  workspace    Workspace        @relation(fields: [workspace_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  link         tracking_links?  @relation(fields: [workspace_id, link_id], references: [workspace_id, id], onDelete: NoAction, onUpdate: NoAction)
+  account      sales_customers? @relation(fields: [workspace_id, customer], references: [workspace_id, id], onDelete: NoAction, onUpdate: NoAction)
+  photo        quote_photos?
+  asks         review_asks[]
+
+  @@unique([workspace_id, id])
+  @@index([workspace_id, state, received_at(sort: Desc), id(sort: Desc)], map: "quote_requests_recent")
+  @@index([workspace_id, received_at], map: "quote_requests_month")
+  @@index([workspace_id, customer], map: "quote_requests_customer")
+  @@index([workspace_id, digest, received_at], map: "quote_requests_digest")
+}
+model quote_photos {
+  request      String         @id @db.Uuid
+  workspace_id String         @db.Uuid
+  image        Bytes
+  origin       quote_requests @relation(fields: [workspace_id, request], references: [workspace_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([workspace_id, request])
+}
+model review_setup {
+  workspace_id String    @id @db.Uuid
+  link         String
+  message      String
+  revision     Int       @default(1)
+  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
+  workspace    Workspace @relation(fields: [workspace_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+model news_setup {
+  workspace_id String    @id @db.Uuid
+  name         String
+  reply        String
+  address      String
+  revision     Int       @default(1)
+  workspace    Workspace @relation(fields: [workspace_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+model news_consents {
+  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id String          @db.Uuid
+  customer     String          @db.Uuid
+  digest       String
+  how          String
+  agreed_at    DateTime        @db.Timestamptz(6)
+  withdrawn_at DateTime?       @db.Timestamptz(6)
+  stop_token   String          @default(dbgenerated("replace(((gen_random_uuid())::text || (gen_random_uuid())::text), '-'::text, ''::text)"))
+  workspace    Workspace       @relation(fields: [workspace_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  account      sales_customers @relation(fields: [workspace_id, customer], references: [workspace_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([workspace_id, customer])
+}
+model news_stops {
+  workspace_id String    @db.Uuid
+  digest       String
+  stopped_at   DateTime  @default(now()) @db.Timestamptz(6)
+  workspace    Workspace @relation(fields: [workspace_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([workspace_id, digest])
+}
+model news_letters {
+  id           String       @id @db.Uuid
+  workspace_id String       @db.Uuid
+  actor        String
+  state        String       @default("draft")
+  content      Json
+  issue        String?
+  created_at   DateTime     @default(now()) @db.Timestamptz(6)
+  started_at   DateTime?    @db.Timestamptz(6)
+  finished_at  DateTime?    @db.Timestamptz(6)
+  revision     Int          @default(1)
+  workspace    Workspace    @relation(fields: [workspace_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  sends        news_sends[]
+
+  @@unique([workspace_id, id])
+  @@index([workspace_id, created_at(sort: Desc)], map: "news_letters_recent")
+}
+model news_sends {
+  workspace_id String          @db.Uuid
+  letter       String          @db.Uuid
+  customer     String          @db.Uuid
+  state        String          @default("waiting")
+  attempts     Int             @default(0)
+  sent_at      DateTime?       @db.Timestamptz(6)
+  workspace    Workspace       @relation(fields: [workspace_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  item         news_letters    @relation(fields: [workspace_id, letter], references: [workspace_id, id], onDelete: Cascade, onUpdate: NoAction)
+  account      sales_customers @relation(fields: [workspace_id, customer], references: [workspace_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([letter, customer])
+  @@index([workspace_id, customer, sent_at(sort: Desc)], map: "news_sends_customer")
+}
+model google_replies {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id String    @db.Uuid
+  actor        String
+  review       String
+  body         String?
+  simulated    Boolean
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  sent_at      DateTime? @db.Timestamptz(6)
+  workspace    Workspace @relation(fields: [workspace_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([workspace_id, created_at(sort: Desc)], map: "google_replies_recent")
+}
+model review_asks {
+  id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id String           @db.Uuid
+  request      String?          @db.Uuid
+  customer     String?          @db.Uuid
+  state        String
+  asked_at     DateTime         @default(now()) @db.Timestamptz(6)
+  reminded_at  DateTime?        @db.Timestamptz(6)
+  revision     Int              @default(1)
+  workspace    Workspace        @relation(fields: [workspace_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  origin       quote_requests?  @relation(fields: [workspace_id, request], references: [workspace_id, id], onDelete: Cascade, onUpdate: NoAction)
+  account      sales_customers? @relation(fields: [workspace_id, customer], references: [workspace_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([workspace_id, id])
+  @@unique([workspace_id, request])
+  @@unique([workspace_id, customer])
 }
 model sales_deals {
  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -234,6 +390,36 @@ model client_reports {
  created_at DateTime @default(now()) @db.Timestamptz(6)
  workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
  shares report_shares[]
+ people client_report_people[]
+ @@unique([workspace_id,id])
+}
+model client_report_plans {
+ workspace_id String @id @db.Uuid
+ actor String
+ weekday Int
+ clock String
+ timezone String
+ note String @default("")
+ sales Boolean @default(false)
+ next_at DateTime? @db.Timestamptz(6)
+ sent_at DateTime? @db.Timestamptz(6)
+ issue String?
+ revision Int @default(1)
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+}
+model client_report_people {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ workspace_id String @db.Uuid
+ email String
+ added_at DateTime @default(now()) @db.Timestamptz(6)
+ stopped_at DateTime? @db.Timestamptz(6)
+ stop_token String @default(dbgenerated("replace(((gen_random_uuid())::text || (gen_random_uuid())::text), '-'::text, ''::text)"))
+ report String? @db.Uuid
+ attempts Int @default(0)
+ sent_at DateTime? @db.Timestamptz(6)
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ item client_reports? @relation(fields:[workspace_id,report],references:[workspace_id,id],onDelete:NoAction,onUpdate:NoAction)
+ @@unique([workspace_id,email])
  @@unique([workspace_id,id])
 }
 model report_shares {
@@ -264,6 +450,18 @@ model Workspace {
   client_reports client_reports[]
  journeys journeys[]
  sales_customers sales_customers[]
+ quote_forms quote_forms?
+ quote_requests quote_requests[]
+ review_setup review_setup?
+ news_setup news_setup?
+ news_consents news_consents[]
+ news_stops news_stops[]
+ news_letters news_letters[]
+ news_sends news_sends[]
+ google_replies google_replies[]
+ review_asks review_asks[]
+ client_report_plans client_report_plans?
+ client_report_people client_report_people[]
  monthly_outcomes monthly_outcomes[]
  client_pilots client_pilots?
  inbox_threads inbox_threads[]
@@ -671,6 +869,8 @@ model reviews {
   version              Int                   @default(1)
   delivery             Json?
   updated_at           DateTime              @default(now()) @db.Timestamptz(6)
+  reminded_at          DateTime?             @db.Timestamptz(6)
+  escalated_at         DateTime?             @db.Timestamptz(6)
   batch_items          batch_items[]
   instagram_demo_posts instagram_demo_posts?
   google_demo_posts    google_demo_posts?
@@ -808,6 +1008,9 @@ model notification_preferences {
 model workspace_settings {
   workspace_id     String    @id @db.Uuid
   default_reviewer String?   @db.Uuid
+  remind_days      Int?      @default(2)
+  backup_reviewer  String?   @db.Uuid
+  backup_days      Int       @default(4)
   updated_at       DateTime  @default(now()) @db.Timestamptz(6)
   workspaces       Workspace @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
@@ -911,6 +1114,7 @@ model tracking_links {
   published_at      DateTime?           @db.Timestamptz(6)
   created_at        DateTime            @default(now()) @db.Timestamptz(6)
   conversion_events conversion_events[]
+  quote_requests    quote_requests[]
   workspaces        Workspace           @relation(fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   reviews           reviews             @relation(fields: [workspace_id, review_id], references: [workspace_id, id], onDelete: NoAction, onUpdate: NoAction)
 

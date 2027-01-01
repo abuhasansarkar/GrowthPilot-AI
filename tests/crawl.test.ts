@@ -215,6 +215,36 @@ it("matches exact SEO fixture, carries dismissals and resolves confirmed repairs
   ]);
   expect(after.issues.map((i) => i.ignored)).toEqual([false, true]);
 });
+it("asks for the area only when no page names it", async () => {
+  const page = (title: string) =>
+    mock(() => "<title>" + title + "</title><h1>Driveway cleaning</h1>");
+  const rules = async (title: string, city?: string | null) =>
+    auditSeo(
+      await crawl(root, page(title), signal(), true),
+      null,
+      city,
+    ).issues.filter((i) => i.rule === "Your area");
+  expect(await rules("Harbor Wash", "Austin, TX")).toEqual([
+    expect.objectContaining({
+      page: root.href,
+      evidence: expect.stringContaining("names Austin."),
+    }),
+  ]);
+  expect(await rules("Driveway cleaning in AUSTIN", "Austin, TX")).toEqual([]);
+  expect(await rules("Harbor Wash", null)).toEqual([]);
+  // The note goes as soon as a page names the area.
+  const before = auditSeo(
+    await crawl(root, page("Harbor Wash"), signal(), true),
+    null,
+    "Austin",
+  );
+  const after = auditSeo(
+    await crawl(root, page("Driveways in Austin"), signal(), true),
+    before,
+    "Austin",
+  );
+  expect(after.history.map((i) => i.rule)).toEqual(["Your area"]);
+});
 it("marks timeout unknown without resolving previous issues", async () => {
   const before = auditSeo(
     await crawl(
@@ -226,6 +256,7 @@ it("marks timeout unknown without resolving previous issues", async () => {
     null,
   );
   expect(before.issues.map((i) => i.rule)).toEqual([
+    "Business details for search",
     "Missing title",
     "Missing description",
     "Review H1",

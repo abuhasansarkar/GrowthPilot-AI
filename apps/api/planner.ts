@@ -32,6 +32,7 @@ import {
   type Snapshot,
 } from "../../packages/contracts/planner";
 import { context } from "../../packages/db/planner";
+import { model } from "../../packages/providers/model";
 import { compile, openaiIntent } from "../../packages/providers/planner";
 type Tx = Prisma.TransactionClient;
 const live = () =>
@@ -131,7 +132,7 @@ export class Planner {
           id,
           "planner_model_usage",
           JSON.stringify({
-            model: "gpt-4.1-mini",
+            model,
             version: 1,
             tokens: result.tokens,
             cost: result.cost,

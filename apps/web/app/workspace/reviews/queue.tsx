@@ -1515,7 +1515,11 @@ export function ReviewQueue({
                         <div className="divided">
                           {row.history.map((e) => (
                             <p key={e.id}>
-                              <strong>{stateName(e.action)}</strong>{" "}
+                              <strong>
+                                {e.action === "handed_over"
+                                  ? "Given to another reviewer"
+                                  : stateName(e.action)}
+                              </strong>{" "}
                               {when(e.at)}
                               {e.text && (
                                 <span className="block">{e.text}</span>
@@ -1631,6 +1635,44 @@ export function ReviewQueue({
                                   ? "Waiting for " + waitingFor + " to decide."
                                   : "Only the assigned reviewer can decide."}
                               </p>
+                            )}
+                            {owner && queue.reviewers.length > 1 && (
+                              <label className="max-w-sm">
+                                Somebody else should decide
+                                <select
+                                  key={row.id + row.version}
+                                  defaultValue=""
+                                  onChange={(e) => {
+                                    const seat = e.target.value;
+                                    if (!seat) return;
+                                    void execute(async () => {
+                                      await request(root + "/reviewer", {
+                                        id: row.id,
+                                        version: row.version,
+                                        reviewer: seat,
+                                      });
+                                      await refresh();
+                                      notify(
+                                        "Given to " +
+                                          queue.reviewers.find(
+                                            (r) => r.id === seat,
+                                          )?.email +
+                                          ".",
+                                        true,
+                                      );
+                                    });
+                                  }}
+                                >
+                                  <option value="">Choose a person</option>
+                                  {queue.reviewers
+                                    .filter((r) => r.id !== row.reviewer)
+                                    .map((r) => (
+                                      <option key={r.id} value={r.id}>
+                                        {r.email}
+                                      </option>
+                                    ))}
+                                </select>
+                              </label>
                             )}
                           </>
                         )}

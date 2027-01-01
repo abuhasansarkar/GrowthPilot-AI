@@ -53,3 +53,17 @@ This section replaces the statements above about deletion and retention. Qualifi
 - **What is there.** Uploaded photos and logos under random names with the workspace ID. No file name of the person, no title and no text. Photos can show people, so the customer confirms the rights before each upload.
 - **Deletion.** Files of an erased workspace go within the hour, unfinished uploads after a day. The offsite copy keeps removed pictures for 30 days, like the database backups.
 - **Processor.** Cloudflare, once `MEDIA_STORE=r2` is set. The published text now names file storage. The place of the bucket is chosen once and cannot be changed, so decide on EU storage before the first upload.
+
+## People who never had an account here - 2027-01-01
+
+The owner approved storing these details on 2027-01-01, together with the privacy text and the deletion. Until then the form counted requests and kept nothing. Decisions [0048](adr/0048-quote-requests.md) to [0051](adr/0051-customer-emails.md).
+
+- **Quote requests.** Name, telephone number or email address, place, request, photo and the answer to "How did you find us?". Only the owner of the workspace can read them, also in the database. Alerts name the service and the place, never the person. The GPS position of a photo is removed.
+- **How long.** Spam goes after 30 days. Contact details and photos of somebody who did not become a customer go after 12 months, and the count stays. Erasing a customer erases their requests at once. An erased workspace loses all of it.
+- **Review requests.** A time and a state for each customer, without a message text. The message leaves from the owner's own phone or mail program.
+- **Google reviews.** Read when the page opens and not stored. We keep the owner's answer, the ID of the review and who sent it.
+- **Weekly client emails.** Up to five addresses for each workspace, with the times of sending and stopping.
+- **Emails to past customers.** When and how somebody agreed. A stop is kept as SHA-256 of the workspace and the address, also after the customer is erased. This is a fingerprint and not anonymous, because somebody who knows an address can test it.
+- **Downloads.** sales-strategy.json now contains quote requests, answers to reviews, letters and consents. Keys of public links and stop links are left out.
+- **Processors.** No new one. The email service receives the addresses and contents of client reports and customer emails once they are switched on.
+- **Open.** Legal review. A business in the EU or the UK needs an agreement about processing with us and a privacy text of its own next to the form. The form names the business and links to the privacy page of GrowthPilot only.

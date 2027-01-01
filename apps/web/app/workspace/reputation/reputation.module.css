@@ -1,0 +1,160 @@
+.count {
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+}
+.row > div:first-child {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.sent {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--soft);
+  border-radius: 12px;
+}
+.sent p {
+  font-weight: 600;
+  color: var(--ink);
+}
+.sample {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.sample svg {
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.big {
+  display: block;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+.rules {
+  display: grid;
+  gap: 7px;
+  padding-left: 18px;
+  font-size: 14px;
+  list-style: disc;
+  color: var(--ink-soft);
+}
+.issue {
+  font-weight: 600;
+  color: var(--rose-ink) !important;
+}
+.bubble {
+  max-width: 420px;
+  padding: 14px 16px;
+  white-space: pre-line;
+  color: var(--mint-ink) !important;
+  background: var(--mint);
+  border-radius: 18px 18px 18px 5px;
+}
+/* Exists only on paper, where it fills the upper half of a page. */
+.card {
+  display: none;
+}
+@media print {
+  .card {
+    display: grid;
+    justify-items: center;
+    gap: 14px;
+    width: 120mm;
+    margin: 12mm auto;
+    padding: 12mm;
+    font-size: 15pt;
+    text-align: center;
+    border: 1px solid #999;
+    border-radius: 6mm;
+  }
+  .card b {
+    font-size: 24pt;
+    line-height: 1.2;
+  }
+  .card strong {
+    font-size: 19pt;
+  }
+  .card svg {
+    width: 70mm;
+    height: 70mm;
+  }
+}
+.stars {
+  display: inline-flex;
+  gap: 1px;
+  color: var(--line-strong);
+}
+.stars [data-on] {
+  color: #b97a0a;
+  fill: #f0b429;
+}
+.words {
+  max-width: 68ch;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  color: var(--ink) !important;
+}
+.answer {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  background: var(--soft);
+  border-radius: 12px;
+}
+.drafts {
+  display: grid;
+  gap: 8px;
+}
+.drafts button {
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: left;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.drafts button:hover {
+  border-color: var(--brand);
+}
+.drafts button[aria-pressed="true"] {
+  color: var(--mint-ink);
+  background: var(--mint);
+  border-color: var(--brand);
+}
+.checks {
+  display: grid;
+  gap: 12px;
+}
+.checks li {
+  display: flex;
+  gap: 10px;
+  font-size: 14px;
+}
+.checks svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--amber-ink);
+}
+.checks [data-ok] svg {
+  color: var(--brand);
+}
+.checks p {
+  color: var(--ink-soft);
+}
+details > .checks {
+  margin-top: 12px;
+}

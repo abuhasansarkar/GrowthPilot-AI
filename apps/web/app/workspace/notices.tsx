@@ -17,6 +17,10 @@ const noticePages: Record<string, string> = {
   briefing: "cmo",
   task: "tasks",
   client_report: "client-reports",
+  lead: "leads",
+  lead_waiting: "leads",
+  ask: "reputation",
+  google_review: "reputation",
 };
 export function Notices({ wid, link }: { wid: string; link: string }) {
   const root = "/v1/workspaces/" + wid + "/notices";

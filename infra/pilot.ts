@@ -27,6 +27,7 @@ async function main() {
       "WP_STAGING_PUBLISH",
       "PLANNER_LIVE",
       "MARKETING_AI_LIVE",
+      "CUSTOMER_MAIL_LIVE",
     ].some((k) => env[k] === "true")
   )
     throw Error("Local demo only");

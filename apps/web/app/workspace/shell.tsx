@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import {
   Lightbulb,
+  Mail,
   Navigation,
   House,
   Compass,
@@ -21,6 +22,9 @@ import {
   Handshake,
   Zap,
   MessageSquareText,
+  MessageSquareQuote,
+  Camera,
+  Star,
   ChartColumn,
   BookOpenCheck,
   CreditCard,
@@ -55,6 +59,7 @@ const groups: [string, Section[]][] = [
     "Create",
     [
       ["ideas", "Ideas", Lightbulb, ["owner", "editor"]],
+      ["photo-post", "Photo to post", Camera, ["owner", "editor"]],
       ["plan", "Planner", Compass, ["owner", "editor"]],
       ["studio", "Content Studio", PenLine, ["owner", "editor"]],
     ],
@@ -72,6 +77,9 @@ const groups: [string, Section[]][] = [
   [
     "Grow",
     [
+      ["leads", "Quote requests", MessageSquareQuote, ["owner"]],
+      ["reputation", "Google reviews", Star, ["owner"]],
+      ["customer-mail", "Customer emails", Mail, ["owner"]],
       ["insights", "Insights", ChartColumn, ["owner", "editor", "viewer"]],
       [
         "client-reports",
@@ -332,7 +340,13 @@ export function Shell({
       setError((e as Error).message);
     }
   }
-  const link = (href: string, label: string, Icon: LucideIcon, count = 0) => (
+  const link = (
+    href: string,
+    label: string,
+    Icon: LucideIcon,
+    count = 0,
+    meaning = " for you to decide",
+  ) => (
     <Link
       key={label}
       title={label}
@@ -355,7 +369,7 @@ export function Shell({
       <Icon aria-hidden />
       <span className="nav-name">{label}</span>
       {count > 0 && (
-        <span className="count" aria-label={count + " for you to decide"}>
+        <span className="count" aria-label={count + meaning}>
           {count}
         </span>
       )}
@@ -367,7 +381,12 @@ export function Shell({
           "/workspace/" + key + "/" + active,
           label,
           icon,
-          key === "reviews" ? overview?.awaiting : 0,
+          key === "reviews"
+            ? overview?.awaiting
+            : key === "leads"
+              ? (overview?.waiting ?? 0)
+              : 0,
+          key === "leads" ? " waiting for an answer" : undefined,
         )
       : null;
   return (

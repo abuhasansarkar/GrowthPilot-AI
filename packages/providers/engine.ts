@@ -16,8 +16,9 @@ import {
   type Item,
 } from "../contracts/studio";
 import { Correction, type Snapshot } from "../contracts/planner";
+import { model, modelCost, reasoning } from "./model";
 
-export const model = "gpt-4.1-mini-2025-04-14";
+export { model };
 export const promptVersion = "campaign-v2";
 export type Grounding = {
   campaign: Snapshot;
@@ -216,6 +217,7 @@ export async function ask(
     },
     body: JSON.stringify({
       model,
+      reasoning,
       store: false,
       max_output_tokens: 2000,
       instructions,
@@ -246,7 +248,7 @@ export async function ask(
   return {
     raw: JSON.parse(message.text),
     tokens: i + o,
-    cost: (i * 0.4 + o * 1.6) / 1e6,
+    cost: modelCost(i, o),
   };
 }
 const leads = {

@@ -322,12 +322,15 @@ it("uses structured Responses with no tools or storage and counts usage", async 
   const result = await generateSuggestion("strategy", "{}", "fixture");
   const payload = JSON.parse(send.mock.calls[0]![1].body);
   expect(payload).toMatchObject({
+    // Thinking would use up the limit of the answer.
+    model: "gpt-6-luna",
+    reasoning: { effort: "none" },
     store: false,
     text: { format: { strict: true, type: "json_schema" } },
   });
   expect(payload.tools).toBeUndefined();
   expect(result.tokens).toBe(120);
-  expect(result.cost).toBeCloseTo(0.000072, 8);
+  expect(result.cost).toBeCloseTo(0.00002, 8);
 });
 it("rejects timeout, refusal, incomplete output and upstream errors without retry", async () => {
   const send = vi

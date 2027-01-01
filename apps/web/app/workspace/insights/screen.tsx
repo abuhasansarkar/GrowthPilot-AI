@@ -208,6 +208,14 @@ export function InsightsScreen({ wid }: { wid: string }) {
               {data.role === "owner" && (
                 <Link
                   className="btn-link"
+                  href={"/workspace/insights/" + wid + "/sources"}
+                >
+                  Where customers came from
+                </Link>
+              )}
+              {data.role === "owner" && (
+                <Link
+                  className="btn-link"
                   href={"/workspace/insights/" + wid + "/performance"}
                 >
                   Marketing performance

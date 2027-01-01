@@ -88,6 +88,7 @@ it("separates segments and campaigns, counts acquisitions once, counts distinct 
     erased: false,
     revision: 1,
     email: null,
+    phone: null,
   };
   const data: Book = {
     customers: [
@@ -132,6 +133,7 @@ it("groups buyers by first payment and waits before it shows a return rate", () 
     name: id,
     decision: "",
     email: null,
+    phone: null,
     due: null,
     blocked: false,
     erased: false,

@@ -294,3 +294,22 @@ Added optional value branches for internal B2B and B2C tasks, role-aware replay 
 - New parts: versions and comments in one place, real screens with demo data, the limits of the product and a last call to start. Channels, prices, questions and planned work have a new design.
 - Without 3D graphics, with data saving or with less motion the page stays complete.
 - New packages `three` and `@fontsource-variable/archivo`. No migration and no new setting. Decision [0047](adr/0047-landing-page.md), [evidence](evidence/Landing/README.md).
+
+## Customer needs plan, 2027-01-01
+
+- New [plan](CUSTOMER-NEEDS-PLAN.md): what small business owners struggle with, what the product already covers, what is missing and in which order to build it. Documents only, no code.
+- [Provider notes](providers.md#p04---openai-reviewed-2026-12-25) record that the OpenAI model in the code shuts down on 2027-01-14.
+
+## Customers, not only posts, 2027-01-01
+
+The owner authorized the whole [plan](CUSTOMER-NEEDS-PLAN.md) on 2027-01-01.
+
+- **Quote requests.** Own form with photo, link and button for any website, alert at once and reminders after an hour, a day and three days. Decision [0048](adr/0048-quote-requests.md).
+- **Where customers came from.** One page a month with sources, won jobs, job value, ad costs and at most three next steps. Calls and visits can be added by hand.
+- **Google reviews.** Ask everybody with a finished job, read and answer reviews, check the profile and see its numbers. Decision [0049](adr/0049-google-reviews.md).
+- **Photo to post.** One or two photos become drafts for the chosen channels. Decision [0052](adr/0052-photo-posts.md).
+- **Agency.** Reminders for waiting approvals, a second person who takes over, and a weekly report by email with a stop link. Decision [0050](adr/0050-agency-care.md).
+- **Customer emails.** Letters to past customers who agreed, with a stop in every email. Decision [0051](adr/0051-customer-emails.md).
+- The website check looks for structured business details and for the name of the area. The optional AI uses `gpt-6-luna`, because OpenAI ends the old model on 2027-01-14.
+- A test in tests/office.test.ts failed on the first day of each month. Its expected cost now follows the date.
+- Migrations 0041 to 0045 and the settings `CUSTOMER_MAIL_LIVE`, which is off, and `CUSTOMER_MAIL_HOURLY`. The privacy text now says what is stored about customers of a business.

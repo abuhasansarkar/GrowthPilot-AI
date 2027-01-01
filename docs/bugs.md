@@ -259,3 +259,15 @@ Nine defects, each reproduced first. Every new test failed on the old code. [Evi
 - Three verification emails a minute without another limit made up to 180 an hour to one person. Now it is 3 a minute, 6 an hour and 15 a day. Reset emails count on their own, 3 a minute and 6 an hour. Covered in tests/verification.test.ts.
 
 Two tests in tests/verification.spec.ts could meet the sign-in limit of 3 in 10 seconds, depending on the test before them. They now wait for their turn, and the limit is unchanged.
+
+## Customers, not only posts, 2027-01-01
+
+Found while the new parts were built and tested. None of them was ever on the preview.
+
+- Stop links in emails were signed with `SESSION_SECRET`. The worker on the production server does not get this secret, so weekly client emails would have failed there. Each person now has a random value in the database. Covered in tests/care.test.ts and tests/news.test.ts.
+- A letter to many people ran into the hourly limit of the mail service. Each person was tried three times within seconds and then counted as failed, and sign-in emails would have been refused too. There is now a limit for each hour and a growing wait. Covered in tests/news.test.ts.
+- "harbor.example" as the address of a button ended in an error instead of a hint. Covered in tests/customer-mail.test.ts.
+- "Take off" in Customer emails had a different name for screen readers. Covered by the accessibility check in tests/customer-mail.spec.ts.
+- A hint under a field in Customer emails stayed after the field was corrected. Covered in tests/customer-mail.spec.ts.
+- The list of reviews and the workspace export contained `reminded_at` and `escalated_at`, which the API document does not name. A client that checks answers against the document could refuse them. Covered in tests/care.test.ts.
+- The monthly cost test in tests/office.test.ts failed on the first day of a month and stopped the checks on GitHub. The product was right, and the test now follows the date.

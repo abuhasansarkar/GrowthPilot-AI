@@ -8,7 +8,12 @@ const headers = JSON.parse(
 ).filter(({ key }) => key !== "Content-Security-Policy");
 export default {
   async headers() {
-    return [{ source: "/:path*", headers }];
+    const framing = ({ key }) => key === "X-Frame-Options";
+    return [
+      { source: "/:path*", headers: headers.filter((h) => !framing(h)) },
+      // The quote form is the one page that other websites may show in a frame.
+      { source: "/((?!quote/).*)", headers: headers.filter(framing) },
+    ];
   },
   async rewrites() {
     const api = process.env.API_URL ?? "http://127.0.0.1:4000";

@@ -64,6 +64,8 @@ export type Overview = {
   // Leads with the last seven days, or null when this role cannot read them.
   leads: number | null;
   awaiting: number;
+  // People who asked for a quote and have no answer yet. Only the owner knows.
+  waiting: number | null;
   last: { id: string; title: string; channel: string; at: string } | null;
   issues: { text: string; href: string }[];
   channels: {
@@ -109,6 +111,7 @@ export const prefixes: Record<Group, string[]> = {
     "seo_",
     "campaign_",
     "studio_",
+    "photo_",
     "planner_",
     "idea_",
   ],
@@ -140,6 +143,9 @@ export const prefixes: Record<Group, string[]> = {
     "sales_",
     "outcomes_",
     "journey_",
+    "lead_",
+    "ask_",
+    "news_",
   ],
 };
 const names: Record<string, string> = {
@@ -160,6 +166,28 @@ const names: Record<string, string> = {
   idea_edit: "Edited an idea",
   idea_move: "Moved an idea",
   idea_delete: "Deleted an idea",
+  photo_post: "Made posts from photos of a job",
+  lead_form: "Changed the quote form",
+  lead_replace: "Replaced the address of the quote form",
+  lead_move: "Updated a quote request",
+  lead_customer: "Added a quote request to Sales CRM",
+  lead_erase: "Erased the details of a quote request",
+  lead_add: "Added a call or visit",
+  ask_setup: "Changed the review link or message",
+  ask_ask: "Asked a customer for a review",
+  ask_remind: "Reminded a customer about a review",
+  ask_undo: "Took back a review request",
+  news_setup: "Changed the sender of customer emails",
+  news_agree: "Recorded that a customer agreed to emails",
+  news_withdraw: "Took a customer off the email list",
+  news_save: "Saved an email to customers",
+  news_delete: "Deleted an email draft",
+  news_test: "Sent a test of a customer email",
+  news_send: "Sent an email to customers",
+  news_resume: "Continued an email to customers",
+  news_cancel: "Stopped an email to customers",
+  ask_answer: "Answered a Google review",
+  ask_answer_removed: "Removed an answer to a Google review",
   site_verification_failed: "Website verification failed",
   fact_approve: "Approved a brand fact",
   fact_edit: "Edited a brand fact",
@@ -185,6 +213,7 @@ const names: Record<string, string> = {
   review_revoke: "Withdrew an approval",
   review_comment: "Commented on a post",
   review_resolve: "Resolved a comment",
+  review_handed_over: "Gave a post to another reviewer",
   rule_run: "The weekly rule ran",
   automation_rule: "Created a weekly rule",
   automation_rule_run: "Ran the weekly rule",
@@ -262,6 +291,8 @@ const names: Record<string, string> = {
   report_withdraw: "Withdrew a client report",
   report_share: "Created a report link",
   report_revoke: "Turned off a report link",
+  report_mail_save: "Changed the weekly client email",
+  report_mail_now: "Sent the client report now",
   outcomes_saved: "Saved monthly figures",
 };
 export function describe(action: string) {

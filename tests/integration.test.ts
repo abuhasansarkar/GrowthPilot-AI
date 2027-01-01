@@ -113,12 +113,14 @@ it("documents every HTTP success with its actual status and media type", () => {
                 "/v1/emails",
                 "/v1/events/{wid}",
                 "/v1/forms/{wid}/{key}",
+                "/v1/quote/{key}",
+                "/v1/stop-emails",
                 "/v1/workspaces/{wid}/insights/demo",
               ].includes(path)
             ? "201"
             : "200";
       const response = op.responses[code];
-      const mime = path.endsWith("/image.jpg")
+      const mime = /\/(image\.jpg|leads\/\{id\}\/photo)$/.test(path)
         ? "image/jpeg"
         : path.endsWith("/image") || path.endsWith("/studio/render")
           ? "image/png"
@@ -199,7 +201,7 @@ it("documents every request body, signed input and bodyless command", () => {
         expect(op.requestBody).toBeUndefined();
         continue;
       }
-      const media = /\/(assets|logo)$/.test(url)
+      const media = /\/(assets|logo|photo-posts)$/.test(url)
         ? "multipart/form-data"
         : "application/json";
       expect(op.requestBody, url).toMatchObject({

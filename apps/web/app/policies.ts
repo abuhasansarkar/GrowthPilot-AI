@@ -49,6 +49,21 @@ export function policies(s: Install): Policies {
       "Posts that were published stay on your website or Page. Delete them there.",
     ],
   ];
+  // Data of people who never had an account here. The business decides about it.
+  const customers: Part[] = [
+    [
+      "People who ask for a quote",
+      "The GrowthPilot quote form stores the name, the phone number or email address, the request and the photo for the business that owns the form. Only the owner of that workspace can read them. Requests that look like spam are erased after 30 days. Contact details of somebody who did not become a customer are erased after 12 months, or earlier when the owner erases them.",
+    ],
+    [
+      "Customers of a business",
+      "The owner of a workspace can keep names, addresses, jobs and who was asked for a review. Emails with news go only to people who agreed, and we store when and how they agreed. Each of these emails and each weekly report has a link that stops them. After a stop we keep the address or a fingerprint of it, so that it gets no more emails.",
+    ],
+    [
+      "Google reviews",
+      "We read the reviews and the numbers of a connected Google profile when the owner opens the page, and do not store them. We keep the answers that the owner sent.",
+    ],
+  ];
   if (!s.live)
     return {
       terms: [
@@ -81,8 +96,9 @@ export function policies(s: Install): Policies {
         ],
         [
           "Website events",
-          "Website events store the time, the consent choice and the matching link, never form answers. With consent, a hashed random visitor ID is kept for about eight days.",
+          "If you connect your own form, we store the time, the consent choice and the matching link, never the answers. With consent, a hashed random visitor ID is kept for about eight days.",
         ],
+        ...customers,
       ],
       disconnect,
       deletion,
@@ -155,8 +171,9 @@ export function policies(s: Install): Policies {
       ],
       [
         "Visitors of your website",
-        "If you connect your forms, we store the time, the consent choice and the matching post, never the form answers. With consent, a hashed random visitor ID is kept for about eight days.",
+        "If you connect your own forms, we store the time, the consent choice and the matching post, never the answers. With consent, a hashed random visitor ID is kept for about eight days.",
       ],
+      ...customers,
       [
         "Who receives data",
         "Our hosting, file storage, email and backup providers process data for us. " +

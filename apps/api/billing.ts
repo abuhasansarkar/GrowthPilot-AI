@@ -460,7 +460,10 @@ export class Billing {
         workspace: await tx.workspace.findUnique({ where: { id } }),
         campaigns: await tx.campaigns.findMany({ where }),
         drafts: await tx.studio_versions.findMany({ where }),
-        reviews: await tx.reviews.findMany({ where }),
+        reviews: await tx.reviews.findMany({
+          where,
+          omit: { reminded_at: true, escalated_at: true },
+        }),
         facts: await tx.brand_facts.findMany({ where }),
         ideas: await tx.ideas.findMany({ where }),
       };

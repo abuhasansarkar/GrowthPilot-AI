@@ -247,6 +247,10 @@ export const en = {
       "No. A post is sent only after its reviewer approves that exact version. Editing it later needs a new approval.",
     ],
     [
+      "What happens when somebody asks for a quote?",
+      'The request from your form arrives in GrowthPilot with a photo and the answer to "How did you find us?". You get an alert, and a reminder while nobody has answered. After the job you ask for a Google review from your own phone. Only you see names and numbers.',
+    ],
+    [
       "Do my clients need an account?",
       "Yes, a free one. They open the client portal from an email invitation and see only the posts assigned to them.",
     ],
@@ -270,7 +274,9 @@ export const en = {
       "Campaign planner and Ideas",
       "Approvals and client portal",
       "Calendar and automation",
-      "Insights and lead tracking",
+      "Quote form with an alert on every request",
+      "Google reviews and emails to past customers",
+      "Insights and where your customers came from",
       "Workspace export",
     ],
     questions: [

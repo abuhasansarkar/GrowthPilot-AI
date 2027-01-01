@@ -5,6 +5,11 @@ import { AdPreviews, EconomicsApi } from "./economics";
 import { ClientReports, ReportsHub } from "./client-reports";
 import { Journeys } from "./journeys";
 import { Sales } from "./sales";
+import { Leads, QuoteForm } from "./leads";
+import { CustomerMail } from "./customer-mail";
+import { GoogleProfile } from "./google-profile";
+import { Reputation } from "./reputation";
+import { PhotoPosts } from "./photo-posts";
 import { Outcomes } from "./outcomes";
 import { Social } from "./social";
 import { Channels, Media } from "./channels";
@@ -28,6 +33,7 @@ import { Connect } from "./connect";
 import { Phone } from "./phone";
 import { Sessions } from "./sessions";
 import { Emails } from "./emails";
+import { StopEmails } from "./stop-emails";
 import { Tools } from "./tools";
 import { pool } from "./identity";
 import {
@@ -140,6 +146,12 @@ class Api {
     ClientPilot,
     Outcomes,
     Sales,
+    Leads,
+    QuoteForm,
+    CustomerMail,
+    GoogleProfile,
+    Reputation,
+    PhotoPosts,
     Journeys,
     Strategy,
     Tasks,
@@ -147,6 +159,7 @@ class Api {
     AdPreviews,
     ClientReports,
     ReportsHub,
+    StopEmails,
     InboxApi,
     InboxHook,
     Insights,

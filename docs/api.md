@@ -360,3 +360,19 @@ Send `html`, `text` or both, each up to 100,000 characters. The whole request ma
 | 500    | `email_failed`     | The mail server failed. `message` names the cause. Repeat only when `retryable` is true, with the same key |
 
 Code on the server calls `sendEmail({ to, subject, html, text })` from packages/providers/mail.ts. It throws an `EmailError` with `code` and `retryable`.
+
+## Quote requests, reviews and customer emails
+
+Owner routes, unless another role is named. Contracts are in packages/contracts: leads.ts, customer-sources.ts, reputation.ts, google-profile.ts, photo-post.ts, report-mail.ts and customer-mail.ts.
+
+- GET and POST /v1/workspaces/:wid/leads read and change quote requests, the form and calls that were added by hand. GET /leads/:id/photo returns one photo. GET /leads/sources takes month and returns where customers came from.
+- GET and POST /v1/workspaces/:wid/reputation hold the review link, the message and who was asked.
+- GET and POST /v1/workspaces/:wid/google read the reviews and details of the connected profile, and send or remove an answer. GET /google/month takes month. The limit is 20 requests a minute for each workspace.
+- GET and POST /v1/workspaces/:wid/photo-posts turn one or two photos into drafts. Editors may use it too.
+- GET and POST /v1/workspaces/:wid/client-reports/weekly hold the weekly email to the client.
+- GET and POST /v1/workspaces/:wid/customer-mail hold the sender, the consents and the letters.
+
+Public routes.
+
+- GET and POST /v1/quote/:key show one form and take a request. A repeated request is stored once.
+- POST /v1/stop-emails takes workspace, kind, id and token from a stop link. It answers the same way when it is pressed again.

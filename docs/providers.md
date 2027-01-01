@@ -42,6 +42,8 @@ No external keyword or competitor service. Topic ideas use indexable page headin
 
 GPT-4.1 mini text estimate USD 0.40 input / 1.60 output per million tokens before caching discounts. One schema retry, output capped at 400 tokens per call, 15-second timeout per request. Five uncached extraction attempts per workspace per UTC day including failed attempts. Redis caches parsed results for one hour. store=false. Local rule parsing costs zero. Live compatibility, provider billing and model quality remain unverified.
 
+**Reviewed 2027-01-01:** OpenAI [shuts down](https://developers.openai.com/api/docs/deprecations) `gpt-4.1-mini` and `gpt-4.1-mini-2025-04-14` on 2027-01-14 and recommends [`gpt-6-luna`](https://developers.openai.com/api/docs/models/gpt-6-luna). The code now uses it, with `reasoning.effort` set to none. Model and [price](https://developers.openai.com/api/docs/pricing) (USD 0.10 input and 0.50 output per million tokens) are in one file, `packages/providers/model.ts`. Structured Outputs are supported. The switches stay off and no paid call was made, so rate the drafts before MARKETING_AI_LIVE or PLANNER_LIVE is turned on.
+
 ## P05
 
 Local templates and Sharp 0.35.6 only. No generative provider, paid translation or external storage. English and Spanish templates cover the generated guidance. Arbitrary manual edits are not machine translated. Other service names retain their approved wording. WordPress, Facebook and Instagram previews use internal editorial caps of 12000, 2000 and 2200 characters including CTA. They are draft previews without account validation. Live links are checked against the latest scan, never fetched on every edit.
@@ -404,3 +406,26 @@ Read on 2026-12-31. Decision: [0045](adr/0045-picture-storage.md). No account of
 | Backup copies | rclone 1.59 or newer with the provider Cloudflare                                                                                                                                                                                                                                                                 |
 
 Each upload is one write, and each display of a picture is one read for the photo and one for the logo. The hourly backup lists both buckets, and each list of 1,000 pictures counts as a write.
+
+## Google reviews and profile numbers
+
+Read on 2027-01-01. Decision: [0049](adr/0049-google-reviews.md). All calls are in `packages/providers/business-profile.ts` and use the connected Google Business channel. No call to a real profile was made yet.
+
+| Topic         | What Google says                                                                                                                                                                         |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reading       | [accounts.locations.reviews](https://developers.google.com/my-business/reference/rest/v4/accounts.locations.reviews), version 4.9, up to 50 reviews a page. Only for a verified location |
+| Answering     | PUT and DELETE of [reply](https://developers.google.com/my-business/reference/rest/v4/accounts.locations.reviews/updateReply), up to 4096 bytes. One answer for each review              |
+| Profile       | [locations.get](https://developers.google.com/my-business/reference/businessinformation/rest/v1/locations/get) needs a readMask                                                          |
+| Numbers       | [Business Profile Performance API](https://developers.google.com/my-business/reference/performance/rest), one value a day. The last days arrive later                                    |
+| Access        | The scope business.manage and Google's Basic API Access, the same application as for posts                                                                                               |
+| What may come | A Business Profile Reviews API exists as an alpha version. No end is announced for version 4.9                                                                                           |
+| Asking rules  | [No reward, no pressure and no choice of happy customers only](https://support.google.com/contributionpolicy/answer/7400114)                                                             |
+
+## Emails to customers in the US
+
+Read on 2027-01-01: the [CAN-SPAM guide](https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business) of the FTC. Decision: [0051](adr/0051-customer-emails.md).
+
+- A street address, a registered PO box or a registered private mailbox has to be in every email. So has a clear word that the email is advertising.
+- The way to stop has to work for at least 30 days, on one page, without a fee and without more data than the email address. The stop counts within 10 business days. Ours counts at once and the link does not expire.
+- The page names up to USD 53,088 for each email that breaks the rules. That amount was written in 2024 and may be higher now.
+- Not read: the laws of other countries. Canada, the UK and the EU have stricter rules.

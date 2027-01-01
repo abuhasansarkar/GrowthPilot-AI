@@ -120,6 +120,7 @@ const book: Book = {
       revision: 1,
       name: "Example",
       email: null,
+      phone: null,
       decision: "",
       blocked: false,
       erased: false,

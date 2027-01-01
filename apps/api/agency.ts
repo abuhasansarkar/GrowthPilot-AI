@@ -48,7 +48,9 @@ import {
 import { pending, wall, type Status } from "../../packages/contracts/calendar";
 import { day, type Snapshot } from "../../packages/contracts/planner";
 import { html, unresolved, type Review } from "../../packages/contracts/review";
+import { rulesProblem } from "../../packages/contracts/waiting";
 import { deliverable, planned, where } from "../../packages/db/schedule";
+import { readRules } from "../../packages/db/waiting";
 type Tx = Prisma.TransactionClient;
 const paragraphs = (r: Review) =>
   r.snapshot.item.blocks.content.flatMap((p) =>
@@ -360,6 +362,7 @@ export class Agency {
         name: workspace.name,
         timezone: workspace.timezone,
         defaultReviewer: settings?.default_reviewer ?? null,
+        waiting: await readRules(tx, workspace_id),
         followups: localFollowups(),
         reviewers: seats.map((s) => ({
           id: s.id,
@@ -471,6 +474,29 @@ export class Agency {
           create: { workspace_id, ...data },
           update: data,
         });
+      } else if (input.action === "waiting") {
+        const { rules } = input,
+          problem = rulesProblem(rules);
+        if (problem) throw new BadRequestException(problem);
+        if (rules.backup) await seat(rules.backup);
+        const data = {
+          remind_days: rules.remind,
+          backup_reviewer: rules.backup,
+          backup_days: rules.handover,
+          updated_at: new Date(),
+        };
+        await tx.workspace_settings.upsert({
+          where: { workspace_id },
+          create: { workspace_id, ...data },
+          update: data,
+        });
+        // Open posts follow the new rules at the next look.
+        if (
+          await tx.reviews.count({
+            where: { workspace_id, state: "in_review" },
+          })
+        )
+          await enqueue(tx, workspace_id, "waiting", "reviews");
       } else if (input.action === "batch") {
         const batch = await tx.batches.create({
           data: { workspace_id, actor: actor.id, name: input.name },

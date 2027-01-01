@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { instants, wall, type Status } from "./calendar";
 import { brand } from "./access";
+import { waitingRules, type WaitingRules } from "./waiting";
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const inside = (time: string, from: string, to: string) =>
   from === to
@@ -188,6 +189,7 @@ export const automation = z.discriminatedUnion("action", [
     action: z.literal("reviewer"),
     reviewer: z.uuid().nullable(),
   }),
+  z.strictObject({ action: z.literal("waiting"), rules: waitingRules }),
 ]);
 export type AutomationCommand = z.infer<typeof automation>;
 export type AutomationData = {
@@ -196,6 +198,7 @@ export type AutomationData = {
   timezone: string;
   reviewers: { id: string; email: string; role: string }[];
   defaultReviewer: string | null;
+  waiting: WaitingRules;
   campaigns: { id: string; label: string }[];
   candidates: {
     id: string;
@@ -255,8 +258,14 @@ export type Inbox = {
   nextCursor: string | null;
   preferences: Preferences;
 };
+// Sent right away, even to somebody who reads one email a day.
+export const urgentNotices = ["lead", "lead_waiting"];
 export const noticeText: Record<string, string> = {
   review_requested: "Review requested",
+  review_waiting: "Still waiting for your decision",
+  review_handed: "You decide now",
+  review_moved: "Given to your second approver",
+  review_stuck: "No decision yet from the reviewer",
   changes_requested: "Changes requested",
   approved: "Approved",
   rejected: "Rejected",
@@ -273,6 +282,10 @@ export const noticeText: Record<string, string> = {
   briefing: "Weekly marketing brief",
   task: "Task for you",
   client_report: "Client report",
+  lead: "New quote request",
+  lead_waiting: "A quote request is still waiting",
+  ask: "Job finished? Ask for a review",
+  google_review: "New review on Google",
 };
 export type PortalItem = {
   id: string;

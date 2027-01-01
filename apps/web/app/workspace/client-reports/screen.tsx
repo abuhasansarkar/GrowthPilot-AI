@@ -10,6 +10,7 @@ import {
 } from "../../../../../packages/contracts/office";
 import { day } from "../../../../../packages/contracts/planner";
 import { ReportView } from "../../report-view";
+import { Weekly } from "./weekly";
 import { useWhen } from "../shell";
 import { Empty, Loading, PageHead, Pill, readable } from "../ui";
 import {
@@ -117,6 +118,7 @@ function Workspace({ wid }: { wid: string }) {
             </div>
           </form>
           <Brand key={"b" + version} {...panel} />
+          <Weekly wid={wid} />
         </div>
       )}
       {panel && !panel.data.reports.length && (

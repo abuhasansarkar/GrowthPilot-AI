@@ -273,3 +273,24 @@ First test with a Stripe test key, after part খ of [the owner list](OWNER-CHEC
 By hand: open the home page, press Approve and watch the plane leave. Press "Ask for changes" on the next post. Scroll slowly through the four steps and change a word in the second one. Then repeat on a phone.
 
 New pictures of the first scene: open the page with "reduce motion", take a picture of the harbor without text at 1600 × 1000 and at 430 × 932, and save them as `harbor-wide.webp` and `harbor-tall.webp` in `apps/web/public`.
+
+## Quote requests, reviews and customer emails
+
+| Part                  | Unit                                        | With a database              | Browser                      |
+| --------------------- | ------------------------------------------- | ---------------------------- | ---------------------------- |
+| Quote form and alerts | tests/leads.test.ts                         | tests/quotes.test.ts         | tests/quotes.spec.ts         |
+| Monthly sources       | tests/customer-sources.test.ts              | tests/sources.test.ts        | tests/quotes.spec.ts         |
+| Review requests       | tests/reputation.test.ts                    | tests/quotes.test.ts         | tests/quotes.spec.ts         |
+| Photo to post         | tests/photo-post.test.ts                    | tests/photos.test.ts         | tests/photos.spec.ts         |
+| Agency                | tests/waiting.test.ts                       | tests/care.test.ts           | tests/care.spec.ts           |
+| Google profile        | tests/google-profile.test.ts, crawl.test.ts | tests/google-reviews.test.ts | tests/google-profile.spec.ts |
+| Customer emails       | tests/customer-mail.test.ts                 | tests/news.test.ts           | tests/customer-mail.spec.ts  |
+
+By hand, with the demo data and the local test inbox:
+
+1. Open Quote requests, turn the form on and open its link in a private window. Send a request with a photo. Expect an alert and the request in the list.
+2. Answer it, mark it as won with a value, then open Insights > Where customers came from.
+3. Open Google reviews, save the link of a profile and ask the customer. Connect Google Business under Channels, then answer a sample review.
+4. Open Photo to post, add two photos and choose two channels. Expect two drafts in Content Studio.
+5. Under Automation, set the reminder and the second person. Under Client reports, add an address for the weekly email and press the stop link in the test inbox.
+6. Open Customer emails, save the sender, mark one person, send a test and then the letter. Press "Stop these emails" in the test inbox and expect that person under "Stopped your emails".

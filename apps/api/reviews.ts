@@ -51,6 +51,8 @@ import {
   channelSend,
   type ChannelIdentity,
 } from "../../packages/contracts/channels";
+import { handOver } from "../../packages/contracts/waiting";
+import { giveReview } from "../../packages/db/waiting";
 import { withNotice } from "./channels";
 import { channels } from "../../packages/providers/channels";
 import {
@@ -273,6 +275,8 @@ export class Reviews {
         rows: (
           await tx.reviews.findMany({
             where: { workspace_id: id },
+            // Times of the daily reminder. No screen shows them.
+            omit: { reminded_at: true, escalated_at: true },
             include: { publications: { select: { status: true } } },
             orderBy: { updated_at: "desc" },
           })
@@ -602,6 +606,31 @@ export class Reviews {
         },
         select: { id: true },
       });
+    });
+  }
+  // The owner gives an open post to somebody else, for example during a holiday.
+  @Post("reviewer")
+  @Creates(reply.changed)
+  @JsonBody(handOver)
+  async assign(
+    @Req() req: Request,
+    @Param("wid") id: string,
+    @Body() raw: unknown,
+  ) {
+    const actor = await principal(req),
+      input = parse(handOver, raw);
+    return scoped(actor, id, async (tx) => {
+      if ((await member(tx, actor, id)).role !== "owner")
+        throw new ForbiddenException();
+      const r = await getRow(tx, id, input.id);
+      if (r.version !== input.version || r.state !== "in_review")
+        throw new ConflictException(
+          "Review changed or closed. Refresh the queue.",
+        );
+      if (!(await giveReview(tx, r.id, input.reviewer)))
+        throw new BadRequestException("Select another current reviewer.");
+      await audit(tx, actor, id, "review_handed_over", r.id);
+      return { ok: true };
     });
   }
   @Post("facebook/verify")

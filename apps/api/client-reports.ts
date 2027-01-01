@@ -22,15 +22,23 @@ import {
 } from "@nestjs/swagger";
 import type { Prisma } from "@prisma/client";
 import type { Request } from "express";
-import { createHash, randomBytes } from "node:crypto";
 import { origin, principal, visitor, type Actor } from "./identity";
 import { audit, member, mfaNeeded, owned, parse, scoped } from "./workspaces";
-import { inputSchema, JsonBody } from "./api-body";
+import { Creates, inputSchema, JsonBody, Returns } from "./api-body";
 import { throttle } from "./limits";
 import { ownerAccess } from "../../packages/contracts/owner-security";
 import { transaction } from "../../packages/db";
 import { asOwner, MissingOwner } from "../../packages/db/delivery";
 import { compose, portfolioRow } from "../../packages/db/client-reports";
+import {
+  linkDigest,
+  readPlan,
+  runAt,
+  savePlan,
+  shareReport,
+  StoppedPerson,
+} from "../../packages/db/report-mail";
+import { mailCommand, mailDesk } from "../../packages/contracts/report-mail";
 import { localDay } from "../../packages/db/strategy";
 import { normalizeLogo } from "../../packages/providers/graphics";
 import {
@@ -49,8 +57,6 @@ import {
   type ReportDesk,
 } from "../../packages/contracts/office";
 type Tx = Prisma.TransactionClient;
-const digest = (token: string) =>
-  createHash("sha256").update(token).digest("hex");
 const picture = (logo: Uint8Array | null) =>
   logo && "data:image/png;base64," + Buffer.from(logo).toString("base64");
 const stale = () =>
@@ -206,23 +212,9 @@ export class ClientReports {
       });
       if (live >= 10)
         throw new ConflictException("Revoke one of the 10 open links first.");
-      const token = randomBytes(32).toString("hex"),
-        now = new Date();
-      await tx.report_shares.create({
-        data: {
-          workspace_id,
-          report: report.id,
-          digest: digest(token),
-          created_at: now,
-          expires_at: new Date(now.getTime() + input.days * 86400000),
-        },
-      });
-      // The secret sits after the hash, so it never reaches a server log or a referrer.
       return (
-        origin +
-        "/shared-report#" +
-        new URLSearchParams({ workspace: workspace_id, id: report.id, token })
-      );
+        await shareReport(tx, workspace_id, report.id, input.days, origin)
+      ).url;
     }
     const from = input.action === "publish" ? "draft" : "published";
     const { count } = await tx.client_reports.updateMany({
@@ -272,6 +264,62 @@ export class ClientReports {
       if (!count) throw stale();
       await audit(tx, actor, workspace_id, "report_revoke");
       return read(tx, workspace_id, true);
+    });
+  }
+  @Get("weekly")
+  @Returns(mailDesk)
+  @Header("Cache-Control", "private, no-store")
+  weekly(@Req() req: Request, @Param("wid") workspace_id: string) {
+    return owned(req, workspace_id, (tx) => readPlan(tx, workspace_id));
+  }
+  @Post("weekly")
+  @Creates(mailDesk)
+  @JsonBody(mailCommand)
+  @Header("Cache-Control", "private, no-store")
+  plan(
+    @Req() req: Request,
+    @Param("wid") workspace_id: string,
+    @Body() raw: unknown,
+  ) {
+    return owned(req, workspace_id, async (tx, actor) => {
+      const input = parse(mailCommand, raw);
+      const { plan, last } = await readPlan(tx, workspace_id);
+      const revision =
+        input.action === "save" ? input.plan.revision : input.revision;
+      if (plan.revision !== revision)
+        throw new ConflictException("Reload to see the latest schedule.");
+      if (input.action === "save") {
+        if (input.plan.active && !input.plan.people.length)
+          throw new BadRequestException("Add an email address first.");
+        const { timezone } = await tx.workspace.findUniqueOrThrow({
+          where: { id: workspace_id },
+          select: { timezone: true },
+        });
+        await savePlan(tx, workspace_id, actor.id, timezone, input.plan).catch(
+          (e: unknown) => {
+            if (!(e instanceof StoppedPerson)) throw e;
+            throw new ConflictException(
+              e.message +
+                " stopped these emails, so this address cannot be added again.",
+            );
+          },
+        );
+      } else {
+        if (!plan.active)
+          throw new ConflictException("Turn the weekly report on first.");
+        if (last && Date.now() - Date.parse(last) < 86400000)
+          throw new ConflictException(
+            "A report went out in the last 24 hours. Wait a day.",
+          );
+        const next_at = new Date();
+        await tx.client_report_plans.update({
+          where: { workspace_id },
+          data: { next_at, issue: null },
+        });
+        await runAt(tx, workspace_id, next_at);
+      }
+      await audit(tx, actor, workspace_id, "report_mail_" + input.action);
+      return readPlan(tx, workspace_id);
     });
   }
   @Post("logo")
@@ -361,7 +409,7 @@ export class ReportsHub {
         where: {
           workspace_id: workspace,
           report: id,
-          digest: digest(token),
+          digest: linkDigest(token),
           revoked_at: null,
           expires_at: { gt: new Date() },
           item: { state: "published" },

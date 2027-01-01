@@ -13,6 +13,8 @@ const mailKeys = [
   "SMTP_PASS",
   "SMTP_FROM",
   "SMTP_LIVE",
+  "CUSTOMER_MAIL_LIVE",
+  "CUSTOMER_MAIL_HOURLY",
   "MAIL_FROM",
 ];
 // Only the API and the worker reach the picture storage.

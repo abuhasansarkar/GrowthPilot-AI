@@ -17,6 +17,7 @@ import {
   BookOpenCheck,
   Eye,
   ChartColumn,
+  MessageSquareQuote,
   Plug,
 } from "lucide-react";
 import { Button } from "../../../../packages/ui/components/button";
@@ -557,57 +558,68 @@ function Overview({
           ["uncertain", "conflict"].includes(r.delivery?.status ?? ""),
         )
       : undefined;
+  const asking = overview?.waiting ?? 0;
   const task = !data
     ? undefined
-    : unresolvedDelivery
+    : asking
       ? {
-          title: "Check a previous delivery",
-          text: unresolvedDelivery.snapshot.item.title,
-          href: desk + "?item=" + unresolvedDelivery.id,
-          go: "Inspect delivery",
+          title:
+            asking === 1
+              ? "Answer a quote request"
+              : "Answer " + asking + " quote requests",
+          text: "Call while they are still looking for somebody.",
+          href: url("leads"),
+          go: "Open quote requests",
         }
-      : mine[0]
+      : unresolvedDelivery
         ? {
-            title: "Decide on " + mine[0].snapshot.item.title,
-            text: "The team is waiting for you to approve it or ask for changes.",
-            href: desk + "?item=" + mine[0].id,
-            go: "Open the post",
+            title: "Check a previous delivery",
+            text: unresolvedDelivery.snapshot.item.title,
+            href: desk + "?item=" + unresolvedDelivery.id,
+            go: "Inspect delivery",
           }
-        : problems?.[0]
+        : mine[0]
           ? {
-              title: "Check a delivery that needs attention",
-              text: problems[0].title,
-              href: url("calendar") + "?item=" + problems[0].id,
-              go: "Open the delivery",
+              title: "Decide on " + mine[0].snapshot.item.title,
+              text: "The team is waiting for you to approve it or ask for changes.",
+              href: desk + "?item=" + mine[0].id,
+              go: "Open the post",
             }
-          : plans && changes
+          : problems?.[0]
             ? {
-                title: "Rework the posts that came back",
-                text: "A reviewer asked for changes before approving them.",
-                href: url("reviews") + "?status=changes_requested",
-                go: "See the comments",
+                title: "Check a delivery that needs attention",
+                text: problems[0].title,
+                href: url("calendar") + "?item=" + problems[0].id,
+                go: "Open the delivery",
               }
-            : w.role === "owner" && ready.length
+            : plans && changes
               ? {
-                  title: "Give approved posts a time",
-                  text:
-                    ready.length +
-                    (ready.length === 1 ? " post is" : " posts are") +
-                    " approved and not scheduled.",
-                  href: url("calendar"),
-                  go: "Open the calendar",
+                  title: "Rework the posts that came back",
+                  text: "A reviewer asked for changes before approving them.",
+                  href: url("reviews") + "?status=changes_requested",
+                  go: "See the comments",
                 }
-              : plans &&
-                  step < 0 &&
-                  last &&
-                  last < day(wall(Date.now(), w.timezone).slice(0, 10), 7)
+              : w.role === "owner" && ready.length
                 ? {
-                    title: "Plan the next four weeks",
-                    text: "Your latest plan ends on " + when(last) + ".",
-                    href: url("plan"),
-                    go: "Open the planner",
+                    title: "Give approved posts a time",
+                    text:
+                      ready.length +
+                      (ready.length === 1 ? " post is" : " posts are") +
+                      " approved and not scheduled.",
+                    href: url("calendar"),
+                    go: "Open the calendar",
                   }
-                : undefined;
+                : plans &&
+                    step < 0 &&
+                    last &&
+                    last < day(wall(Date.now(), w.timezone).slice(0, 10), 7)
+                  ? {
+                      title: "Plan the next four weeks",
+                      text: "Your latest plan ends on " + when(last) + ".",
+                      href: url("plan"),
+                      go: "Open the planner",
+                    }
+                  : undefined;
   const start = step >= 0 ? steps[step] : undefined;
   const fresh =
     plans && !!start && !rows?.length && !items?.length && !overview?.leads;
@@ -766,13 +778,24 @@ function Overview({
                 </>
               )}
               {overview?.leads != null && (
-                <Link className="tile" prefetch={false} href={url("insights")}>
+                <Link
+                  className="tile"
+                  prefetch={false}
+                  href={url(asking ? "leads" : "insights")}
+                >
                   <span>
-                    <ChartColumn aria-hidden />
+                    {asking ? (
+                      <MessageSquareQuote aria-hidden />
+                    ) : (
+                      <ChartColumn aria-hidden />
+                    )}
                     Leads
                   </span>
                   <b>{overview.leads}</b>
-                  <small>Forms sent in the last 7 days</small>
+                  <small>
+                    Forms sent in the last 7 days
+                    {asking ? ", " + asking + " waiting for you" : ""}
+                  </small>
                 </Link>
               )}
             </div>

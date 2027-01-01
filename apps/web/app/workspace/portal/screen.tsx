@@ -31,6 +31,7 @@ const labels: Record<string, string> = {
 };
 const events: Record<string, string> = {
   submitted: "Sent for review",
+  handed_over: "Given to another reviewer",
   comment: "Commented",
   resolve: "Resolved a comment",
   approve: "Approved",

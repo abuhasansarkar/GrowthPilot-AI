@@ -226,3 +226,11 @@ Local PASS on phase/ui-refresh, 2026-12-31. Solo and Agency can be sold by the m
 - The page names no customers, ratings or results, because there are none yet. Sample content is marked.
 - After a local backup the preview on port 3100 runs this build. The 11 landing page tests passed there.
 - **Open:** a look on a real phone, and the owner's acceptance. Nothing was published.
+
+## Customers, not only posts
+
+**Local PASS** on phase/ui-refresh, 2027-01-01. The owner authorized all parts of the [customer needs plan](CUSTOMER-NEEDS-PLAN.md). Quote requests with alerts, the monthly page about sources, review requests, answers to Google reviews, photo to post, reminders for waiting approvals, weekly client emails and emails to past customers are built. [Evidence](evidence/Customer-Needs/README.md). Migrations 0041 to 0045, new settings `CUSTOMER_MAIL_LIVE` and `CUSTOMER_MAIL_HOURLY`.
+
+- 428 unit, 253 integration and 89 browser tests. Migration, restore, scale and load checks passed. The upgrade was rehearsed on a copy of the preview database.
+- The preview on port 3100 still runs the build before this work, and its database is unchanged. Nothing was published.
+- **Live gate BLOCKED:** real emails need SMTP on a server, and customer emails also need `CUSTOMER_MAIL_LIVE=true`. Reviews and profile numbers need Google's Basic API Access. The steps are in the [owner list](OWNER-CHECKLIST.md). The privacy text needs legal review. Owner acceptance is open.

@@ -106,11 +106,33 @@ function explain(error: unknown) {
     error,
   );
 }
-async function toServer(message: EmailInput) {
+// Mail programs show their own button for this address.
+const headers = (stop?: string) =>
+  stop
+    ? {
+        "List-Unsubscribe": "<" + stop + ">",
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      }
+    : undefined;
+// A business writes under its own name, but from our address. Mail servers
+// refuse an address of somebody else. Answers go to the business.
+export type Sender = { name: string; reply: string };
+const bare = (from: string) => /<([^<>]+)>\s*$/.exec(from)?.[1] ?? from;
+async function toServer(message: EmailInput, stop?: string, sender?: Sender) {
   const transport = transporter();
   try {
     const { messageId } = await transport.sendMail({
       ...message,
+      ...(sender
+        ? {
+            from: {
+              name: sender.name,
+              address: bare(smtpSettings(process.env)!.from),
+            },
+            replyTo: sender.reply,
+          }
+        : {}),
+      headers: headers(stop),
       disableUrlAccess: true,
       disableFileAccess: true,
     });
@@ -120,18 +142,27 @@ async function toServer(message: EmailInput) {
   }
 }
 // Local development uses the Mailpit inbox instead.
-async function toInbox({ to, subject, html, text }: EmailInput) {
+async function toInbox(
+  { to, subject, html, text }: EmailInput,
+  stop?: string,
+  sender?: Sender,
+) {
   const response = await fetch("http://127.0.0.1:58025/api/v1/send", {
     method: "POST",
     redirect: "error",
     signal: AbortSignal.timeout(5000),
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      From: { Name: "GrowthPilot", Email: "accounts@growthpilot.test" },
+      From: {
+        Name: sender?.name ?? "GrowthPilot",
+        Email: "accounts@growthpilot.test",
+      },
+      ...(sender ? { ReplyTo: [{ Email: sender.reply }] } : {}),
       To: [{ Email: to }],
       Subject: subject,
       HTML: html,
       Text: text,
+      Headers: headers(stop),
     }),
   });
   if (!response.ok) throw Error("Local inbox unavailable");
@@ -144,7 +175,27 @@ const reserved =
 export const staysLocal = (to: string) =>
   process.env.APP_ENV === "local" &&
   (process.env.SMTP_LIVE !== "true" || reserved.test(to));
-export async function sendEmail(input: EmailInput): Promise<EmailReceipt> {
+// Emails to customers of our customers have a switch of their own, because many
+// of them leave from our address at once. Local work never needs it.
+export const newsMode = () =>
+  process.env.CUSTOMER_MAIL_LIVE === "true"
+    ? "live"
+    : process.env.APP_ENV === "local"
+      ? "local"
+      : "off";
+// How many of them may leave in one hour. Sign-in emails use the same account, and
+// a mail service that is asked for too much refuses them too.
+export function newsHourly() {
+  if (newsMode() !== "live") return null;
+  const n = Number(process.env.CUSTOMER_MAIL_HOURLY || 40);
+  return Number.isInteger(n) && n > 0 ? n : 40;
+}
+// The second value is the address that ends a series of emails with one POST.
+export async function sendEmail(
+  input: EmailInput,
+  stop?: string,
+  sender?: Sender,
+): Promise<EmailReceipt> {
   const message = emailInput.safeParse(input);
   if (!message.success)
     throw new EmailError(
@@ -152,8 +203,8 @@ export async function sendEmail(input: EmailInput): Promise<EmailReceipt> {
       "An email needs one address, a subject in one line, and html or text",
     );
   return staysLocal(message.data.to)
-    ? toInbox(message.data)
-    : toServer(message.data);
+    ? toInbox(message.data, stop, sender)
+    : toServer(message.data, stop, sender);
 }
 // Plain text from our own code. A business name in the subject can hold a break.
 export async function sendMail(to: string, subject: string, text: string) {

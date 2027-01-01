@@ -168,7 +168,7 @@ export function fixtureReader(challenge: string, repaired = false): Reader {
             : "Harbor Wash";
     const extra =
       path === "/"
-        ? '<a href="/rates">Rates</a><img src="/wash.jpg"><img alt="" src="/line.png">'
+        ? '<script type="application/ld+json">{"@context":"https://schema.org","@type":"HomeAndConstructionBusiness","name":"Harbor Wash","areaServed":"Tampa"}</script><a href="/rates">Rates</a><img src="/wash.jpg"><img alt="" src="/line.png">'
         : path === "/driveways"
           ? "<h1>Driveway care</h1>"
           : path === "/quote"
