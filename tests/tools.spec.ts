@@ -256,4 +256,7 @@ test("public pages explain the product without a sign-in", async ({
     .getByRole("link", { name: "Pricing" })
     .click();
   await expect(p).toHaveURL(/pricing$/);
+  await expect(
+    p.getByRole("heading", { name: "Then pick one of two plans" }),
+  ).toBeInViewport();
 });

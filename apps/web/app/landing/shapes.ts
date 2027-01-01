@@ -14,6 +14,7 @@ import {
   TorusGeometry,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { brands, glowFrom } from "../../../../packages/ui/lib/brands";
 
 export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -46,14 +47,15 @@ export const paint = {
   woodB: "#cda673",
   pile: "#7b5d43",
 };
-export const channelPaint: readonly (readonly [string, string, string])[] = [
-  ["WordPress", "#1f6f93", "W"],
-  ["Facebook", "#1763cf", "f"],
-  ["Instagram", "#b92d78", "camera"],
-  ["LinkedIn", "#0a62b8", "in"],
-  ["Google Business", "#2b6d43", "G"],
-  ["Threads", "#1b1b1b", "@"],
-  ["Pinterest", "#b80d23", "P"],
+// The channels in the order of the islands, each with the color of its planes.
+export const channelPaint: readonly (readonly [string, string])[] = [
+  ["WordPress", "#21759b"],
+  ["Facebook", "#0866ff"],
+  ["Instagram", "#d62976"],
+  ["LinkedIn", "#0a66c2"],
+  ["Google Business", "#34a853"],
+  ["Threads", "#1b1b1b"],
+  ["Pinterest", "#e60023"],
 ];
 // x, z, size and turn of each island, in the same order as the channels.
 export const islands = [
@@ -374,9 +376,10 @@ export function coast() {
         z: z + 0.95 * s,
         size: s,
       }),
-      colored(new BoxGeometry(0.1, 2.3, 0.1), paint.pile, {
+      // The pole ends at the lower edge of the sign and never crosses the logo.
+      colored(new BoxGeometry(0.1, 1.85, 0.1), paint.pile, {
         x: x - 0.15 * s,
-        y: 2.1 * s,
+        y: 1.87 * s,
         z: z - 0.35 * s,
         size: s,
       }),
@@ -482,35 +485,42 @@ export function paperBoat() {
     at([...sail(1), ...sail(-1)], paint.mint),
   ]);
 }
-export function sign(color: string, mark: string) {
+// A white board with the real logo of the channel.
+export function sign(name: string) {
+  const brand = brands[name]!,
+    size = 256,
+    logo = brand.form === "disc" ? 196 : 212,
+    edge = (size - logo) / 2;
   const c = document.createElement("canvas");
-  c.width = c.height = 128;
+  c.width = c.height = size;
   const x = c.getContext("2d")!;
   x.fillStyle = "#fffdf6";
   x.beginPath();
-  x.roundRect(0, 0, 128, 128, 30);
+  x.roundRect(0, 0, size, size, 58);
   x.fill();
-  x.fillStyle = color;
-  x.beginPath();
-  x.roundRect(8, 8, 112, 112, 24);
-  x.fill();
-  x.fillStyle = x.strokeStyle = "#ffffff";
-  if (mark === "camera") {
-    x.lineWidth = 9;
+  if (typeof brand.ground === "string") x.fillStyle = brand.ground;
+  else {
+    const at = [edge + logo * glowFrom.x, edge + logo * glowFrom.y] as const,
+      g = x.createRadialGradient(...at, 0, ...at, logo * glowFrom.reach);
+    for (const [stop, color] of brand.ground) g.addColorStop(stop, color);
+    x.fillStyle = g;
+  }
+  // White on the white board needs no ground of its own.
+  if (brand.ground !== "#ffffff") {
     x.beginPath();
-    x.roundRect(32, 32, 64, 64, 18);
-    x.stroke();
-    x.beginPath();
-    x.arc(64, 64, 15, 0, 7);
-    x.stroke();
-  } else {
-    x.font = "800 76px 'Figtree Variable', 'Segoe UI', sans-serif";
-    x.textAlign = "center";
-    x.textBaseline = "middle";
-    x.fillText(mark, 64, 68);
+    x.roundRect(edge, edge, logo, logo, logo * 0.23);
+    x.fill();
+  }
+  const wide = logo * brand.fill;
+  x.translate((size - wide) / 2, (size - wide) / 2);
+  x.scale(wide / 24, wide / 24);
+  for (const [path, color] of brand.parts) {
+    x.fillStyle = color;
+    x.fill(new Path2D(path));
   }
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 4;
   return t;
 }
 export function glow() {

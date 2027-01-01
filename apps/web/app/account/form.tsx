@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Navigation, ArrowRight, Mail, Eye, EyeOff } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff, Mail, Navigation } from "lucide-react";
 import { Button } from "../../../../packages/ui/components/button";
+import { keptBusiness, type Business } from "../business";
 import { request, rememberInvite } from "../request";
 import { OpenApp } from "./open-app";
 const titles = {
@@ -31,6 +32,13 @@ const hints: Record<Mode, string> = {
   totp: "Enter the six-digit code from your authenticator app.",
   backup: "Each recovery code works once.",
 };
+// What somebody who has just pressed "Start free" wants to read once more.
+const offer = [
+  "7 days free, no card needed",
+  "Every tool, in one workspace",
+  "Nothing goes out without your yes",
+  "Afterwards it becomes read-only. Nothing is deleted",
+];
 const buttons = {
   login: "Sign in",
   signup: "Create account",
@@ -62,6 +70,8 @@ export function AccountForm({
   // Kept in memory only, to sign in right after the code.
   const entered = useRef({ email: "", password: "" });
   const [pause, setPause] = useState(0);
+  const [typed, setTyped] = useState<Business | null>(null),
+    [invited, setInvited] = useState(false);
   // The challenge of a phone app that waits for this sign-in.
   const [app, setApp] = useState(""),
     [person, setPerson] = useState("");
@@ -86,8 +96,10 @@ export function AccountForm({
   }
   useEffect(() => {
     setReady(true);
+    setTyped(keptBusiness());
     function handleLink() {
       rememberInvite();
+      setInvited(!!sessionStorage.getItem("invitation"));
       const query = new URLSearchParams(location.search);
       const waiting = /^[\w-]{43}$/.exec(query.get("app") ?? "")?.[0] ?? "";
       setApp(waiting);
@@ -256,6 +268,8 @@ export function AccountForm({
       setBusy(false);
     }
   }
+  // An invited client or colleague joins a team and starts no trial.
+  const joining = mode === "signup" && !invite && !invited;
   const second = mode === "totp" || mode === "backup" || mode === "confirm";
   if (person) return <OpenApp challenge={app} email={person} />;
   if (!ready)
@@ -273,17 +287,44 @@ export function AccountForm({
           </span>
           GrowthPilot
         </Link>
-        <div className="tagline">
-          One team.
-          <br />
-          Distinct brands.
-        </div>
-        <p>Give each client a private workspace and choose who can open it.</p>
+        {joining ? (
+          <>
+            <div className="tagline">Your free week starts here.</div>
+            <ul>
+              {offer.map((text) => (
+                <li key={text}>
+                  <Check size={18} strokeWidth={2.6} aria-hidden />
+                  {text}
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <>
+            <div className="tagline">
+              One team.
+              <br />
+              Distinct brands.
+            </div>
+            <p>
+              Give each client a private workspace and choose who can open it.
+            </p>
+          </>
+        )}
       </div>
       <div className="auth-form">
         <div>
           <h1>{titles[mode]}</h1>
           <p className="lead mt-1">{hints[mode]}</p>
+          {joining && (
+            <p className="hint mt-2">
+              {typed
+                ? "We keep “" +
+                  [typed.service, typed.city].filter(Boolean).join(", ") +
+                  "” for the next step."
+                : offer[0] + "."}
+            </p>
+          )}
         </div>
         {message && (
           <p role="status" className="banner mb-0!">

@@ -825,29 +825,28 @@
   flex: none;
   width: 26px;
   height: 26px;
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 1;
-  color: #fff;
-  border-radius: 8px;
 }
-/* Drawn by CSS so the letter never becomes part of a label. */
-.channel-icon[data-mark]::before {
-  content: attr(data-mark);
+.channel-icon[data-form="disc"] {
+  border-radius: 50%;
+}
+.channel-icon[data-form="tile"] {
+  border-radius: 23%;
+}
+.channel-icon[data-form="other"] {
+  color: #fff;
+  background: #46555a;
+  border-radius: 23%;
+}
+.channel-icon[data-form="other"] svg {
+  width: 62%;
 }
 .channel-icon svg {
-  width: 15px;
-  height: 15px;
+  display: block;
+  height: auto;
 }
 .channel-icon.small {
   width: 18px;
   height: 18px;
-  font-size: 10px;
-  border-radius: 5px;
-}
-.channel-icon.small svg {
-  width: 11px;
-  height: 11px;
 }
 .item {
   display: flex;
@@ -1686,6 +1685,22 @@ a.tile:hover {
   line-height: 1.06;
   letter-spacing: -0.04em;
 }
+.auth-side ul {
+  display: grid;
+  gap: 11px;
+  margin-bottom: 38svh;
+  font-size: 17px;
+  color: #cde7dc;
+}
+.auth-side li {
+  display: flex;
+  gap: 10px;
+}
+.auth-side li svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--accent);
+}
 .auth-side p {
   max-width: 38ch;
   margin-bottom: 42svh;
@@ -1738,7 +1753,7 @@ a.tile:hover {
     padding: 16px 20px;
     background-size: auto 220%;
   }
-  .auth-side :is(.tagline, p) {
+  .auth-side :is(.tagline, p, ul) {
     display: none;
   }
   .auth-form {

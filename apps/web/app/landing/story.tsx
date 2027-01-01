@@ -9,9 +9,11 @@ import {
   PencilLine,
   Play,
 } from "lucide-react";
+import { sayBusiness, type Business } from "../business";
 import { en } from "../en";
 import type { Install } from "../install";
 import { Start } from "../start";
+import { channels } from "../../../../packages/contracts/planner";
 import { ChannelIcon } from "../workspace/ui";
 import type { World } from "./world";
 import css from "./landing.module.css";
@@ -23,10 +25,14 @@ export function Story({
   site,
   title,
   intro,
+  business,
+  change,
 }: {
   site: Install;
   title: string;
   intro: string;
+  business: Business;
+  change: (next: Business) => void;
 }) {
   const root = useRef<HTMLElement>(null),
     canvas = useRef<HTMLCanvasElement>(null),
@@ -78,11 +84,7 @@ export function Story({
     const load = async () => {
       if (saves || !document.createElement("canvas").getContext("webgl2"))
         return;
-      const [{ createWorld }] = await Promise.all([
-        import("./world"),
-        // The signs on the islands are drawn with this font.
-        document.fonts.load("800 76px 'Figtree Variable'").catch(() => []),
-      ]);
+      const { createWorld } = await import("./world");
       if (gone) return;
       try {
         world.current = createWorld(picture, {
@@ -141,16 +143,26 @@ export function Story({
             <div className={css.actions}>
               <Start site={site} className={css.go!} />
               <a className={css.quiet} href="#how">
-                {t.see}
+                {t.plan.title}
               </a>
             </div>
-            <p className={css.note}>{t.trial}</p>
+            <div className={css.note}>
+              <p>{t.trial}</p>
+              <ul className={css.logos} aria-label={t.logos}>
+                {channels.map((name) => (
+                  <li key={name}>
+                    <ChannelIcon name={name} />
+                    <span className="sr-only">{name}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
-          <Sample world={world} />
+          <Sample world={world} site={site} />
         </div>
         <div id="how" className={css.steps}>
           <Step number={1} {...t.plan}>
-            <Plan />
+            <Plan site={site} business={business} change={change} />
           </Step>
           <Step number={2} {...t.approve}>
             <Approve world={world} />
@@ -208,7 +220,7 @@ function Status({
     </span>
   );
 }
-function Sample({ world }: { world: Scene }) {
+function Sample({ world, site }: { world: Scene; site: Install }) {
   const s = t.sample;
   const [at, setAt] = useState(0),
     [edits, setEdits] = useState(0),
@@ -297,48 +309,68 @@ function Sample({ world }: { world: Scene }) {
       <p className={css.result} role="status">
         {note || s.hint}
       </p>
+      {sent && last && (
+        <p className={css.turn}>
+          {s.turn} <Start site={site} className={css.go!} />
+        </p>
+      )}
     </section>
   );
 }
-function Plan() {
-  const p = t.plan;
+// The plan follows every letter that the visitor types.
+function Plan({
+  site,
+  business,
+  change,
+}: {
+  site: Install;
+  business: Business;
+  change: (next: Business) => void;
+}) {
+  const p = t.plan,
+    shown = business.service.trim()
+      ? business
+      : { ...p.example, ...(business.city.trim() && { city: business.city }) };
   return (
     <>
-      <blockquote className={css.brief}>
-        <span>{p.label}</span>
-        {p.brief}
-      </blockquote>
+      <div className={css.try}>
+        {(["service", "city"] as const).map((field) => (
+          <label key={field}>
+            {p[field]}
+            <input
+              value={business[field]}
+              maxLength={field === "service" ? 60 : 40}
+              autoComplete={field === "city" ? "address-level2" : "off"}
+              placeholder={p.example[field]}
+              onChange={(e) => change({ ...business, [field]: e.target.value })}
+            />
+          </label>
+        ))}
+      </div>
       <table className={css.weeks}>
         <caption className="sr-only">{p.result}</caption>
-        <thead>
-          <tr>
-            <td />
-            {p.days.map((day) => (
-              <th scope="col" key={day}>
-                {day}
-              </th>
-            ))}
-          </tr>
-        </thead>
         <tbody>
-          {p.weeks.map((week, i) => (
-            <tr key={i}>
-              <th scope="row">
-                {p.week} {i + 1}
-              </th>
-              {week.map(([channel, name]) => (
-                <td key={name}>
-                  <span>
-                    <ChannelIcon name={channel!} small />
-                    <span className="sr-only">{channel}: </span>
-                    {name}
-                  </span>
+          {p.weeks.flatMap((week, i) =>
+            week.map(([channel, name], j) => (
+              <tr key={i + "-" + j}>
+                {j === 0 && (
+                  <th scope="rowgroup" rowSpan={2}>
+                    {p.week} {i + 1}
+                  </th>
+                )}
+                <td>
+                  <ChannelIcon name={channel!} small />
+                  <span className="sr-only">{channel}: </span>
+                  {sayBusiness(name!, shown)}
                 </td>
-              ))}
-            </tr>
-          ))}
+                <td>{p.days[j]}</td>
+              </tr>
+            )),
+          )}
         </tbody>
       </table>
+      <p className={css.hint}>{p.note}</p>
+      <Start site={site} className={css.solid!} />
     </>
   );
 }

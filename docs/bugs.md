@@ -311,3 +311,13 @@ A new customer was played from the trial to the payment, the failed card, the en
 - Sales counted "0 paid opportunitys", and the monthly figures showed "-$0.00".
 - The planner showed raw JSON under "Source and checks before launch".
 - The workflow builder wrote "between 09:00 and 18:00" and the calendar "10:00", where the rest of the product uses 9:00 AM. Covered in tests/screens.test.ts.
+
+## Home page, 2027-01-01
+
+Found while the page was rebuilt for [decision 0054](adr/0054-landing-funnel.md).
+
+- Channels showed a letter on a colored square instead of their logo, also inside the app. Covered in tests/home.test.ts and tests/landing.spec.ts.
+- In the 3D scene the pole of a sign stood in front of the logo.
+- The dark ground behind the headline ended with a hard edge while scrolling, and on phones of 320 px it ended above the last lines of text.
+- The functions for winning customers stood in a single question at the end of the page.
+- While the slider for the value of a job was built, its label named the result instead of the slider. Found by the new test before it was released.

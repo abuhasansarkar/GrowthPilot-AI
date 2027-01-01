@@ -32,6 +32,7 @@ import type { Allowance } from "../../../../packages/contracts/billing";
 import type { Hub } from "../../../../packages/contracts/hub";
 import { day, type Library } from "../../../../packages/contracts/planner";
 import type { QueueData } from "../../../../packages/contracts/review";
+import { forgetBusiness, keptBusiness } from "../business";
 import { request } from "../request";
 import { Flight } from "./flight";
 import { Agenda } from "./agenda";
@@ -49,6 +50,12 @@ export function Home() {
     [pending, setPending] = useState(""),
     [info, setInfo] = useState("");
   useEffect(() => setPending(sessionStorage.getItem("invitation") || ""), []);
+  // Somebody who planned a month on the home page goes straight to the form.
+  const first = !busy && !error && !list.length && !user.mfaReminder;
+  useEffect(() => {
+    if (first && !sessionStorage.getItem("invitation") && keptBusiness())
+      setCreating(true);
+  }, [first]);
   useEffect(() => {
     setCreating(false);
     dirty(false);
@@ -260,9 +267,10 @@ function Create({
       });
     return () => ctrl.abort();
   }, []);
+  const [kept] = useState(keptBusiness);
   const [name, setName] = useState(""),
-    [city, setCity] = useState(""),
-    [service, setService] = useState(""),
+    [city, setCity] = useState(kept?.city ?? ""),
+    [service, setService] = useState(kept?.service ?? ""),
     [zone, setZone] = useState(
       () => Intl.DateTimeFormat().resolvedOptions().timeZone,
     ),
@@ -345,6 +353,7 @@ function Create({
               timezone: zone.trim(),
             });
             dirty(false);
+            forgetBusiness();
             close();
             await refresh(result.id);
             if (rule?.next === "plan")

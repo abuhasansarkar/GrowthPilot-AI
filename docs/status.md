@@ -257,5 +257,12 @@ Local PASS on phase/ui-refresh, 2026-12-31. Solo and Agency can be sold by the m
 **Local PASS** on phase/ui-refresh, 2027-01-01. The owner decided: an account uses the 7-day trial once, with one workspace, and can have more workspaces with a subscription. Each further workspace needs its own plan. [Decision](adr/0053-one-trial.md), [evidence](evidence/One-Trial/README.md). Migration 0047, no new package and no new setting.
 
 - 438 unit, 259 integration and 90 browser tests. Migration, restore and scale checks passed.
-- The preview on port 3100 still runs the build before the look and wording check. Migrations 0046 and 0047 are not applied there. They need the owner's word, because real accounts on it would then get the emails about the end of their trial.
+- The owner asked for it on the preview. After a rehearsal on a copy and a local backup, migrations 0046 and 0047 were applied to the `growthpilot` QA database. The rows of 96 tables were the same before and after. New are one plan job for each of 875 running plans and 744 owners who count as having had the trial. The preview on port 3100 runs commit c85f501 after 17 seconds of downtime. Its demo business has the new demo data, and 73 pages opened there in three roles without an error. No plan ended within two days, so the change sent no email about a plan.
 - **Open:** owner acceptance. Nothing was deployed.
+
+## The home page leads to the free week
+
+**Local PASS** on phase/ui-refresh, 2027-01-01. The owner asked for real channel icons, the newest features and a page that turns visitors into customers. [Decision](adr/0054-landing-funnel.md), [evidence](evidence/Landing-Funnel/README.md). No migration, no new package and no new setting.
+
+- 444 unit, 259 integration and 97 browser tests. 73 pages opened in three roles without an error.
+- **Open:** owner acceptance, real customer quotes or results, a decision about counting visits, and a look at the brand rules before a public launch. Nothing was deployed.

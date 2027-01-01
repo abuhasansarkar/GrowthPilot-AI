@@ -18,6 +18,11 @@ export function install() {
         .filter((n) => env[channelFlags[n]] === "true")
         .map((n) => networks[n].channel as string),
     ],
+    // Emails to past customers. The local preview shows them with its test inbox.
+    letters:
+      !env.APP_ENV ||
+      env.APP_ENV === "local" ||
+      env.CUSTOMER_MAIL_LIVE === "true",
     checkout: env.BILLING_LIVE === "true",
     // The payment service by name.
     partner: partners[serviceOf(env)] as string,

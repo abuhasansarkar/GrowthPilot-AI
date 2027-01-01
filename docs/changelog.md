@@ -337,3 +337,13 @@ The owner authorized the whole [plan](CUSTOMER-NEEDS-PLAN.md) on 2027-01-01.
 - A workspace without a trial shows "No plan yet" and is read-only until its owner chooses a plan.
 - Prices, questions and the terms say the same. New question on the home page: "How many workspaces can I have?"
 - Migration 0047 and GET /v1/account/allowance. Accounts that own a workspace count as having had the trial. No new package and no new setting.
+
+## The home page leads to the free week, 2027-01-01
+
+- Real logos of the seven channels and five website systems, on the home page, in the 3D scene and in the whole app.
+- The first step plans a month of post titles for the business that a visitor types. After sign-up the same words fill in the form of the first workspace.
+- New part "Somebody asks for a quote. Now it counts.": request, alert, won job, Google review and the next order.
+- Eight new pictures of the product, for an own business and for clients. A list of every tool, clear prices, a slider for the value of one job and what happens after the 7 days.
+- "Start free for 7 days" is the same button everywhere. The sign-up page repeats what is free. A shared link shows a picture of the harbor.
+- System status and the demo workspace moved from the home page to the Status page.
+- No migration, no new package and no new setting. Decision [0054](adr/0054-landing-funnel.md), [evidence](evidence/Landing-Funnel/README.md).

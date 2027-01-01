@@ -431,3 +431,18 @@ Read on 2027-01-01: the [CAN-SPAM guide](https://www.ftc.gov/business-guidance/r
 - The way to stop has to work for at least 30 days, on one page, without a fee and without more data than the email address. The stop counts within 10 business days. Ours counts at once and the link does not expire.
 - The page names up to USD 53,088 for each email that breaks the rules. That amount was written in 2024 and may be higher now.
 - Not read: the laws of other countries. Canada, the UK and the EU have stricter rules.
+
+## Logos of channels and website systems
+
+Added on 2027-01-01. Decision: [0054](adr/0054-landing-funnel.md). The shapes are in `packages/ui/lib/brands.ts`. They come from [simple-icons](https://github.com/simple-icons/simple-icons) 16.42, which gives its files away under CC0. That version has no LinkedIn logo any more, so this one comes from 13.21. Google is drawn in its four colors.
+
+CC0 covers the drawing, not the trademark. We use each logo only to name the channel or system, in its own shape and colors, and never as a sign of a partnership. Each company has its own rules and can change them. Read them before a public launch:
+
+| Company         | Rules                                                                                                                                                                                                             |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Meta            | [Facebook](https://www.meta.com/brand/resources/facebook/logo/), [Instagram](https://www.meta.com/brand/resources/instagram/instagram-brand/), [Threads](https://www.meta.com/brand/resources/instagram/threads/) |
+| LinkedIn        | [Brand policies](https://brand.linkedin.com/policies)                                                                                                                                                             |
+| Google          | [Brand resource center](https://partnermarketinghub.withgoogle.com/brands/google/overview/)                                                                                                                       |
+| Pinterest       | [Brand guidelines](https://business.pinterest.com/en/brand-guidelines/)                                                                                                                                           |
+| WordPress       | [Trademark policy](https://wordpressfoundation.org/trademark-policy/)                                                                                                                                             |
+| Website systems | [Shopify](https://www.shopify.com/brand-assets), [Webflow](https://brand-at.webflow.io/), [Ghost](https://docs.ghost.org/logos), [Wix](https://www.wix.com/about/design-assets)                                   |

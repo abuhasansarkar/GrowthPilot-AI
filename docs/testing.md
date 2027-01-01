@@ -271,12 +271,16 @@ Notices about the plan: tests/payments.test.ts moves the end of a trial and expe
 
 ## Landing page
 
-- tests/landing.spec.ts approves the sample posts with the keyboard, changes an approved text, pauses the sample schedule, switches the screens, looks for cut-off parts at five widths, and opens the page with motion, with less motion and without 3D graphics.
-- tests/preview.spec.ts checks the same page for accessibility at 360, 768 and 1440 px. tests/live.spec.ts checks the list of planned work.
+- tests/landing.spec.ts approves the sample posts with the keyboard, changes an approved text, pauses the sample schedule, switches the eight screens, looks for cut-off parts at five widths, and opens the page with motion, with less motion and without 3D graphics.
+- The same file types a business on the page and expects it in the form of the first workspace, moves the slider for the value of a job, compares every logo with the real one, and opens the picture for shared links.
+- tests/home.test.ts checks the sentences made from the typed words, what the tab keeps and forgets, and that each channel has a logo.
+- tests/preview.spec.ts checks the page and the Status page for accessibility at 360, 768 and 1440 px. tests/live.spec.ts checks the list of planned work.
 
-By hand: open the home page, press Approve and watch the plane leave. Press "Ask for changes" on the next post. Scroll slowly through the four steps and change a word in the second one. Then repeat on a phone.
+By hand: open the home page, press Approve and watch the plane leave. Press "Ask for changes" on the next post. Scroll slowly through the four steps and change a word in the second one. Then repeat on a phone. Type a service and a city in the first step, follow "Start free for 7 days" and create an account with the local test inbox. The form of the first workspace is open and filled in.
 
-New pictures of the first scene: open the page with "reduce motion", take a picture of the harbor without text at 1600 × 1000 and at 430 × 932, and save them as `harbor-wide.webp` and `harbor-tall.webp` in `apps/web/public`.
+New pictures of the first scene: open the page with "reduce motion", take a picture of the harbor without text at 1600 × 1000 and at 430 × 932, and save them as `harbor-wide.webp` and `harbor-tall.webp` in `apps/web/public`. `share.jpg` is the same scene at 1200 × 630 with the logo and the headline.
+
+New pictures of the product: fill a private copy with `pnpm demo:data`, open each page at 1440 × 900 and at 390 × 560 with 1.5 pixels per point, and save them in `apps/web/public/screens` as `name.webp` and `name-phone.webp`. Show no real person, address or account.
 
 ## Quote requests, reviews and customer emails
 

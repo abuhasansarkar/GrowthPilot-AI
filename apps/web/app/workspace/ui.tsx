@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { brands, groundStyle } from "../../../../packages/ui/lib/brands";
 import { clock, monthName, when } from "../../../../packages/ui/lib/when";
 export { clock, monthName, when };
 // Stored labels keep ISO dates. People read them as Mon, Dec 28.
@@ -18,22 +19,14 @@ export function progress(r: {
   return sent === "paused" ? sent : r.state;
 }
 import {
-  Camera,
   CircleAlert,
   CircleCheck,
   Clock3,
+  Globe,
   Inbox,
   type LucideIcon,
 } from "lucide-react";
-const marks: Record<string, [string, ReactNode]> = {
-  WordPress: ["#1f6f93", "W"],
-  Facebook: ["#1763cf", "f"],
-  Instagram: ["#b92d78", <Camera key="camera" />],
-  LinkedIn: ["#0a62b8", "in"],
-  "Google Business": ["#2b6d43", "G"],
-  Threads: ["#1b1b1b", "@"],
-  Pinterest: ["#b80d23", "P"],
-};
+// The logo of a channel or website system. The name always stands beside it.
 export function ChannelIcon({
   name,
   small,
@@ -41,18 +34,26 @@ export function ChannelIcon({
   name: string;
   small?: boolean;
 }) {
-  const [background, mark] = marks[name.replace(" Page", "")] ?? [
-    "#46555a",
-    name.slice(0, 1),
-  ];
+  const brand = brands[name.replace(" Page", "")],
+    className = "channel-icon" + (small ? " small" : "");
+  if (!brand)
+    return (
+      <span aria-hidden className={className} data-form="other">
+        <Globe />
+      </span>
+    );
   return (
     <span
       aria-hidden
-      className={"channel-icon" + (small ? " small" : "")}
-      style={{ background }}
-      data-mark={typeof mark === "string" ? mark : undefined}
+      className={className}
+      data-form={brand.form}
+      style={{ background: groundStyle(brand) }}
     >
-      {typeof mark !== "string" && mark}
+      <svg viewBox="0 0 24 24" style={{ width: brand.fill * 100 + "%" }}>
+        {brand.parts.map(([path, color]) => (
+          <path key={color} d={path} fill={color} />
+        ))}
+      </svg>
     </span>
   );
 }

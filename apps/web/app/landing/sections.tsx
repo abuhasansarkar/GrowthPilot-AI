@@ -10,7 +10,10 @@ import {
   Send,
   ShieldCheck,
 } from "lucide-react";
+import { platformIds, platforms } from "../../../../packages/contracts/website";
 import { en } from "../en";
+import type { Install } from "../install";
+import { Start } from "../start";
 import { ChannelIcon } from "../workspace/ui";
 import css from "./landing.module.css";
 const t = en.home;
@@ -102,24 +105,51 @@ export function Board({
           </span>
         </div>
       ))}
+      <p className={css.runs}>
+        {b.websites}
+        {platformIds.map((id) => (
+          <span key={id}>
+            <ChannelIcon name={platforms[id].name} />
+            {platforms[id].name}
+          </span>
+        ))}
+      </p>
     </div>
   );
 }
-export function Screens() {
+export function Screens({ site }: { site: Install }) {
   const s = t.screens;
-  const [at, setAt] = useState(0);
+  const [who, setWho] = useState(0),
+    [at, setAt] = useState(0);
+  const list = s.for[who]!.tabs;
   const frame = useRef<HTMLDivElement>(null),
     tabs = useRef<HTMLDivElement>(null);
   const move = (to: number) => {
-    const n = (to + s.tabs.length) % s.tabs.length;
+    const n = (to + list.length) % list.length;
     setAt(n);
     (tabs.current!.children[n] as HTMLElement).focus();
   };
   return (
-    <section className={css.screens} id="workspace">
+    <section className={css.screens} id="inside">
       <div className={css.text}>
         <h2>{s.title}</h2>
         <p>{s.text}</p>
+      </div>
+      <div className={css.who} role="group" aria-label={s.choose}>
+        <span aria-hidden>{s.choose}</span>
+        {s.for.map(({ name }, i) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={i === who}
+            onClick={() => {
+              setWho(i);
+              setAt(0);
+            }}
+          >
+            {name}
+          </button>
+        ))}
       </div>
       <div
         className={css.tabs}
@@ -131,7 +161,7 @@ export function Screens() {
           if (e.key === "ArrowLeft") move(at - 1);
         }}
       >
-        {s.tabs.map(([id, name], i) => (
+        {list.map(([id, name], i) => (
           <button
             key={id}
             type="button"
@@ -166,9 +196,9 @@ export function Screens() {
         }}
       >
         <div className={css.frame} ref={frame}>
-          {s.tabs.map(([id, name, about], i) => {
+          {list.map(([id, name, about], i) => {
             // The screens behind the chosen one stay visible as a fan.
-            const depth = (i - at + s.tabs.length) % s.tabs.length;
+            const depth = (i - at + list.length) % list.length;
             return (
               <figure
                 key={id}
@@ -197,7 +227,10 @@ export function Screens() {
           })}
         </div>
       </div>
-      <p className={css.about}>{s.tabs[at]![2]}</p>
+      <div className={css.about}>
+        <p>{list[at]![2]}</p>
+        <Start site={site} className={css.solid!} />
+      </div>
     </section>
   );
 }
@@ -228,7 +261,13 @@ export function Rules() {
   );
 }
 // The last plane follows the scroll along its line.
-export function Last({ children }: { children: React.ReactNode }) {
+export function Last({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
     <section className={css.last}>
       <svg
@@ -247,7 +286,7 @@ export function Last({ children }: { children: React.ReactNode }) {
         </g>
       </svg>
       <div className={css.inner}>
-        <h2>{t.last}</h2>
+        <h2>{title}</h2>
         <p>{t.lastText}</p>
         {children}
       </div>

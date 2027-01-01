@@ -1,14 +1,15 @@
 export const en = {
   headline: "A month of marketing, cleared for takeoff",
   intro:
-    "GrowthPilot plans four weeks of posts and articles from facts your client has confirmed. Nothing leaves until the right person approves that exact version.",
+    "GrowthPilot plans and drafts four weeks of posts for a local service business. Nothing goes out without your yes, and you hear about it at once when somebody asks for a quote.",
   demo: "Demo workspace",
   home: {
     how: "How it works",
-    sites: "Channels",
-    see: "See how it works",
+    win: "Win customers",
+    inside: "Look inside",
     start: "Start free",
-    trial: "7-day trial, no card needed",
+    trial: "No card needed, nothing to cancel",
+    logos: "Plans posts for",
     skip: "Skip to the content",
     scene:
       "A lighthouse harbor at dawn. Paper planes wait on a pier for approval, and each island in the bay is a channel.",
@@ -27,6 +28,7 @@ export const en = {
       // {when} is the planned time.
       left: "Approved and on its way. In the app it would leave on {when}.",
       done: "All three are out. Nothing left without your approval.",
+      turn: "Now with your own posts:",
       // {old} and {new} are version numbers.
       redo: "Version {old} can no longer go out. Version {new} is waiting.",
       posts: [
@@ -57,32 +59,35 @@ export const en = {
       ],
     },
     plan: {
-      title: "Describe the campaign once",
-      text: "Write it the way you would tell a colleague. You get four weeks of dated posts, built only from services and offers your client has confirmed.",
-      label: "Your brief",
-      brief:
-        "Four weeks for Harbor Wash. Two articles and six posts about driveway cleaning. Tuesdays and Thursdays at 10.",
-      result: "Your four weeks",
+      title: "See your first month",
+      text: "Type what you do and where. Your first four weeks take shape while you type.",
+      service: "What do you do?",
+      city: "Where?",
+      // Shown until the visitor types something.
+      example: { service: "Driveway cleaning", city: "Tampa" },
+      result: "The first four weeks",
       week: "Week",
-      days: ["Tuesday", "Thursday"],
+      days: ["Tue", "Thu"],
+      // {Service} starts a sentence, {service} stands inside one and {in} is " in Tampa" or nothing.
       weeks: [
         [
-          ["Facebook", "Before you ask"],
-          ["WordPress", "Quote guide"],
+          ["Facebook", "Before you book {service}"],
+          ["WordPress", "{Service}{in}: how it works"],
         ],
         [
-          ["Instagram", "Two photos"],
-          ["Facebook", "Know your surface"],
+          ["Instagram", "{Service}, step by step"],
+          ["Facebook", "How to get ready for {service}"],
         ],
         [
-          ["Google Business", "Book a visit"],
-          ["Instagram", "Mark the edges"],
+          ["Google Business", "Three questions about {service}"],
+          ["Instagram", "Two photos for a clear quote"],
         ],
         [
-          ["WordPress", "Stain checklist"],
-          ["LinkedIn", "For site managers"],
+          ["WordPress", "A checklist for {service}"],
+          ["LinkedIn", "{Service} for businesses{in}"],
         ],
       ],
+      note: "A sample made from your words. In the app every draft is built from facts that you have confirmed.",
     },
     approve: {
       title: "The client signs off on the exact version",
@@ -139,7 +144,79 @@ export const en = {
         ["Approved", "Version 2, by the client"],
       ],
     },
+    customers: {
+      title: "Somebody asks for a quote. Now it counts.",
+      text: "Likes do not pay the bills. GrowthPilot stays with the request, from the first question to the Google review.",
+      note: "An example with a fictional business.",
+      steps: [
+        {
+          id: "ask",
+          when: "Monday, 6:42 PM",
+          title: "The request comes in",
+          text: "Through your own form, as a link, a button or inside your website. With a photo and the answer to “How did you find us?”.",
+        },
+        {
+          id: "alert",
+          when: "A moment later",
+          title: "You know about it",
+          text: "You get an alert, then up to three reminders while nobody has answered.",
+        },
+        {
+          id: "won",
+          when: "Friday",
+          title: "You win the job",
+          text: "Note the value once. You see which post and which channel brought it.",
+        },
+        {
+          id: "review",
+          when: "After the job",
+          title: "You ask for the review",
+          text: "The message is ready, and you send it from your own phone. Nobody with a finished job is forgotten.",
+        },
+        {
+          id: "return",
+          when: "Next spring",
+          title: "You bring them back",
+          text: "An email to past customers who agreed to it. Each one has a link that stops them.",
+        },
+      ],
+      ask: {
+        rows: [
+          ["What", "Driveway cleaning"],
+          ["Where", "Tampa, 2 cars wide"],
+        ],
+        photo: "1 photo",
+        found: "Found you on Facebook",
+      },
+      alert: {
+        title: "New quote request",
+        text: "Driveway cleaning in Tampa",
+        label: "Reminders after",
+        after: ["1 hour", "1 day", "3 days"],
+      },
+      won: {
+        state: "Won",
+        value: "$480",
+        from: "Before you book driveway cleaning",
+      },
+      review: {
+        text: "Hi Anna, thank you for choosing Harbor Wash. Would you share your experience in a Google review?",
+        action: "Open in my messages",
+      },
+      return: {
+        subject: "Your driveway after the winter",
+        text: "If something needs attention, answer this email. A photo helps.",
+        stop: "Stop these emails",
+      },
+      proof: {
+        value: "47%",
+        text: "of US consumers will not use a business that has fewer than 20 reviews.",
+        source: "BrightLocal, 2026",
+        url: "https://www.brightlocal.com/research/local-consumer-review-survey/",
+      },
+    },
     board: {
+      websites: "Your website can run on",
       columns: ["Channel", "What it gets", "Status"],
       gets: {
         WordPress: "Article",
@@ -152,29 +229,60 @@ export const en = {
       },
     },
     screens: {
-      title: "A separate workspace for every client",
-      text: "Each client has its own team, facts, calendar and results. You see all of them in one portfolio. These are real screens with demo data.",
-      tabs: [
-        [
-          "desk",
-          "CMO desk",
-          "Risks, results and the plan for the next seven days.",
-        ],
-        [
-          "calendar",
-          "Calendar",
-          "Drag a post to another day, or hold everything at once.",
-        ],
-        [
-          "report",
-          "Client report",
-          "Your logo and colors, and a link that ends when you choose.",
-        ],
-        [
-          "portfolio",
-          "Portfolio",
-          "Every client on one page. Workspaces with a risk come first.",
-        ],
+      title: "Look inside before you sign up",
+      text: "These are real screens with demo data.",
+      choose: "Show it for",
+      for: [
+        {
+          name: "My business",
+          tabs: [
+            [
+              "requests",
+              "Quote requests",
+              "Every request in one list, with the photo and how long it has been waiting.",
+            ],
+            [
+              "photo",
+              "Photo to post",
+              "One or two photos from the job become a draft for each channel.",
+            ],
+            [
+              "reviews",
+              "Google reviews",
+              "Everybody with a finished job is on the list. You send the message from your own phone.",
+            ],
+            [
+              "sources",
+              "Where customers came from",
+              "One page a month: sources, won jobs, costs and at most three next steps.",
+            ],
+          ],
+        },
+        {
+          name: "My clients",
+          tabs: [
+            [
+              "portfolio",
+              "Portfolio",
+              "Every client on one page. Workspaces with a risk come first.",
+            ],
+            [
+              "calendar",
+              "Calendar",
+              "Drag a post to another day, or hold everything at once.",
+            ],
+            [
+              "report",
+              "Client report",
+              "Your logo and colors, and a link that ends when you choose.",
+            ],
+            [
+              "desk",
+              "CMO desk",
+              "Risks, results and the plan for the next seven days.",
+            ],
+          ],
+        },
       ],
     },
     rules: {
@@ -199,13 +307,87 @@ export const en = {
         ],
       ],
     },
-    plans: "Start free, then pay by how much you publish",
+    included: {
+      title: "Every tool is in every plan",
+      text: "The free week has all of them too. Plans differ only in how much you publish.",
+      groups: [
+        [
+          "Plan and write",
+          [
+            "Website scan with an SEO check",
+            "Four-week campaign planner",
+            "Idea board",
+            "Photo to post",
+            "A text made for each channel",
+            "Facts that link to their source",
+          ],
+        ],
+        [
+          "Approve and publish",
+          [
+            "Client portal with comments",
+            "Approval of the exact version",
+            "Reminder and a second approver",
+            "Calendar in each client's time zone",
+            "Pause all with one button",
+            "A record of every delivery",
+          ],
+        ],
+        [
+          "Win customers",
+          [
+            "Quote form for any website",
+            "Alerts and reminders",
+            "Google review requests",
+            "Emails to past customers",
+            "Sales pipeline",
+            "Workflow builder",
+          ],
+        ],
+        [
+          "Know what works",
+          [
+            "A tracked link for every post",
+            "Where customers came from",
+            "Reports with your logo",
+            "Weekly email to your client",
+            "Ad costs and profit",
+            "CMO desk with next steps",
+          ],
+        ],
+      ],
+    },
+    plans: "Try everything for 7 days. Then pick one of two plans.",
+    per: "a month for one workspace",
+    // {posts} is the number of credits that are left after one plan.
+    credits:
+      "{credits} credits: one four-week plan and up to {posts} drafts a month",
+    free: {
+      title: "7 days free",
+      items: [
+        "No card needed",
+        "One workspace with every tool and 12 credits",
+        "Afterwards it becomes read-only. Nothing is deleted",
+        "Export your work at any time",
+      ],
+    },
+    worth: {
+      title: "What is one job worth to you?",
+      label: "Value of one job",
+      // {months} is a number of months.
+      months: "pays for {months} of Solo.",
+      one: "One extra job",
+      note: "Nobody can promise you that job. Here you can see whether a post brought it.",
+    },
     compare: "Compare plans and read how credits work",
     soon: "Planned work. None of it is part of a plan today.",
-    faq: "Common questions",
+    faq: "Before you start",
     last: "Your first four weeks could be planned today",
+    // Used when the visitor has typed a business on this page.
+    lastOwn: "Four weeks for {business} could be planned today",
     lastText:
-      "Add a website, confirm what is true and describe the campaign. You decide what leaves.",
+      "Create a workspace, confirm what is true about the business and describe the campaign. You decide what goes out.",
+    kept: "We fill in what you typed above.",
   },
   profile: "Business profile",
   status: "System status",
@@ -239,6 +421,14 @@ export const en = {
     terms: "Terms",
   },
   questions: [
+    [
+      "How much work is it for me?",
+      "You confirm what is true about your business once. Then you describe a campaign in a sentence, read the drafts and approve them. You can change every text.",
+    ],
+    [
+      "What happens after the 7 days?",
+      "The workspace becomes read-only. You can still open it, export it or choose a plan. Nothing is deleted, and nothing is charged unless you chose a plan.",
+    ],
     [
       "Who is it for?",
       "Small businesses and agencies that run marketing for local service companies. Each client gets a separate workspace with its own team, facts and content.",

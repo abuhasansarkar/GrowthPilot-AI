@@ -132,6 +132,7 @@ const site: Install = {
   invite: true,
   facebook: false,
   publishes: ["WordPress"],
+  letters: false,
   checkout: false,
   partner: "Stripe",
   support: "help@growth.test",

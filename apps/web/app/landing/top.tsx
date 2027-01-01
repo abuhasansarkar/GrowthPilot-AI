@@ -36,9 +36,9 @@ export function Top({ site }: { site: Install }) {
         </Link>
         <nav aria-label="Main">
           <a href="#how">{t.how}</a>
-          <a href="#channels">{t.sites}</a>
-          <Link href="/pricing">{en.menu.pricing}</Link>
-          <Link href="/support">{en.menu.support}</Link>
+          <a href="#customers">{t.win}</a>
+          <a href="#inside">{t.inside}</a>
+          <a href="#pricing">{en.menu.pricing}</a>
           {!closed && (
             <Link href="/account" className={css.sign}>
               {en.menu.account}

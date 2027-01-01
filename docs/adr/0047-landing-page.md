@@ -6,7 +6,7 @@ The owner asked for a landing page of the highest professional level, with 2D an
 
 **One picture for the whole product.** Posts are paper planes on a pier, channels are islands and quote requests are paper boats. The lighthouse shows the decision: amber or coral while a post waits, green once it is approved. A visitor approves a sample post on the first screen and the plane takes off. The page then follows the real order of the work: plan, approve, schedule, measure. The time of day moves from before dawn to morning.
 
-**Order of the page.** Promise, trial and sample post. The four steps. The problem it solves. Channels. Real screens. Limits of the product. Prices. Questions. Planned work. Last call to start. The start button stays in the header.
+**Order of the page.** It follows the questions of a buyer since [decision 0054](0054-landing-funnel.md). The start button stays in the header.
 
 **Only what is true.** Sample posts, sample results and demo data are named as such. There are no customer logos, quotes, ratings or promised results. The status of each channel comes from the server. Real customer results get a place as soon as a customer allows it.
 

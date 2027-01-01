@@ -31,19 +31,26 @@ const compose = (...args: string[]) =>
 for (const width of [360, 768, 1440])
   test("overview " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
+    const check = async (name: string) => {
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await page.screenshot({
+        path: evidencePath + name + "-" + width + ".png",
+        fullPage: true,
+      });
+      const issues = (await new AxeBuilder({ page }).analyze()).violations;
+      expect(issues.map((x) => [x.id, x.nodes.map((n) => n.target)])).toEqual(
+        [],
+      );
+    };
     await page.goto("/");
+    await expect(page.getByText("preview only")).toHaveCount(7);
+    await check("home");
+    await page.goto("/status");
     await expect(page.getByText("Tampa")).toBeVisible();
     await expect(page.getByText("Healthy", { exact: true })).toHaveCount(4);
-    await expect(page.getByText("preview only")).toHaveCount(7);
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(width);
-    await page.screenshot({
-      path: evidencePath + "demo-" + width + ".png",
-      fullPage: true,
-    });
-    const issues = (await new AxeBuilder({ page }).analyze()).violations;
-    expect(issues.map((x) => [x.id, x.nodes.map((n) => n.target)])).toEqual([]);
+    await check("demo");
     const selector = page.getByRole("combobox");
     await selector.focus();
     await page.keyboard.press("Enter");
@@ -72,7 +79,7 @@ test("smoke through web and API", () => {
 test("Redis failure and recovery", async ({ page }) => {
   test.setTimeout(90000);
   expect(process.env.APP_ENV).toBe("local");
-  await page.goto("/");
+  await page.goto("/status");
   await expect(page.getByText("Tampa")).toBeVisible();
   try {
     compose("stop", "redis");

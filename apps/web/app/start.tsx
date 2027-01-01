@@ -5,7 +5,7 @@ import type { Install } from "./install";
 export function Start({
   site,
   className,
-  label = "Create your workspace",
+  label = "Start free for 7 days",
 }: {
   site: Install;
   className: string;

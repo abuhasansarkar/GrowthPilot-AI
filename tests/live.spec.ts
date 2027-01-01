@@ -316,7 +316,9 @@ test("the landing page lists planned work without offering it", async ({
 }) => {
   await p.goto("/");
   const section = p.getByRole("region", { name: "Coming soon" });
-  await expect(section).toContainText("Google Analytics 4");
+  await expect(section.getByText("Google Analytics 4")).toBeHidden();
+  await section.getByText("Coming soon").click();
+  await expect(section.getByText("Google Analytics 4")).toBeVisible();
   await expect(section.locator("a,button")).toHaveCount(0);
   await clean(p);
 });

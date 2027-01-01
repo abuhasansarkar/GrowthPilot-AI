@@ -42,11 +42,6 @@ export default function Pricing() {
             <Start
               site={site}
               className={"btn-link" + (name === "trial" ? " primary" : "")}
-              label={
-                name === "trial"
-                  ? "Create your workspace"
-                  : "Start with a trial"
-              }
             />
           </section>
         ))}

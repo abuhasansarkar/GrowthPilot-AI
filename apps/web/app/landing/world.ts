@@ -343,18 +343,19 @@ export function createWorld(canvas: HTMLCanvasElement, o: Options): World {
   // Channel signs on the islands.
   const signShape = keep(new PlaneGeometry(1.7, 1.7));
   const signs = islands.map(([x, z, size], i) => {
-    const [, color, mark] = channelPaint[i]!;
     const m = new Mesh(
       signShape,
       keep(
         new MeshBasicMaterial({
-          map: keep(sign(color, mark)),
+          map: keep(sign(channelPaint[i]![0])),
           transparent: true,
-          fog: true,
+          // The dawn does not tint a logo. It keeps the colors of its owner.
+          fog: false,
+          toneMapped: false,
         }),
       ),
     );
-    m.position.set(x - 0.15 * size, 3.75 * size, z - 0.28 * size);
+    m.position.set(x - 0.15 * size, 3.75 * size, z - 0.18 * size);
     m.scale.setScalar(size * 1.25);
     scene.add(m);
     return m;
