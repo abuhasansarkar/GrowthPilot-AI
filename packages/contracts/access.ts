@@ -66,3 +66,12 @@ export type Invitation = {
 };
 export type Detail = Summary &
   Brand & { revision: number; members: Member[]; invitations: Invitation[] };
+// The page that somebody asked for before the sign-in. Only our own pages.
+export const pageAfter = (value: unknown) =>
+  typeof value === "string" && /^\/workspace(?:\/[\w-]+)+$/.test(value)
+    ? value
+    : "";
+export const signInAt = (page: unknown) => {
+  const next = pageAfter(page);
+  return "/account" + (next && "?next=" + next);
+};

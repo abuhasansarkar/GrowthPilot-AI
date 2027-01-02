@@ -851,6 +851,41 @@ it("lists the longest wait first and reads page by page", async () => {
   expect(seen).toEqual([...seen].sort());
   expect(await view("new", { cursor: "x" }).catch(code)).toBe(400);
 });
+it("finds a request by any part of it and gives the owner a list", async () => {
+  await send({
+    name: "Marta Søgaard",
+    phone: "+1 (813) 555-0177",
+    service: "Bay window",
+    area: "",
+    message: "100% of the frame leaks",
+  });
+  const found = async (find: string) => {
+    const page = await view("new", { find });
+    expect(page.counts.new).toBe(page.items.length);
+    return page.items.map((l) => l.service);
+  };
+  for (const find of [
+    "marta",
+    "BAY WIN",
+    "frame leaks",
+    "8135550177",
+    "813-555",
+  ])
+    expect(await found(find), find).toEqual(["Bay window"]);
+  // A percent sign is a letter here, not a wildcard.
+  expect(await found("100%")).toEqual(["Bay window"]);
+  expect(await found("5%5")).toEqual([]);
+  expect(await found("nobody at all")).toEqual([]);
+  const list = await as("owner", () => leads.export(req, wid));
+  expect(list.split("\r\n")[1]).toMatch(
+    /^\d{4}-\d\d-\d\d \d\d:\d\d,Marta Søgaard,'\+1 \(813\) 555-0177,/,
+  );
+  expect(list).not.toContain(",Spam,");
+  for (const who of ["editor", "viewer", "rival"] as const)
+    expect([403, 404], who).toContain(
+      await as(who, () => leads.export(req, wid)).catch(code),
+    );
+});
 it("exports requests and forgets them in time", async () => {
   const archive = growthArchive.parse(
     await transaction(user.owner, wid, (tx) => readGrowth(tx, wid)),

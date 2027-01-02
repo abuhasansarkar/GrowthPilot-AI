@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, Check, Eye, EyeOff, Mail, Navigation } from "lucide-react";
 import { Button } from "../../../../packages/ui/components/button";
 import { keptBusiness, type Business } from "../business";
+import { pageAfter } from "../../../../packages/contracts/access";
 import { request, rememberInvite } from "../request";
 import { OpenApp } from "./open-app";
 const titles = {
@@ -15,6 +16,11 @@ const titles = {
   totp: "Two-step verification",
   backup: "Use a recovery code",
 };
+// An invitation is answered on the first page, so it goes before any other.
+const asked = () =>
+  sessionStorage.getItem("invitation")
+    ? ""
+    : pageAfter(new URLSearchParams(location.search).get("next"));
 const googleMessages = {
   missing_both: "Both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are missing.",
   missing_id: "GOOGLE_CLIENT_ID is missing.",
@@ -77,13 +83,16 @@ export function AccountForm({
     [person, setPerson] = useState("");
   // The app gets its answer on this page. Everybody else goes to the workspace.
   const leave = (waiting = app) =>
-    location.replace(waiting ? "/account?app=" + waiting : "/workspace");
+    location.replace(
+      waiting ? "/account?app=" + waiting : asked() || "/workspace",
+    );
   async function signInGoogle() {
     setBusy(true);
     setError("");
     try {
       const { url } = await request<{ url: string }>(
-        "/api/auth/google" + (app ? "?app=" + app : ""),
+        "/api/auth/google" +
+          (app ? "?app=" + app : asked() && "?next=" + asked()),
         {},
       );
       if (new URL(url).origin !== "https://accounts.google.com")
@@ -121,6 +130,7 @@ export function AccountForm({
         setMessage("Email verified. Sign in to continue.");
       else if (sessionStorage.getItem("invitation"))
         setMessage("Sign in with the invited email to review your invitation.");
+      else if (asked()) setMessage("Sign in to open the page you asked for.");
       void request<{
         user: { email: string } | null;
         googleEnabled: boolean;

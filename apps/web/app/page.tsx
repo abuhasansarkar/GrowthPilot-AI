@@ -4,11 +4,8 @@ import { install } from "./install";
 import { Landing } from "./landing";
 export function generateMetadata(): Metadata {
   const title = t.headline,
-    description = t.intro,
-    address = process.env.APP_URL;
+    description = t.intro;
   return {
-    // A link that somebody shares needs the full address of the picture.
-    ...(address && { metadataBase: new URL(address) }),
     title: { absolute: "GrowthPilot: " + title },
     description,
     openGraph: {

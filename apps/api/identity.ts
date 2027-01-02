@@ -1,4 +1,5 @@
 import { openAfterEnd } from "../../packages/contracts/billing";
+import { pageAfter } from "../../packages/contracts/access";
 import { browserStart } from "../../packages/contracts/app";
 import { ownerAccess } from "../../packages/contracts/owner-security";
 import { betterAuth } from "better-auth";
@@ -367,7 +368,11 @@ export async function identityHandler(req: Request, res: Response) {
       body: {
         provider: "google",
         disableRedirect: true,
-        callbackURL: origin + (app ? "/account?app=" + app : "/workspace"),
+        callbackURL:
+          origin +
+          (app
+            ? "/account?app=" + app
+            : pageAfter(req.query.next) || "/workspace"),
         errorCallbackURL: origin + "/account?google=error",
       },
     });

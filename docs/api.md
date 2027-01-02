@@ -368,7 +368,7 @@ Code on the server calls `sendEmail({ to, subject, html, text })` from packages/
 
 Owner routes, unless another role is named. Contracts are in packages/contracts: leads.ts, customer-sources.ts, reputation.ts, google-profile.ts, photo-post.ts, report-mail.ts and customer-mail.ts.
 
-- GET and POST /v1/workspaces/:wid/leads read and change quote requests, the form and calls that were added by hand. GET /leads/:id/photo returns one photo. GET /leads/sources takes month and returns where customers came from.
+- GET and POST /v1/workspaces/:wid/leads read and change quote requests, the form and calls that were added by hand. GET takes `find`, a part of a name, a number, an email or the text. GET /leads/export returns all requests as a CSV file, for the owner only, and leaves a line in the access history. GET /leads/:id/photo returns one photo. GET /leads/sources takes month and returns where customers came from.
 - GET and POST /v1/workspaces/:wid/reputation hold the review link, the message and who was asked.
 - GET and POST /v1/workspaces/:wid/google read the reviews and details of the connected profile, and send or remove an answer. GET /google/month takes month. The limit is 20 requests a minute for each workspace.
 - GET and POST /v1/workspaces/:wid/photo-posts turn one or two photos into drafts. Editors may use it too.

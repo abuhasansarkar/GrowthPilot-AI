@@ -1,10 +1,12 @@
 import {
   Catch,
   HttpException,
+  NotFoundException,
   type ArgumentsHost,
   type ExceptionFilter,
 } from "@nestjs/common";
 import type { Request, Response } from "express";
+import { MissingOwner } from "../../packages/db/delivery";
 import { report } from "../../packages/providers/errors";
 import { StorageError } from "../../packages/providers/storage";
 // A program reads the code. A person reads the message, which may change.
@@ -38,7 +40,12 @@ export function fail(e: unknown, req: Request, res: Response) {
 // Expected refusals keep their message. Anything else is logged with a code.
 @Catch()
 export class Errors implements ExceptionFilter {
-  catch(e: unknown, host: ArgumentsHost) {
+  catch(error: unknown, host: ArgumentsHost) {
+    // An old tab or an old link can still name a workspace that was deleted.
+    const e =
+      error instanceof MissingOwner
+        ? new NotFoundException("This workspace does not exist any more.")
+        : error;
     const http = host.switchToHttp(),
       res = http.getResponse<Response>();
     const status =

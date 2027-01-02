@@ -128,7 +128,7 @@ it("documents every HTTP success with its actual status and media type", () => {
         ? "image/jpeg"
         : path.endsWith("/image") || path.endsWith("/studio/render")
           ? "image/png"
-          : path.endsWith("/insights/export")
+          : /\/(insights|leads)\/export$/.test(path)
             ? "text/csv"
             : path.endsWith("/studio/demo/{kind}")
               ? "text/plain"

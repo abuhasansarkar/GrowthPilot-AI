@@ -23,6 +23,8 @@ export default {
           source,
           destination: api + source,
         })),
+        // Older browsers and search engines ask for this name.
+        { source: "/favicon.ico", destination: "/icon-192.png" },
         // Apple and Google look for the app of this site here.
         {
           source: "/.well-known/apple-app-site-association",

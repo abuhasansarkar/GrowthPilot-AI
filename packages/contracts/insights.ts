@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { day } from "./planner";
+import { day, within } from "./planner";
 export type Tracking = {
   utm_source: string;
   utm_medium: string;
@@ -58,9 +58,7 @@ export const query = z
     campaign: z.uuid().optional(),
     channel: z.enum(channelsTracked).optional(),
   })
-  .refine(
-    (q) => q.from >= "2020-01-01" && q.to >= q.from && q.to <= day(q.from, 184),
-  );
+  .refine((q) => q.from >= "2020-01-01" && within(q.from, q.to, 184));
 export type Query = z.infer<typeof query>;
 export const span = (from: string, to: string) =>
   Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1;

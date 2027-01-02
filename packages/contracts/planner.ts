@@ -60,6 +60,9 @@ export const sample =
   "Plan four weeks for Harbor Wash. Use the verified driveway service page. Create one helpful website article, two Facebook posts and two Instagram captions from the same source. Use my photo. Send traffic to /quote. Avoid price claims. Prepare previews and schedule the approved versions for Tuesday and Thursday at 10 am local time. Report quote submissions after seven days.";
 export const day = (date: string, n: number) =>
   new Date(Date.parse(date) + n * 86400000).toISOString().slice(0, 10);
+// Also runs on what somebody typed, where day() would throw.
+export const within = (from: string, to: string, days: number) =>
+  to >= from && Date.parse(to) - Date.parse(from) <= days * 86400000;
 export const slot = z.strictObject({
   channel: z.enum(channels),
   date: z.iso.date(),
@@ -124,13 +127,19 @@ export const action = z.strictObject({
     "cancel",
     "undo",
   ]),
-  brief: briefSchema.optional(),
+  // Every screen counts from this day, so it has to be one.
+  brief: briefSchema
+    .refine((b) => !b.start || !Number.isNaN(Date.parse(b.start)), {
+      path: ["start"],
+    })
+    .optional(),
   weeks: z.array(week).length(4).optional(),
   index: z.int().min(0).max(3).optional(),
 });
 export class Correction extends Error {}
 export function parseCommand(command: string) {
-  const start = command.match(/\b\d{4}-\d\d-\d\d\b/)?.[0] ?? "";
+  const written = command.match(/\b\d{4}-\d\d-\d\d\b/)?.[0];
+  const start = z.iso.date().safeParse(written).data ?? "";
   // Compare local wall times after normalizing 12-hour, 24-hour and named forms.
   const times = new Set<string>();
   for (const match of command.matchAll(

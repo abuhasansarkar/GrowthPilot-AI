@@ -1,8 +1,9 @@
 import { cookies } from "next/headers";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { z } from "zod";
 import { PlanScreen } from "../screen";
 import type { Detail } from "../../../../../../packages/contracts/access";
+import { signIn } from "../../sign-in";
 export const metadata = { title: "Planner" };
 export default async function PlanPage({
   params,
@@ -18,7 +19,7 @@ export default async function PlanPage({
     headers: { cookie: (await cookies()).toString() },
     cache: "no-store",
   });
-  if (response.status === 401) redirect("/account");
+  if (response.status === 401) await signIn();
   if (!response.ok) notFound();
   const { name, locale, role, timezone } = (await response.json()) as Detail;
   return (

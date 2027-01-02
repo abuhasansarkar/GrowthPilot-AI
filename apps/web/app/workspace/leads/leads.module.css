@@ -2,6 +2,29 @@
   display: grid;
   gap: 14px;
 }
+.find {
+  position: relative;
+  flex: 1 1 200px;
+  max-width: 300px;
+}
+.find svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  translate: 0 -50%;
+  color: var(--ink-soft);
+  pointer-events: none;
+}
+.find input {
+  width: 100%;
+  padding-left: 36px;
+}
+@media (max-width: 600px) {
+  .find {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
 .setup {
   margin-bottom: 20px;
 }

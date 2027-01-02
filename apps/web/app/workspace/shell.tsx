@@ -139,6 +139,26 @@ export function useGuard(active: boolean, question: string) {
     };
   }, [active, question, guard]);
 }
+// Shows in the tab how much waits, also while another tab is open.
+function TabCount({ count }: { count: number }) {
+  useEffect(() => {
+    const show = () => {
+      const plain = document.title.replace(/^\(\d+\) /, ""),
+        next = (count ? "(" + count + ") " : "") + plain;
+      if (document.title !== next) document.title = next;
+    };
+    show();
+    // The title changes after the page, so it is watched.
+    const watch = new MutationObserver(show);
+    watch.observe(document.head, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    return () => watch.disconnect();
+  }, [count]);
+  return null;
+}
 function ConnectionStatus() {
   const [offline, setOffline] = useState(false);
   useEffect(() => {
@@ -377,7 +397,8 @@ export function Shell({
       <Icon aria-hidden />
       <span className="nav-name">{label}</span>
       {count > 0 && (
-        <span className="count" aria-label={count + meaning}>
+        // A new number is a new element, so it moves once.
+        <span key={count} className="count" aria-label={count + meaning}>
           {count}
         </span>
       )}
@@ -520,6 +541,9 @@ export function Shell({
                 href: "/workspace/" + key + "/" + active,
               }))}
             leave={leave}
+          />
+          <TabCount
+            count={(overview?.waiting ?? 0) + (overview?.awaiting ?? 0)}
           />
           <ConnectionStatus />
           {/* The Billing page says the same in more detail. */}

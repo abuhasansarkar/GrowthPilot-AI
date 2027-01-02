@@ -342,3 +342,15 @@ Found while the work of the second folder was merged and the product ran with `A
 - A new settings file from `setup.sh` did not name `CUSTOMER_MAIL_LIVE`, `CUSTOMER_MAIL_HOURLY`, `FOLLOWUP_LIVE`, `CRM_LIVE`, `MARKETING_AI_LIVE` and `OUTBOUND_CANARY`. Covered in tests/offered.test.ts.
 - The Workflow builder had no link on a real server, although the home page names it. Solved by the merge.
 - Two tests in tests/payments.test.ts failed between 21:00 and 07:00 UTC, because emails wait for the end of the quiet hours. The product was right, and the tests now have no quiet hours.
+
+## Full tester round, 2027-01-02
+
+Found with 8,454 broken requests to the API, a press on every button and a walk through every page.
+
+- Text with a zero character or half an emoji, as it comes from PDF files, gave a server error in the Brand Hub, ideas, strategy, inbox, search and workspace names. It is now cleaned and saved. Covered in tests/input.test.ts and tests/app-api.test.ts.
+- Impossible dates in Economics and Insights, and revision numbers beyond the range of the database, gave a server error. They now answer 400 and name the field. Covered in both files.
+- A request for a workspace that is gone gave a server error in the workflow builder. It is now 404. Covered in tests/app-api.test.ts.
+- Content Studio did not open at all when a campaign held a start date that no calendar has. New campaigns no longer accept such a date. Covered in tests/input.test.ts.
+- Nobody reached the page of an email link when they had to sign in first. They landed on the workspace list. Covered in tests/return.spec.ts and tests/google.test.ts.
+- A sign-in that ended while somebody wrote a form led away from the page, and the text was lost. Covered in tests/return.spec.ts.
+- robots.txt, sitemap.xml, the manifest and favicon.ico answered 404, and a shared link of the preview pointed to localhost for its picture. The website in compose.production.yaml did not know its own address either. Covered in tests/offered.test.ts, which failed first.

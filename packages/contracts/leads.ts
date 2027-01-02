@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cell } from "./insights";
 // Quote requests of visitors, from the public form to the won job.
 export const states = ["new", "answered", "won", "lost", "spam"] as const;
 export type State = (typeof states)[number];
@@ -222,7 +223,46 @@ export const view = z.strictObject({
   state: z.enum(states).default("new"),
   cursor: z.uuid().optional(),
   id: z.uuid().optional(),
+  // A part of a name, a number, an address or the text. The counts follow it.
+  find: z.string().trim().max(80).optional(),
 });
+// A row for each request, for a spreadsheet. Spam stays out.
+export const sheetLimit = 5000;
+export function sheet(rows: Lead[], local: (time: string) => string) {
+  const lines: (string | number | null)[][] = [
+    [
+      "Received",
+      "Name",
+      "Phone",
+      "Email",
+      "Service",
+      "Area",
+      "Message",
+      "State",
+      "Job value (USD)",
+      "Found you through",
+      "Agreed to emails",
+      "Answered",
+    ],
+  ];
+  for (const r of rows)
+    lines.push([
+      local(r.received),
+      r.erased ? "Erased" : r.name,
+      r.phone,
+      r.email,
+      r.service,
+      r.area,
+      r.message,
+      stateNames[r.state],
+      r.value === null ? null : r.value / 100,
+      r.heard ? sourceNames[r.heard] : null,
+      r.news ? "Yes" : "No",
+      r.answered && local(r.answered),
+    ]);
+  // The mark at the start tells Excel that names can hold any letter.
+  return "\ufeff" + lines.map((l) => l.map(cell).join(",")).join("\r\n");
+}
 // Which steps the cards offer.
 export const moves: Record<State, State[]> = {
   new: ["answered", "won", "lost", "spam"],

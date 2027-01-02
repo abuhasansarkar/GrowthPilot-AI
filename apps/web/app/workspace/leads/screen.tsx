@@ -3,10 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Check,
+  Download,
   Inbox,
   Mail,
   MessageSquareText,
   Phone,
+  Search,
   Undo2,
   UserPlus,
 } from "lucide-react";
@@ -80,14 +82,22 @@ function Workspace({ wid }: { wid: string }) {
   const [tab, choose] = useState<State>("new"),
     [undo, offer] = useState<Lead>(),
     [panel, open] = useState<"" | "form" | "call">(""),
-    [now, tick] = useState(() => Date.now());
-  const desk = useResource<Desk>(path + "?state=" + tab);
+    [now, tick] = useState(() => Date.now()),
+    [typed, type] = useState(""),
+    [find, search] = useState("");
+  const wanted = find ? "&find=" + encodeURIComponent(find) : "";
+  const desk = useResource<Desk>(path + "?state=" + tab + wanted);
   const { data, load, dirty, busy, run, set } = desk;
   const ready = data?.state === tab;
   useEffect(() => {
     const timer = setInterval(() => tick(Date.now()), 30000);
     return () => clearInterval(timer);
   }, []);
+  // Waits for a pause, so a name is one question and not one for each letter.
+  useEffect(() => {
+    const timer = setTimeout(() => search(typed.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [typed]);
   // The frame around the page checks once a minute, so a new request shows up here.
   const waiting = overview?.waiting,
     seen = useRef(waiting);
@@ -100,6 +110,7 @@ function Workspace({ wid }: { wid: string }) {
     offer(undefined);
     const saved = await run(() => request<Desk>(path, input), done);
     if (!saved || !data) return false;
+    if (find) void load();
     const changed = saved.items[0];
     const items = changed
       ? changed.state === tab
@@ -109,6 +120,8 @@ function Workspace({ wid }: { wid: string }) {
     set({
       ...data,
       ...saved,
+      // The answer counts everybody, the list here only who was looked for.
+      counts: find ? data.counts : saved.counts,
       state: data.state,
       items,
       nextCursor: data.nextCursor,
@@ -119,7 +132,7 @@ function Workspace({ wid }: { wid: string }) {
   const more = () =>
     run(async () => {
       const next = await request<Desk>(
-        path + "?state=" + tab + "&cursor=" + data!.nextCursor,
+        path + "?state=" + tab + wanted + "&cursor=" + data!.nextCursor,
       );
       const known = new Set(data!.items.map((l) => l.id));
       set({
@@ -131,7 +144,7 @@ function Workspace({ wid }: { wid: string }) {
     ? states.reduce((n, s) => n + data.counts[s], 0) - data.counts.spam
     : 0;
   // Before the first request the form is the only thing to do here.
-  const first = !!data && !data.form.active && !total;
+  const first = !!data && !data.form.active && !total && !find && !typed;
   return (
     <main className="page">
       <PageHead
@@ -251,15 +264,32 @@ function Workspace({ wid }: { wid: string }) {
                   </button>
                 ))}
               </div>
+              <label className={css.find}>
+                <Search size={16} aria-hidden />
+                <input
+                  type="search"
+                  aria-label="Search requests"
+                  placeholder="Name, number or text"
+                  maxLength={80}
+                  value={typed}
+                  onChange={(e) => type(e.target.value)}
+                />
+              </label>
             </div>
             {!ready ? (
               <Loading rows={2} />
             ) : !data.items.length ? (
               <Empty
-                title={nothing[tab][0]}
-                icon={tab === "new" ? Check : Inbox}
+                title={find ? "No match here" : nothing[tab][0]}
+                icon={find ? Search : tab === "new" ? Check : Inbox}
               >
-                <p>{nothing[tab][1]}</p>
+                <p>
+                  {!find
+                    ? nothing[tab][1]
+                    : total + data.counts.spam
+                      ? "The numbers above show the lists with a match."
+                      : "No request has “" + find + "” in it."}
+                </p>
               </Empty>
             ) : (
               <ul className={css.list}>
@@ -301,6 +331,20 @@ function Workspace({ wid }: { wid: string }) {
               >
                 Where customers came from
               </Link>
+              {total > 0 && (
+                <a
+                  className="link justify-self-start text-sm"
+                  href={path + "/export"}
+                  download
+                >
+                  <Download
+                    size={15}
+                    className="mr-1.5 inline align-[-2px]"
+                    aria-hidden
+                  />
+                  Download all requests (CSV)
+                </a>
+              )}
             </section>
             <section className="card stack" aria-label="Your answer time">
               <h2>Your answer time</h2>

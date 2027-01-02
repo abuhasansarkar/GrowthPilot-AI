@@ -54,6 +54,13 @@ it("gives the website every setting that its texts read", () => {
   const read = [...source.matchAll(/\benv\.([A-Z_]+)/g)].map((m) => m[1]!);
   expect(read).toContain("CUSTOMER_MAIL_LIVE");
   for (const name of read) expect(web).toContain("      " + name + ": ${");
+  // The sitemap and the picture of a shared link need the address of the server.
+  for (const file of ["layout.tsx", "robots.ts", "sitemap.ts"])
+    for (const [, name] of readFileSync(
+      "apps/web/app/" + file,
+      "utf8",
+    ).matchAll(/process\.env\.([A-Z_]+)/g))
+      expect(web, file).toContain("      " + name + ": ");
 });
 it("lists every switch of the server in a new settings file", () => {
   const switches = [...compose.matchAll(/\$\{([A-Z_]+_LIVE):-false\}/g)];

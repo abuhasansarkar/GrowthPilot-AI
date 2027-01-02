@@ -1960,3 +1960,79 @@ a.tile:hover {
     padding: 0;
   }
 }
+/* Small movements that show what has just changed. People who asked their
+   computer for less motion get none of them. */
+@media (prefers-reduced-motion: no-preference) {
+  .page > :is(.card, .stack, .empty),
+  .page > .cols > * {
+    animation: rise 0.3s cubic-bezier(0.2, 0.75, 0.3, 1) backwards;
+  }
+  .page > .cols > :nth-child(2) {
+    animation-delay: 60ms;
+  }
+  .banner:is([role="status"], [role="alert"]) {
+    animation: drop 0.22s ease-out;
+  }
+  details[open] > :not(summary) {
+    animation: drop 0.2s ease-out;
+  }
+  .empty > svg {
+    animation: settle 0.7s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+  }
+  .side-nav .count {
+    animation: pop 0.45s ease-out;
+  }
+  .chart .bar i {
+    transform-origin: bottom;
+    animation: tall 0.5s cubic-bezier(0.2, 0.75, 0.3, 1) backwards;
+  }
+  .meter i {
+    transform-origin: left;
+    animation: wide 0.6s cubic-bezier(0.2, 0.75, 0.3, 1) backwards;
+  }
+  [data-slot="button"],
+  .btn-link {
+    transition:
+      color 0.15s,
+      background-color 0.15s,
+      border-color 0.15s,
+      scale 0.12s;
+  }
+  [data-slot="button"]:active:not(:disabled),
+  .btn-link:active {
+    scale: 0.97;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) rotate(-12deg);
+  }
+}
+@keyframes pop {
+  40% {
+    transform: scale(1.25);
+  }
+}
+@keyframes tall {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes wide {
+  from {
+    transform: scaleX(0);
+  }
+}

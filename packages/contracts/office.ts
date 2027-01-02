@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { day } from "./planner";
+import { within } from "./planner";
 import { segments } from "./outcomes";
 const date = z.iso.date().regex(/^20/);
 const known = z.int().positive(),
@@ -113,8 +113,7 @@ export const reportCommand = z.discriminatedUnion("action", [
 ]);
 export type ReportCommand = z.infer<typeof reportCommand>;
 export const revokeShare = z.strictObject({ id: z.uuid() });
-export const validRange = (from: string, to: string) =>
-  to >= from && to <= day(from, 184);
+export const validRange = (from: string, to: string) => within(from, to, 184);
 // Costs, margins, credits and customer names have no field here, so a report cannot leak them.
 export const reportContent = z.strictObject({
   title: z.string(),

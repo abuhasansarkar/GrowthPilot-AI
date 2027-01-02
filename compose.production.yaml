@@ -105,6 +105,7 @@ services:
     environment:
       APP_ENV: ${APP_ENV:-production}
       API_URL: http://api:4000
+      APP_URL: https://${DOMAIN:?Set DOMAIN}
       META_LIVE: ${META_LIVE:-false}
       INSTAGRAM_LIVE: ${INSTAGRAM_LIVE:-false}
       LINKEDIN_LIVE: ${LINKEDIN_LIVE:-false}

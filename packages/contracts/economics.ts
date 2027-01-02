@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { day } from "./planner";
+import { within } from "./planner";
 import { segments, type Segment } from "./outcomes";
 
 export const platforms = [
@@ -255,7 +255,7 @@ export function budgetAdvice(c: {
 
 export const range = z
   .strictObject({ from: date, to: date })
-  .refine((q) => q.to >= q.from && q.to <= day(q.from, 184));
+  .refine((q) => within(q.from, q.to, 184));
 const share = z.strictObject({
   name: z.string(),
   first: z.number(),

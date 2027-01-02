@@ -369,3 +369,14 @@ The owner authorized the whole [plan](CUSTOMER-NEEDS-PLAN.md) on 2027-01-01.
 - All emails for a business go through one way to name its sender, its reply address and its stop address. Follow-up emails have the layout of our other emails, with the name of the business on top.
 - `setup.sh` lists every switch of the server. Defects: [list](bugs.md#one-folder-2027-01-02).
 - `docs/evidence` and the finished reports and raw results in `docs/qa` are no longer in Git. The guides stay. The files remain on the owner's computer.
+
+## Full tester round, 2027-01-02
+
+- Quote requests have a search by name, number, email or any word, and a list of all requests as a CSV file for the owner.
+- The tab of the browser shows how many people and decisions wait.
+- A link from an email opens its own page after the sign-in, also with Google. When a sign-in ends while somebody writes, the page and the text stay.
+- The website has a robots file, a sitemap, app icons and its own error pages. Link previews use the real address of the server.
+- Short animations when pages, menus, messages and charts appear. People who asked their device for less motion see none.
+- Broken input gets a clear answer instead of a server error. Defects: [list](bugs.md#full-tester-round-2027-01-02).
+- `GET /v1/workspaces/:wid/leads/export` is new, and `GET /leads` takes `find`. No migration, no new package and no new setting.
+- [AUTOMATION-PLAN.md](AUTOMATION-PLAN.md) lists every outside service, where the owner gets it and in which order.

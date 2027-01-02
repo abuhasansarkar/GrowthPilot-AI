@@ -249,16 +249,53 @@ export async function readForm(tx: Tx, workspace_id: string, origin: string) {
   };
 }
 const size = 30;
+// People write numbers in many ways, so a number is compared by its digits.
+async function matches(
+  tx: Tx,
+  workspace_id: string,
+  find: string,
+): Promise<Prisma.quote_requestsWhereInput> {
+  const contains = find.replace(/[\\%_]/g, "\\$&"),
+    digits = find.replace(/\D/g, "");
+  const called =
+    digits.length >= 3 && /^[\d\s().+\-/]+$/.test(find)
+      ? await tx.$queryRaw<{ id: string }[]>`
+          SELECT id::text FROM quote_requests WHERE workspace_id=${workspace_id}::uuid
+            AND regexp_replace(phone,'[^0-9]','','g') LIKE ${"%" + digits + "%"}
+          ORDER BY received_at DESC LIMIT 1000`
+      : [];
+  return {
+    OR: [
+      ...(["name", "email", "service", "area", "message"] as const).map(
+        (field) => ({
+          [field]: { contains, mode: "insensitive" as const },
+        }),
+      ),
+      { id: { in: called.map((r) => r.id) } },
+    ],
+  };
+}
+// Everything except spam, with the latest first.
+export const readSheet = async (tx: Tx, workspace_id: string, take: number) =>
+  (
+    await tx.quote_requests.findMany({
+      where: { workspace_id, state: { not: "spam" } },
+      include: shown,
+      orderBy: [{ received_at: "desc" }, { id: "desc" }],
+      take,
+    })
+  ).map(show);
 export async function readDesk(
   tx: Tx,
   workspace_id: string,
   origin: string,
-  view: { state: State; cursor?: string; id?: string },
+  view: { state: State; cursor?: string; id?: string; find?: string },
   now = Date.now(),
 ): Promise<Desk> {
+  const wanted = view.find ? await matches(tx, workspace_id, view.find) : {};
   const groups = await tx.quote_requests.groupBy({
     by: ["state"],
-    where: { workspace_id },
+    where: { workspace_id, ...wanted },
     _count: true,
   });
   const counts = { new: 0, answered: 0, won: 0, lost: 0, spam: 0 };
@@ -277,7 +314,7 @@ export async function readDesk(
   const rows = await tx.quote_requests.findMany({
     where: {
       workspace_id,
-      ...(view.id ? { id: view.id } : { state: view.state }),
+      ...(view.id ? { id: view.id } : { state: view.state, ...wanted }),
     },
     include: shown,
     // The one that waits longest comes first. Everything else starts with the latest.

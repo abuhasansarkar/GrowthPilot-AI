@@ -1,3 +1,4 @@
+import { signInAt } from "../../../packages/contracts/access";
 export async function request<T = unknown>(
   path: string,
   data?: unknown,
@@ -55,8 +56,14 @@ export async function request<T = unknown>(
       response.status === 401 &&
       path.startsWith("/v1/") &&
       result?.message !== "Reauthentication failed"
-    )
-      location.replace("/account");
+    ) {
+      // Going away now would lose what somebody has just written.
+      if (method !== "GET" && location.pathname.startsWith("/workspace"))
+        throw Error(
+          "You have been signed out, so this was not saved. Sign in again in a new tab, then come back and save it here.",
+        );
+      location.replace(signInAt(location.pathname));
+    }
     throw Object.assign(
       Error(
         result?.message === "Forbidden"

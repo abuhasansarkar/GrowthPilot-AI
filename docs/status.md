@@ -285,3 +285,13 @@ Local PASS on phase/ui-refresh, 2026-12-31. Solo and Agency can be sold by the m
 - The compiled product also ran with `APP_ENV=production` and without the demo. Every page opened with the switches off and on, and the parts that a server does not offer answered 404.
 - 452 unit and 287 integration tests passed, with the production build, the replay of all migrations and the deployment script. All 98 browser tests passed, and a restored backup matched all 99 tables.
 - **Live gate BLOCKED:** unchanged. Nothing was deployed and no live service was called. Owner acceptance is open.
+
+## Full tester round
+
+**Local PASS** on phase/ui-refresh, 2027-01-02. The owner asked for a full test, fixes, small additions, light animations and a plan for the outside services. [Changes](changelog.md#full-tester-round-2027-01-02), [defects](bugs.md#full-tester-round-2027-01-02), [plan](AUTOMATION-PLAN.md).
+
+- 458 unit, 289 integration and 100 browser tests passed, with format, lint, typecheck and the production build. Three groups of tests ran side by side. The layout test failed once because the groups shared the sign-up limit, and passed alone.
+- 7,490 broken requests gave no server error. Before the fixes, 8,454 such requests gave 40. Every button of the workspace was pressed once. The accessibility check found nothing at two widths, apart from one contrast remark on Photo to post that three repeats did not show.
+- No migration, so the migration replay, the backup restore and the load test were not repeated.
+- Port 3100 runs the new build with the same database.
+- **Live gate BLOCKED:** unchanged. Nothing was deployed. Owner acceptance is open.

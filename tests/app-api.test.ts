@@ -1041,6 +1041,35 @@ it("compares local sandbox webhook responses for first delivery and duplicate", 
   await notify(localKey).expect(201, { result: "duplicate" });
   expect((await call("get", path, token)).body.invoices).toHaveLength(1);
 });
+it("keeps pasted text and refuses impossible values without a server error", async () => {
+  const { token } = await phone(),
+    { body } = await createWorkspace(token).expect(201),
+    base = "/v1/workspaces/" + body.id;
+  // Text from a PDF often carries characters that nobody can see.
+  await call("post", base + "/ideas", token)
+    .send({
+      action: "create",
+      title: "Clean\u0000 gutters",
+      note: "cut \ud83d here",
+      tags: [],
+    })
+    .expect(201);
+  const { text } = await call("get", base + "/ideas", token).expect(200);
+  expect(text).toContain('"Clean gutters"');
+  expect(text).toContain("cut \ufffd here");
+  await call("get", base + "/search?q=Clean%00%20gutters", token).expect(200);
+  await call("get", "/v1/workspaces?q=a%00b", token).expect(200);
+  for (const range of ["from=NaN&to=x", "from=&to=2027-01-01"])
+    for (const page of ["/economics?", "/insights?", "/insights/export?"])
+      await call("get", base + page + range, token).expect(400);
+  const { body: refused } = await call("post", base + "/tasks/status", token)
+    .send({ action: "finish", id: randomUUID(), revision: 99999999999 })
+    .expect(400);
+  expect(refused.field).toBe("revision");
+  // An old tab can still ask for a workspace that is gone.
+  const gone = "/v1/workspaces/" + randomUUID() + "/journeys/mine";
+  await call("get", gone, token).expect(404);
+});
 it("matched the document with every answer above", () => {
   const rows = readFileSync(log, "utf8").trim().split("\n");
   expect(rows.length).toBeGreaterThan(20);

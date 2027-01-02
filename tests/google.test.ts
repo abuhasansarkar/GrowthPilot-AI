@@ -116,14 +116,18 @@ it("binds Google redirects to a browser and handles cancellation", async () => {
 });
 it("returns a Google sign-in that a phone app started to its own page", async () => {
   const challenge = "a".repeat(43);
-  for (const [waiting, page] of [
-    [challenge, "/account?app=" + challenge],
-    ["https://invalid.test", "/workspace"],
-  ]) {
+  const open = "/workspace/portal/" + randomUUID();
+  for (const [query, page] of [
+    [{ app: challenge }, "/account?app=" + challenge],
+    [{ app: "https://invalid.test" }, "/workspace"],
+    // The page that somebody asked for before the sign-in.
+    [{ next: open }, open],
+    [{ next: "//invalid.test/workspace" }, "/workspace"],
+  ] as const) {
     const agent = request.agent(app.getHttpServer());
     const start = await agent
       .post("/api/auth/google")
-      .query({ app: waiting })
+      .query(query)
       .set("origin", origin)
       .send({})
       .expect(200);

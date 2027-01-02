@@ -33,6 +33,8 @@ import {
   received,
   reminders,
   setup,
+  sheet,
+  sheetLimit,
   states,
   submission,
   view,
@@ -49,6 +51,7 @@ import {
   opened,
   openToken,
   readDesk,
+  readSheet,
   remind,
   StaleForm,
   stopReminder,
@@ -326,6 +329,11 @@ export class Leads {
   @ApiQuery({ name: "state", enum: [...states], required: false })
   @ApiQuery({ name: "cursor", type: String, format: "uuid", required: false })
   @ApiQuery({ name: "id", type: String, format: "uuid", required: false })
+  @ApiQuery({
+    name: "find",
+    required: false,
+    schema: { type: "string", maxLength: 80 },
+  })
   @Header("Cache-Control", "private, no-store")
   read(@Req() req: Request, @Param("wid") w: string, @Query() raw: unknown) {
     return owned(req, w, (tx) => readDesk(tx, w, origin, parse(view, raw)));
@@ -341,6 +349,25 @@ export class Leads {
         (await change(tx, w, input)) || ("id" in input ? input.id : undefined);
       await audit(tx, actor, w, "lead_" + input.action, id);
       return readDesk(tx, w, origin, { state: "new", id });
+    });
+  }
+  // The owner's own list of customers, to keep or to open in a spreadsheet.
+  @Get("export")
+  @FileReply("text/csv", 200)
+  @Header("Cache-Control", "private, no-store")
+  @Header("Content-Type", "text/csv; charset=utf-8")
+  @Header("Content-Disposition", 'attachment; filename="quote-requests.csv"')
+  export(@Req() req: Request, @Param("wid") w: string) {
+    return owned(req, w, async (tx, actor) => {
+      const { timezone } = await tx.workspace.findUniqueOrThrow({
+        where: { id: w },
+        select: { timezone: true },
+      });
+      const rows = await readSheet(tx, w, sheetLimit);
+      await audit(tx, actor, w, "lead_export");
+      return sheet(rows, (time) =>
+        wall(Date.parse(time), timezone).slice(0, 16).replace("T", " "),
+      );
     });
   }
   @Get("sources")

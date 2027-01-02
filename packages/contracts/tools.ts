@@ -188,6 +188,7 @@ const names: Record<string, string> = {
   lead_customer: "Added a quote request to Sales CRM",
   lead_erase: "Erased the details of a quote request",
   lead_add: "Added a call or visit",
+  lead_export: "Downloaded quote requests",
   ask_setup: "Changed the review link or message",
   ask_ask: "Asked a customer for a review",
   ask_remind: "Reminded a customer about a review",

@@ -237,6 +237,7 @@ launch(
   ],
   [
     "API_URL",
+    "APP_URL",
     "APP_ENV",
     "META_LIVE",
     "CUSTOMER_MAIL_LIVE",

@@ -29,6 +29,7 @@ import {
   profile,
   type Change,
 } from "../../packages/contracts/access";
+import { tidy } from "../../packages/contracts/tidy";
 import { firstPlan, nextWorkspace, writable } from "../../packages/db/billing";
 import { transaction } from "../../packages/db";
 import {
@@ -44,7 +45,7 @@ type Tx = Prisma.TransactionClient;
 const digest = (token: string) =>
   createHash("sha256").update(token).digest("hex");
 export function parse<T>(shape: z.ZodType<T>, input: unknown) {
-  const result = shape.safeParse(input);
+  const result = shape.safeParse(tidy(input));
   if (!result.success) {
     // Names of fields only, never what somebody typed.
     const fields = [
