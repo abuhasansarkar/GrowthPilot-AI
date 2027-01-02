@@ -279,9 +279,9 @@ Local PASS on phase/ui-refresh, 2026-12-31. Solo and Agency can be sold by the m
 
 ## One folder for the project
 
-**Local PASS** on phase/ui-refresh, 2027-01-02. The owner wants to work in `GrowthPilot-AI` only. The work of `GrowthPilot-Live` is merged here. `GrowthPilot-QA` held an older state: each of its 187 test names and 53 API routes is in this folder already. Both states stay in Git as the local branches phase/live-automation and phase/qa-audit.
+**Local PASS** on phase/ui-refresh, 2027-01-02. The owner wants to work in `GrowthPilot-AI` only. The work of `GrowthPilot-Live` is merged here. `GrowthPilot-QA` held an older state: each of its 187 test names and 53 API routes is in this folder already. Both folders are removed. Their states stay in Git as the local branches phase/live-automation and phase/qa-audit, which are not on GitHub. Their settings, logs and pictures are in `.local/backups` on the owner's computer.
 
 - The merge showed three defects that customers of a real server would have met. They are fixed, see [the defect log](bugs.md#one-folder-2027-01-02).
 - The compiled product also ran with `APP_ENV=production` and without the demo. Every page opened with the switches off and on, and the parts that a server does not offer answered 404.
-- 452 unit and 287 integration tests passed, with the production build, the replay of all migrations and the deployment script. 42 of 98 browser tests had passed without a failure when the owner asked for the push. The rest runs here and in the checks on GitHub.
+- 452 unit and 287 integration tests passed, with the production build, the replay of all migrations and the deployment script. All 98 browser tests passed, and a restored backup matched all 99 tables.
 - **Live gate BLOCKED:** unchanged. Nothing was deployed and no live service was called. Owner acceptance is open.

@@ -2,16 +2,16 @@
 
 ## Local app চালু করা
 
-প্রথমে [Account](http://127.0.0.1:3000/account) এবং [Ready](http://127.0.0.1:4000/ready) খুলুন। আগে থেকেই চললে দ্বিতীয় instance চালাবেন না। বন্ধ থাকলে Docker Desktop চালু করে QA copy-তে PowerShell থেকে চালান।
+প্রথমে [Account](http://127.0.0.1:3000/account) এবং [Ready](http://127.0.0.1:4000/ready) খুলুন। আগে থেকেই চললে দ্বিতীয় instance চালাবেন না। বন্ধ থাকলে Docker Desktop চালু করে এই folder-এ PowerShell থেকে চালান।
 
 ```powershell
-Set-Location D:\web\GrowthPilot-QA
-$env:COMPOSE_PROJECT_NAME = "gpqa261226"
-docker compose -p gpqa261226 up -d
+Set-Location D:\web\GrowthPilot-AI
+$env:COMPOSE_PROJECT_NAME = "gpengineqa"
+docker compose -p gpengineqa up -d --wait
 node infra/start.mjs --preview
 ```
 
-আলাদা QA database, Mailpit ও secrets এই directory-তে আছে। মূল checkout-এর .env কপি করবেন না। Preview foreground-এ চালালে Ctrl+C দিয়ে বন্ধ করুন। মূল project একই ports ব্যবহার করলে আগে QA app বন্ধ করে এখানেই `docker compose -p gpqa261226 stop` চালান। কোনো volume মুছতে হবে না।
+Database, Mailpit ও local secrets এই folder-এই আছে। Preview foreground-এ চালালে Ctrl+C দিয়ে বন্ধ করুন। Container বন্ধ করতে `docker compose -p gpengineqa stop` চালান। কোনো volume মুছতে হবে না।
 
 ## প্রথমবার পরীক্ষা
 
