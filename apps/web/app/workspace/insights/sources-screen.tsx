@@ -8,7 +8,7 @@ import {
   type Advice,
   type CustomerSources,
 } from "../../../../../packages/contracts/customer-sources";
-import { waitingFor } from "../../../../../packages/contracts/leads";
+import { minutes } from "../../../../../packages/contracts/leads";
 import { usd } from "../../../../../packages/contracts/strategy";
 import {
   ChannelIcon,
@@ -22,8 +22,6 @@ import { InWorkspace, Messages, useResource } from "../resource";
 import { GoogleNumbers } from "./google-numbers";
 import css from "./performance.module.css";
 import own from "./sources.module.css";
-const minutes = (n: number) =>
-  n < 1 ? "Under a minute" : n < 60 ? n + " min" : waitingFor(n * 60000);
 export function SourcesScreen({ wid }: { wid: string }) {
   return (
     <InWorkspace wid={wid} title="Where customers came from">

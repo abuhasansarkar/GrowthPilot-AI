@@ -104,6 +104,39 @@ it("includes brand context but refuses personal details in earlier revisions", (
     ),
   ).toThrow();
 });
+it("gives the model the positioning and flags a draft without it", () => {
+  const g = {
+    ...arrange(),
+    position: {
+      statement: "For owners who care, Harbor Wash is a team.",
+      difference: "the same two people protect the plants.",
+    },
+  };
+  expect(evidence(g, plan)).toMatchObject({
+    positioning: g.position.statement,
+  });
+  expect(evidence(arrange(), plan).positioning).toBeUndefined();
+  const flags = (paragraphs: string[], ground = g) =>
+    quality(
+      {
+        kind: "copy",
+        title: "Driveways",
+        description: "d",
+        excerpt: "e",
+        outline: [],
+        paragraphs,
+      },
+      ground,
+      copy,
+    ).warnings.filter((w) => w.includes("sets you apart"));
+  expect(flags(["Driveway cleaning. Ask for a quote."])).toEqual([
+    "This draft does not say what sets you apart: the same two people protect the plants.",
+  ]);
+  expect(flags(["Driveway cleaning that spares your plants."])).toEqual([]);
+  expect(
+    flags(["Driveway cleaning."], { ...g, position: undefined } as never),
+  ).toEqual([]);
+});
 it("compares periods only with enough traffic, never overrides manual focus", () => {
   const g = arrange(),
     a = { ...plan, optimize: true };

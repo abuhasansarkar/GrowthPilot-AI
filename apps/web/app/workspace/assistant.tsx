@@ -296,6 +296,8 @@ export function Assistant({
                 <br />
                 Location · {answer.memory.location || "No approved location"}
                 <br />
+                Positioning · {answer.memory.position || "Not written yet"}
+                <br />
                 Brand voice · {answer.voice}
                 <br />
                 Restricted phrases · {answer.memory.rules}

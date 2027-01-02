@@ -234,6 +234,8 @@ Optional owner-only assistant uses the [Responses API with Structured Outputs](h
 
 Campaign v2 includes the selected edits, earlier suggestion excerpts and approved audience and location in model mode. Use only material cleared for the selected provider. The optional optimization decision stays local. Search research reads existing Search Console imports. Competitor comparisons are manual and do not fetch websites. Creative variants use the existing local PNG renderer. No extra scopes, keys or live delivery permissions.
 
+Campaign v3 (2027-01-02) also sends the positioning sentence of the CMO desk in model mode. The same check stops contact details, links and phone-like numbers in it before they leave the server. No extra scope, key or setting.
+
 ## Delivery verification
 
 Use the existing WordPress REST connection and Facebook Page permissions. The new owner checks read existing posts, retain the saved evidence on errors and never initiate a new send. No new outbound service or credentials. Local WordPress was exercised on version 7.2. Meta responses remain mocked or simulated. Revalidate live provider access, version support and permissions before enabling. [Decision 0024](adr/0024-publishing-recovery.md).

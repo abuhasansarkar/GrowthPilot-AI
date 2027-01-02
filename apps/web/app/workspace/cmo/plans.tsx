@@ -9,6 +9,7 @@ import {
   horizons,
   metrics,
   playbooks,
+  shared,
   show,
   verdicts,
   type GoalView,
@@ -24,7 +25,7 @@ import { Empty, Pill, readable } from "../ui";
 import { onSubmit, text } from "../resource";
 import type { Panel } from "./screen";
 import css from "./cmo.module.css";
-const states = {
+export const states = {
   upcoming: ["Starts later", "plain"],
   no_data: ["No records yet", "plain"],
   reached: ["Reached", "good"],
@@ -174,10 +175,10 @@ export function Goals({ data, busy, send, mark, version, fail }: Panel) {
             ))}
           </select>
         </label>
-        {["leads", "visits"].includes(metric) && (
+        {(shared as readonly string[]).includes(metric) && (
           <p className="hint">
-            The website does not say which market a visitor belongs to, so this
-            count covers both.
+            Nobody is asked which market they belong to, so this count covers
+            both.
           </p>
         )}
         <label>

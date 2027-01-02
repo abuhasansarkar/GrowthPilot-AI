@@ -212,6 +212,7 @@ tests/production.test.ts covers settings, keys, alerts, the public texts and the
 Owner click path: CMO desk → accept a recommendation with a task → Tasks → mark it as done → Decisions → record the result. Then Insights → Ad costs → import a file → Ad previews → approve and export. Then Client reports → create, publish and create a link → open the link in a private window → turn the link off and reload.
 
 - tests/strategy.test.ts, tests/economics.test.ts, tests/sales.test.ts and tests/journeys.test.ts cover the rules without a database.
+- CMO desk → Positioning → answer five questions → save → Budget → enter a cost → save → next month → start from last month’s plan → Quarter → answer one question → print. tests/marketing.test.ts, tests/marketing-plan.test.ts and tests/marketing.spec.ts cover this path.
 - tests/office.test.ts covers roles, tenants, signed imports, approvals, links, the weekly brief, the model gate and the download with a real database.
 - tests/cmo.spec.ts, tests/growth.spec.ts, tests/journeys.spec.ts and tests/sales.spec.ts cover the browser paths at 360, 768 and 1440 px with accessibility scans.
 - `pnpm release:scale` measures a large workspace and proves its deletion. Run it on a disposable local database.

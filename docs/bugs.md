@@ -365,3 +365,11 @@ Found with a load of 40 people who open eight requests each, on five database co
 - A full disk and automatic work that stands still gave no alert. Covered in tests/lanes.test.ts and tests/app-api.test.ts.
 - GitHub's check of commit 25f9c19 failed in tests/return.spec.ts. The test pressed "Sign in" more often than the limit allows and did not wait. The test now signs in like the others.
 - The same test then found a defect that the last round had fixed only in part. The page reads by itself every minute and when somebody comes back to the tab. When the sign-in had ended, that read led to the sign-in page, and a half written text was lost. A page where somebody has typed now stays and says so. Covered in tests/return.spec.ts.
+
+## CMO round, 2027-01-02
+
+- The CMO desk did not know about quote requests, Google reviews or customer emails. Somebody could wait three days for an answer while the desk asked for more posts. Covered in tests/strategy.test.ts and tests/marketing-plan.test.ts.
+- The advice "Start counting website leads" sent a business without a form to the signing key of its own website. It now leads to the quote form, which counts by itself. Covered in tests/strategy.test.ts.
+- The new Quarter page took 4.1 seconds with 4,000 quote requests, close to the 5 seconds after which a transaction ends. It worked out the month of each request again and again. The database counts them now, and the page takes 0.8 seconds on the same computer. `pnpm release:scale` measures the budget and the quarter from now on.
+- The new desk was twice as slow as the old one, because it read the two months one after the other with about ten queries each. It reads both at once now and is close to the old time.
+- GitHub's check of commit 7596166 failed in tests/app-api.test.ts. The test sent a change and a read at the same moment and expected the read first. The database lets whoever waits longest go first, so the read stood behind the change there. The product is right, because a busy business could never save otherwise. The test now sends them in a fixed order. It failed on this computer too when the change was made to arrive first.

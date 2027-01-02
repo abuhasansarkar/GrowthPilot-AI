@@ -10,6 +10,7 @@ import { portfolioRow } from "../packages/db/client-reports";
 import { readGrowth } from "../packages/db/growth-archive";
 import { read } from "../packages/db/sales-book";
 import { readDesk } from "../packages/db/strategy";
+import { readBudget, readQuarter } from "../packages/db/marketing";
 import { preset } from "../packages/contracts/journeys";
 import { evaluate } from "../packages/db/journeys";
 import { day } from "../packages/contracts/planner";
@@ -21,7 +22,13 @@ const admin = new Client({ connectionString: url.href });
 const wid = randomUUID(),
   user = randomUUID(),
   today = new Date().toISOString().slice(0, 10);
-const size = { customers: 2000, sales: 5000, entries: 10000, costs: 3000 };
+const size = {
+  customers: 2000,
+  sales: 5000,
+  entries: 10000,
+  costs: 3000,
+  requests: 4000,
+};
 async function leftovers() {
   const { rows } = await admin.query<{ t: string }>(
     "SELECT c.table_name AS t FROM information_schema.columns c JOIN information_schema.tables b USING(table_schema,table_name) WHERE c.table_schema='public' AND c.column_name='workspace_id' AND b.table_type='BASE TABLE'",
@@ -78,6 +85,13 @@ async function main() {
       "INSERT INTO conversion_events(workspace_id,source_event_id,type,digest,occurred_at,consent,visitor,simulated) SELECT $1,'scale-'||i,CASE WHEN i%10=0 THEN 'form_success' ELSE 'click' END,md5(i::text),now()-(i%180)*interval '1 day',true,'visitor-'||(i%3000),true FROM generate_series(1,20000) i",
       [wid],
     );
+    await admin.query(
+      `INSERT INTO quote_requests(workspace_id,state,name,email,service,heard,digest,value,received_at,answered_at,closed_at)
+     SELECT $1,CASE i%4 WHEN 0 THEN 'won' WHEN 1 THEN 'lost' WHEN 2 THEN 'answered' ELSE 'new' END,'Example '||i,'lead-'||i||'@example.test','Sample',CASE WHEN i%3=0 THEN 'google' WHEN i%3=1 THEN 'friend' END,md5(i::text),CASE WHEN i%4=0 THEN 20000 END,
+       now()-(i%180)*interval '1 day'-interval '2 hours',CASE WHEN i%4<3 THEN now()-(i%180)*interval '1 day'-interval '1 hour' END,CASE WHEN i%4<2 THEN now()-(i%180)*interval '1 day' END
+     FROM generate_series(1,$2::int) i`,
+      [wid, size.requests],
+    );
     await admin.query("ANALYZE");
     const workerStart = performance.now();
     const count = await transaction(user, wid, async (tx) => {
@@ -115,6 +129,11 @@ async function main() {
           );
         }),
       desk: () => transaction(user, wid, (tx) => readDesk(tx, wid, false)),
+      budget: () => transaction(user, wid, (tx) => readBudget(tx, wid)),
+      quarter: () =>
+        transaction(user, wid, (tx) =>
+          readQuarter(tx, wid, () => Promise.reject(Error("No test is open"))),
+        ),
       portfolio: () => transaction(user, wid, (tx) => portfolioRow(tx, wid)),
       economics: () =>
         transaction(user, wid, (tx) =>

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { within } from "./planner";
 import { segments, type Segment } from "./outcomes";
+import { unproven } from "./positioning";
 
 export const platforms = [
   "Google Ads",
@@ -413,15 +414,7 @@ export function checkAd(d: AdDraft, facts: string[]) {
   each("headline", d.headlines, f.headline, f.headlines);
   each("text", d.texts, f.text, f.texts);
   // A number, price or superlative needs an approved brand fact that contains it.
-  const known = facts.join("\n").normalize("NFKC").toLowerCase();
-  const claims = [...d.headlines, ...d.texts]
-    .join("\n")
-    .normalize("NFKC")
-    .toLowerCase()
-    .match(
-      /[$€£]?\p{N}[\p{N}.,]*%?|discount|guarantee\w*|certif\w*|cheapest|best in|award\w*|top.rated|fully insured|licensed|free\b|money.back|half.off|testimon\w*|voted|clinically|proven|number one|#1/giu,
-    );
-  const missing = [...new Set(claims ?? [])].filter((c) => !known.includes(c));
+  const missing = unproven([...d.headlines, ...d.texts], facts);
   if (missing.length)
     errors.push(
       "Not found in approved brand facts: " +

@@ -41,6 +41,7 @@ import {
 import { settings } from "../providers";
 import { connectionView, report } from "./insights";
 import { team } from "./journeys";
+import { readSignals } from "./marketing";
 import { read } from "./sales-book";
 type Tx = Prisma.TransactionClient;
 export const localDay = (now: number, zone: string) =>
@@ -55,6 +56,8 @@ export async function readFacts(
   workspace_id: string,
   zone: string,
   now: number,
+  // The longest goal needs 90 days and an equal period before it.
+  back = 189,
 ): Promise<Facts> {
   const today = localDay(now, zone);
   const book = await read(tx, workspace_id, false);
@@ -62,21 +65,38 @@ export async function readFacts(
     where: { workspace_id },
     _min: { occurred_at: true },
   });
-  // The longest goal needs 90 days and an equal period before it.
-  const [start] = bounds(day(today, -189), today, zone);
+  const [start] = bounds(day(today, -back), today, zone);
   const days = await tx.$queryRaw<Facts["days"]>`
     SELECT to_char(occurred_at AT TIME ZONE ${zone},'YYYY-MM-DD') AS date,
      count(*) FILTER(WHERE type='click' AND link_id IS NOT NULL)::int AS visits,
      count(*) FILTER(WHERE type='form_success')::int AS leads
     FROM conversion_events WHERE workspace_id=${workspace_id}::uuid AND occurred_at>=${start} GROUP BY 1`;
+  const asked = { workspace_id, state: { not: "spam" } };
+  const { _min: first } = await tx.quote_requests.aggregate({
+    where: asked,
+    _min: { received_at: true },
+  });
+  // A request counts on the day it came and once more on the day it was won.
+  const asks = await tx.$queryRaw<Facts["asks"]["days"]>`
+    SELECT date,sum(asked)::int AS asked,sum(won)::int AS won FROM (
+     SELECT to_char(received_at AT TIME ZONE ${zone},'YYYY-MM-DD') AS date,1 AS asked,0 AS won FROM quote_requests
+      WHERE workspace_id=${workspace_id}::uuid AND state<>'spam' AND received_at>=${start}
+     UNION ALL SELECT to_char(closed_at AT TIME ZONE ${zone},'YYYY-MM-DD'),0,1 FROM quote_requests
+      WHERE workspace_id=${workspace_id}::uuid AND state='won' AND closed_at>=${start}) q GROUP BY date`;
   return {
     today,
     book,
     days,
+    asks: {
+      since: first.received_at
+        ? localDay(first.received_at.getTime(), zone)
+        : null,
+      days: asks,
+    },
     since: _min.occurred_at ? localDay(_min.occurred_at.getTime(), zone) : null,
   };
 }
-const asGoal = (g: goals): GoalInput => ({
+export const asGoal = (g: goals): GoalInput => ({
   market: g.market as Segment,
   metric: g.metric as Metric,
   starts: g.starts,
@@ -242,7 +262,16 @@ export async function gather(
   const issues = audits
     .flatMap((s) => s.issues ?? [])
     .filter((i) => !i.ignored && !i.unknown);
+  const { budget, position, ...signals } = await readSignals(
+    tx,
+    workspace_id,
+    name,
+    timezone,
+    facts,
+    now,
+  );
   const evidence: Evidence = {
+    ...signals,
     wid: workspace_id,
     facts,
     months,
@@ -270,7 +299,7 @@ export async function gather(
       where: { workspace_id, done_at: null, due: { lt: today } },
     }),
   };
-  return { evidence, timezone, name, audiences, links };
+  return { evidence, timezone, name, audiences, links, budget, position };
 }
 // Advice already answered this month stays out of the open list.
 export async function openAdvice(
@@ -348,11 +377,8 @@ export async function readDesk(
   model: boolean,
   now = Date.now(),
 ): Promise<Desk> {
-  const { evidence, timezone, audiences, links } = await gather(
-    tx,
-    workspace_id,
-    now,
-  );
+  const { evidence, timezone, audiences, links, budget, position } =
+    await gather(tx, workspace_id, now);
   const cards = scorecards(evidence),
     open = await openAdvice(tx, workspace_id, evidence);
   const rows = await tx.decisions.findMany({
@@ -382,6 +408,17 @@ export async function readDesk(
     timezone,
     demo: settings().DEMO_ENABLED,
     scorecards: cards,
+    demand: {
+      asked: budget.total.asked,
+      won: budget.total.won,
+      value: budget.total.value,
+      unpriced: budget.total.unpriced,
+      waiting: evidence.customers.waiting,
+      typicalMinutes: evidence.customers.typicalMinutes,
+      spent: budget.total.spent,
+      perRequest: budget.total.perRequest,
+    },
+    position,
     goals: evidence.goals,
     audiences: audiences.map((a) => ({
       id: a.id,

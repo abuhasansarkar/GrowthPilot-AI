@@ -215,6 +215,12 @@ Adds the function `automation_lag()`. It returns how many seconds the oldest tas
 
 Run pnpm migrate. An older build works with it. For rollback run `DROP FUNCTION automation_lag()` after the monitor of the older build has started.
 
+## Migration 0050_marketing_plan
+
+Adds `positions` with one row for each workspace, `budget_plans` with one row for each month and `quarter_reviews` with one row for each quarter. Forced row security keeps them with the owner. An editor may read `positions`, because the writing assistant uses it. All three are part of the download of the owner and leave with the workspace. No existing row changes.
+
+Take a dump, stop the app, then run pnpm migrate and pnpm generate. An older build ignores the tables. For rollback close goals that count `requests` or `requests_won` first, because the older build does not know these results, and delete decisions whose advice has the area `Reputation` or one of these results. Keep the tables.
+
 ## Locks and connections
 
 Every request of one business takes the lock of that business. A change takes it alone. A request that only reads takes it together with other readers, so the pages of a team open side by side and still never show half a change. `principal()` in apps/api/identity.ts decides it from the method. The return from a provider is a GET that saves something, so it counts as a change.

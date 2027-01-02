@@ -10,10 +10,11 @@ import {
   NotFoundException,
   Param,
   Post,
+  Query,
   Req,
   ServiceUnavailableException,
 } from "@nestjs/common";
-import { ApiCreatedResponse, ApiOkResponse } from "@nestjs/swagger";
+import { ApiCreatedResponse, ApiOkResponse, ApiQuery } from "@nestjs/swagger";
 import type { Prisma } from "@prisma/client";
 import type { Request } from "express";
 import { z } from "zod";
@@ -33,7 +34,22 @@ import {
   readFacts,
   scheduleBriefing,
 } from "../../packages/db/strategy";
+import { readBudget, readQuarter } from "../../packages/db/marketing";
 import { assign } from "../../packages/db/tasks";
+import {
+  budgetInput,
+  budgetQuery,
+  budgetView,
+  monthsAhead,
+} from "../../packages/contracts/budget";
+import { shift } from "../../packages/contracts/customer-sources";
+import { unproven } from "../../packages/contracts/positioning";
+import {
+  quarterOf,
+  quarterView,
+  reviewInput,
+  reviewQuery,
+} from "../../packages/contracts/quarter";
 import { ask } from "../../packages/providers/engine";
 import {
   advisorVersion,
@@ -66,6 +82,23 @@ async function zoneOf(tx: Tx, id: string) {
     })
   ).timezone;
 }
+async function soon(tx: Tx, id: string, month?: string) {
+  if (!month) return;
+  const today = localDay(Date.now(), await zoneOf(tx, id)).slice(0, 7);
+  if (month > shift(today, monthsAhead))
+    throw new BadRequestException(
+      "Plan up to " + monthsAhead + " months ahead.",
+    );
+}
+const lookBack = async (tx: Tx, id: string, quarter?: string) => {
+  const zone = await zoneOf(tx, id);
+  return readQuarter(
+    tx,
+    id,
+    (row) => arms(tx, id, experimentInput.parse(row.design), zone),
+    quarter,
+  );
+};
 async function decide(
   tx: Tx,
   workspace_id: string,
@@ -141,6 +174,48 @@ async function apply(
         });
     if (!count) throw stale();
     return scheduleBriefing(tx, workspace_id, zone, input, Date.now());
+  }
+  if (input.action === "position") {
+    const { revision, position: content } = input;
+    const facts = await tx.brand_facts.findMany({
+      where: { workspace_id, state: "approved" },
+      select: { id: true, field: true, value: true },
+    });
+    if (
+      content.proof.some(
+        (p) =>
+          !facts.some(
+            (f) => f.id === p && ["offer", "location"].includes(f.field),
+          ),
+      )
+    )
+      throw new BadRequestException(
+        "Choose approved facts of the Brand Hub as proof.",
+      );
+    const { proof, ...words } = content;
+    void proof;
+    // The difference ends up in posts, so it follows the rule for ads.
+    const missing = unproven(
+      Object.values(words),
+      facts.filter((f) => f.field !== "forbidden").map((f) => f.value),
+    );
+    if (missing.length)
+      throw new BadRequestException(
+        "Not found in approved brand facts: " +
+          missing.join(", ") +
+          ". Remove it or approve the fact in Brand Hub first.",
+      );
+    const { count } = revision
+      ? await tx.positions.updateMany({
+          where: { workspace_id, revision },
+          data: { content, revision: { increment: 1 } },
+        })
+      : await tx.positions.createMany({
+          data: [{ workspace_id, content }],
+          skipDuplicates: true,
+        });
+    if (!count) throw stale();
+    return;
   }
   const { id } = input,
     where = { workspace_id, id };
@@ -327,6 +402,80 @@ export class Strategy {
       await apply(tx, id, actor.id, input);
       await audit(tx, actor, id, "strategy_" + input.action);
       return readDesk(tx, id, modelEnabled(id));
+    });
+  }
+  @Get("budget")
+  @Header("Cache-Control", "private, no-store")
+  @ApiOkResponse({ schema: inputSchema(budgetView) })
+  @ApiQuery({ name: "month", required: false, example: "2027-01" })
+  budget(@Req() req: Request, @Param("wid") id: string, @Query() raw: unknown) {
+    return owned(req, id, async (tx) => {
+      const { month } = parse(budgetQuery, raw ?? {});
+      await soon(tx, id, month);
+      return readBudget(tx, id, month);
+    });
+  }
+  @Post("budget")
+  @Header("Cache-Control", "private, no-store")
+  @JsonBody(budgetInput)
+  @ApiCreatedResponse({ schema: inputSchema(budgetView) })
+  saveBudget(
+    @Req() req: Request,
+    @Param("wid") workspace_id: string,
+    @Body() raw: unknown,
+  ) {
+    return owned(req, workspace_id, async (tx, actor) => {
+      const { month, revision, content } = parse(budgetInput, raw);
+      await soon(tx, workspace_id, month);
+      const { count } = revision
+        ? await tx.budget_plans.updateMany({
+            where: { workspace_id, month, revision },
+            data: { content, revision: { increment: 1 } },
+          })
+        : await tx.budget_plans.createMany({
+            data: [{ workspace_id, month, content }],
+            skipDuplicates: true,
+          });
+      if (!count) throw stale();
+      await audit(tx, actor, workspace_id, "strategy_budget");
+      return readBudget(tx, workspace_id, month);
+    });
+  }
+  @Get("review")
+  @Header("Cache-Control", "private, no-store")
+  @ApiOkResponse({ schema: inputSchema(quarterView) })
+  @ApiQuery({ name: "quarter", required: false, example: "2026-Q4" })
+  review(@Req() req: Request, @Param("wid") id: string, @Query() raw: unknown) {
+    return owned(req, id, (tx) =>
+      lookBack(tx, id, parse(reviewQuery, raw ?? {}).quarter),
+    );
+  }
+  @Post("review")
+  @Header("Cache-Control", "private, no-store")
+  @JsonBody(reviewInput)
+  @ApiCreatedResponse({ schema: inputSchema(quarterView) })
+  saveReview(
+    @Req() req: Request,
+    @Param("wid") workspace_id: string,
+    @Body() raw: unknown,
+  ) {
+    return owned(req, workspace_id, async (tx, actor) => {
+      const { quarter, revision, content } = parse(reviewInput, raw);
+      const today = localDay(Date.now(), await zoneOf(tx, workspace_id));
+      if (quarter > quarterOf(today))
+        throw new BadRequestException("This quarter has not started.");
+      const { count } = revision
+        ? await tx.quarter_reviews.updateMany({
+            where: { workspace_id, quarter, revision },
+            data: { content, revision: { increment: 1 } },
+          })
+        : await tx.quarter_reviews.createMany({
+            data: [{ workspace_id, quarter, content }],
+            skipDuplicates: true,
+          });
+      if (!count) throw stale();
+      await audit(tx, actor, workspace_id, "strategy_review");
+      return lookBack(tx, workspace_id, quarter);
     });
   }
   // Off until the owner enables the model and 20 ratings reach a median of four.

@@ -11,7 +11,7 @@ import { Empty, Pill, readable } from "../ui";
 import { onSubmit, text } from "../resource";
 import type { Panel } from "./screen";
 import css from "./cmo.module.css";
-const results = {
+export const results = {
   worked: ["Worked", "good"],
   mixed: ["Mixed", "warn"],
   failed: ["Did not work", "bad"],

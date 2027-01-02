@@ -308,3 +308,17 @@ Local PASS on phase/ui-refresh, 2026-12-31. Solo and Agency can be sold by the m
 - GitHub's check of commit 25f9c19 is red because of one test. The correction is in this round.
 - **Open:** the product does not learn when an email to a customer could not be delivered or was reported as spam. This needs the webhook of the mail service and a public address. It should exist before customer emails go to many people.
 - **Live gate BLOCKED:** unchanged. Nothing was deployed. Owner acceptance is open.
+
+## CMO round
+
+**Local PASS** on phase/ui-refresh, 2027-01-02. The owner asked what a CMO normally looks after, what the product lacks and to close the gaps. [Comparison with sources](CMO-DUTIES.md), [changes](changelog.md#cmo-round-2027-01-02), [defects](bugs.md#cmo-round-2027-01-02), [decision](adr/0056-marketing-plan.md). Migration 0050, no new package and no new setting.
+
+- New: positioning, budget by source, quarter review, and a desk that reads quote requests, Google reviews and customer emails.
+- 474 unit, 283 integration and 100 browser tests passed, with format, lint, typecheck, the production build and the dependency audit. The migration replay checked 45 tenant tables. A restored dump of a test database matched in all 102 tables and 113 access rules.
+- With 4,000 quote requests and 5,000 sales the desk takes 0.75 seconds, the budget 0.02 and the quarter 0.54.
+- The long group of integration tests failed twice, with 10 and 30 failures, nearly all because a test took more than five seconds. Another project was running on the same computer. With four files at a time and a fresh database all passed, without a change to a test or a limit. The comparison showed that the new desk was twice as slow as the old one. It reads less often now and is close to the old time.
+- GitHub's check of commit 7596166 is red because of one test. The correction is in this round.
+- The deployment script, the short load test with 20 people and the demo data passed. Not repeated: the browser test that stops Redis, because the preview of the owner uses the same one, and the long load test with 40 people.
+- The owner asked for the commit, the push and the preview on port 3100. That database needs migration 0050, after a backup.
+- **Open:** owner acceptance.
+- **Live gate BLOCKED:** unchanged. Nothing was deployed and no live service was called.

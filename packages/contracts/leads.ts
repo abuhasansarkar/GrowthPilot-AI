@@ -284,6 +284,8 @@ export const waitingFor = (ms: number) => {
     ? hours + (hours === 1 ? " hour" : " hours")
     : days + (days === 1 ? " day" : " days");
 };
+export const minutes = (n: number) =>
+  n < 1 ? "Under a minute" : n < 60 ? n + " min" : waitingFor(n * 60000);
 export const ago = (received: string, now: number) => {
   const minutes = Math.max(0, Math.floor((now - Date.parse(received)) / 60000));
   return minutes < 1

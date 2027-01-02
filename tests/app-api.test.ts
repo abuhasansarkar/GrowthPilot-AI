@@ -15,7 +15,7 @@ import { AppModule } from "../apps/api/app";
 import { redis } from "../apps/api/limits";
 import { configure } from "../apps/api/setup";
 import { channels } from "../packages/contracts/planner";
-import { db, transaction } from "../packages/db";
+import { db } from "../packages/db";
 import { sign } from "../packages/providers/crm";
 import { sign as billingSign, trial } from "../packages/providers/billing";
 const localKey = vi.hoisted(() => {
@@ -1072,40 +1072,47 @@ it("keeps pasted text and refuses impossible values without a server error", asy
   await call("get", gone, token).expect(404);
 });
 it("reads a business side by side, and lets a change wait for its turn", async () => {
-  const { token, id } = await phone(),
+  const { token } = await phone(),
     { body } = await createWorkspace(token).expect(201),
     base = "/v1/workspaces/" + body.id;
-  // Another page of the same business is still being read.
-  let free = () => {};
-  const held = new Promise<void>((done) => (free = done));
-  let started = () => {};
-  const ready = new Promise<void>((done) => (started = done));
-  const other = transaction(
-    id,
-    body.id,
-    async () => {
-      started();
-      await held;
-    },
-    true,
+  // Another page of the same business is still being read. A connection of its
+  // own holds the lock, because Prisma ends a transaction after five seconds.
+  const other = await admin.connect();
+  await other.query("BEGIN");
+  await other.query(
+    "SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))",
+    [body.id],
   );
-  await ready;
-  let saved = false;
-  const change = call("post", base + "/ideas", token)
-    .send({ action: "create", title: "Autumn offer", note: "", tags: [] })
-    .then((r) => ((saved = true), r.status));
+  let saved = false,
+    change: Promise<number> | undefined;
   try {
-    // With a lock for one reader only, this answer could not come before free().
+    // With a lock for one reader only, this answer could not come before the commit.
     const answer = await Promise.race([
       call("get", base + "/ideas", token).then((r) => r.status),
-      new Promise((done) => setTimeout(() => done("still waiting"), 4000)),
+      new Promise((done) => setTimeout(() => done("still waiting"), 8000)),
     ]);
     expect(answer).toBe(200);
+    // The change starts after that read. Whoever reads later stands behind it,
+    // so that a busy business can still save.
+    change = call("post", base + "/ideas", token)
+      .send({ action: "create", title: "Autumn offer", note: "", tags: [] })
+      .then((r) => ((saved = true), r.status));
+    await expect
+      .poll(
+        async () =>
+          (
+            await admin.query(
+              "SELECT count(*)::int AS n FROM pg_locks l JOIN pg_database d ON d.oid=l.database WHERE d.datname=current_database() AND l.locktype='advisory' AND NOT l.granted",
+            )
+          ).rows[0].n,
+        { timeout: 8000 },
+      )
+      .toBe(1);
     expect(saved).toBe(false);
   } finally {
-    free();
+    await other.query("COMMIT");
+    other.release();
   }
-  await other;
   expect(await change).toBe(201);
 }, 20000);
 it("opens Billing for the first time in several tabs at once", async () => {

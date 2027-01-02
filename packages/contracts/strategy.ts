@@ -2,6 +2,7 @@ import { z } from "zod";
 import { day } from "./planner";
 import { segments, type Segment } from "./outcomes";
 import { totals, type Book } from "./sales";
+import { position, positionView } from "./positioning";
 
 const date = z.iso.date().regex(/^20/);
 const line = z.string().trim().min(1).max(160);
@@ -29,7 +30,16 @@ export const metrics = {
   // Website events carry no market, so both markets share these two counts.
   leads: { label: "Form leads", money: false, markets: ["B2B", "B2C"] },
   visits: { label: "Tracked visits", money: false, markets: ["B2B", "B2C"] },
+  // Requests of the quote form and of people who called.
+  requests: { label: "Quote requests", money: false, markets: ["B2B", "B2C"] },
+  requests_won: {
+    label: "Requests won",
+    money: false,
+    markets: ["B2B", "B2C"],
+  },
 } as const;
+// These counts carry no market.
+export const shared = ["leads", "visits", "requests", "requests_won"] as const;
 export type Metric = keyof typeof metrics;
 const metric = z.enum(Object.keys(metrics) as [Metric]);
 export const horizons = [30, 60, 90] as const;
@@ -40,6 +50,11 @@ export type Facts = {
   // The first local day with a website event, or null before setup.
   since: string | null;
   days: { date: string; visits: number; leads: number }[];
+  // Everybody who asked for a quote, but no spam. Won on the day it was closed.
+  asks: {
+    since: string | null;
+    days: { date: string; asked: number; won: number }[];
+  };
 };
 const within = (value: string, from: string, to: string) =>
   value >= from && value <= to;
@@ -56,6 +71,12 @@ export function measure(
     return f.days
       .filter((d) => within(d.date, from, to))
       .reduce((n, d) => n + d[key], 0);
+  }
+  if (key === "requests" || key === "requests_won") {
+    if (!f.asks.since || f.asks.since > to) return null;
+    return f.asks.days
+      .filter((d) => within(d.date, from, to))
+      .reduce((n, d) => n + d[key === "requests" ? "asked" : "won"], 0);
   }
   const people = new Set(
     f.book.customers.filter((c) => c.segment === segment).map((c) => c.id),
@@ -220,6 +241,7 @@ export const areas = [
   "Revenue",
   "Demand",
   "Retention",
+  "Reputation",
   "Content",
   "Measurement",
   "Strategy",
@@ -296,6 +318,7 @@ export const command = z.discriminatedUnion("action", [
     market,
     profile: audience,
   }),
+  z.strictObject({ action: z.literal("position"), revision, position }),
   z.strictObject({
     action: z.literal("audience_archive"),
     id,
@@ -359,6 +382,8 @@ export const scorecard = z.strictObject({
   acquisition: z.number().nullable(),
   // Recorded net sales divided by paying customers, over all time.
   value: z.number().nullable(),
+  // Net sales for each dollar of marketing in the month.
+  returns: z.number().nullable(),
   openDeals: count,
   openValue: count,
 });
@@ -433,6 +458,19 @@ export const desk = z.strictObject({
   timezone: z.string(),
   demo: z.boolean(),
   scorecards: z.array(scorecard),
+  // Quote requests of the month so far. They carry no market.
+  demand: z.strictObject({
+    asked: count,
+    won: count,
+    value: count,
+    unpriced: count,
+    // Everybody who still waits for an answer, from any month.
+    waiting: count,
+    typicalMinutes: count.nullable(),
+    spent: money,
+    perRequest: count.nullable(),
+  }),
+  position: positionView,
   goals: z.array(goalView),
   audiences: z.array(
     z.strictObject({ id, revision: known, market, profile: audience }),

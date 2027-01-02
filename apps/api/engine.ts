@@ -30,6 +30,7 @@ import {
   optimize,
   type Grounding,
 } from "../../packages/providers/engine";
+import { position, statement } from "../../packages/contracts/positioning";
 import { principal, type Actor } from "./identity";
 import { audit, member, scoped, parse } from "./workspaces";
 import { redis } from "./limits";
@@ -70,10 +71,12 @@ async function load(actor: Actor, workspace_id: string, id: string, a: Assist) {
       orderBy: [{ locked: "desc" }, { updated_at: "desc" }, { id: "asc" }],
       select: { field: true, value: true },
     });
-    const { locale } = await tx.workspace.findUniqueOrThrow({
+    const { locale, name } = await tx.workspace.findUniqueOrThrow({
       where: { id: workspace_id },
-      select: { locale: true },
+      select: { locale: true, name: true },
     });
+    const chosen = await tx.positions.findUnique({ where: { workspace_id } });
+    const own = chosen && position.parse(chosen.content);
     const g: Grounding = {
       campaign,
       locale,
@@ -81,6 +84,9 @@ async function load(actor: Actor, workspace_id: string, id: string, a: Assist) {
         facts.find((f) => f.field === "tone")?.value || "Clear and helpful",
       brandAudience: facts.find((f) => f.field === "audience")?.value,
       location: facts.find((f) => f.field === "location")?.value,
+      position: own
+        ? { statement: statement(own, name), difference: own.difference }
+        : undefined,
       forbidden: facts
         .filter((f) => f.field === "forbidden")
         .map((f) => f.value),
@@ -215,6 +221,7 @@ export async function assistCampaign(
         audience: g.campaign.brief.audience,
         brandAudience: g.brandAudience,
         location: g.location,
+        position: g.position?.statement,
         rules: g.forbidden.length,
       },
       source: g.campaign.plan!.url,

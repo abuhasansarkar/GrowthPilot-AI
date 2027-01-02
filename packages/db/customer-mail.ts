@@ -10,7 +10,7 @@ import {
   type Person,
   type Way,
 } from "../contracts/customer-mail";
-import { current } from "../contracts/sales";
+import { current, type Book } from "../contracts/sales";
 import { newsHourly, newsMode } from "../providers/mail";
 import { read } from "./sales-book";
 type Tx = Prisma.TransactionClient;
@@ -22,9 +22,10 @@ export const mailDigest = (workspace_id: string, email: string) =>
 export async function readPeople(
   tx: Tx,
   workspace_id: string,
+  known?: Pick<Book, "customers" | "sales">,
 ): Promise<Person[]> {
   const where = { workspace_id };
-  const { customers, sales } = await read(tx, workspace_id, false);
+  const { customers, sales } = known ?? (await read(tx, workspace_id, false));
   const consents = new Map(
     (
       await tx.news_consents.findMany({

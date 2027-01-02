@@ -69,6 +69,7 @@ const facts = (more: Partial<Facts> = {}): Facts => ({
   today,
   since: null,
   days: [],
+  asks: { since: null, days: [] },
   book: { customers: [], sales: [], entries: [] },
   ...more,
 });
@@ -95,6 +96,28 @@ const evidence = (more: Partial<Evidence> = {}): Evidence => ({
   goals: [],
   experiments: [],
   overdueTasks: 0,
+  customers: {
+    form: true,
+    waiting: 0,
+    oldestHours: 0,
+    week: 0,
+    answered: 0,
+    typicalMinutes: null,
+    recent: { asked: 0, silent: 0, unpriced: 0, top: null },
+    closed: { won: 0, lost: 0 },
+    closedBefore: { won: 0, lost: 0 },
+    reviews: { link: true, unasked: 0 },
+    mail: { agreed: 0, daysSince: null },
+  },
+  plan: {
+    position: true,
+    lostProof: 0,
+    planned: null,
+    spent: null,
+    quiet: [],
+    askedLastMonth: 0,
+    review: null,
+  },
   ...more,
 });
 const keys = (e: Evidence) => recommend(e).map((a) => a.key.split(":")[0]);
@@ -242,6 +265,131 @@ it("orders advice by harm, shows evidence and never repeats without a reason", (
   expect(list.find((a) => a.key.startsWith("over_budget"))?.approval).toBe(
     "spend",
   );
+});
+it("listens to requests, reviews, past customers and the budget", () => {
+  const base = evidence();
+  const quiet = { ...base.customers, recent: { ...base.customers.recent } };
+  expect(keys(base)).toEqual(["tracking_missing"]);
+  const busy = evidence({
+    customers: {
+      ...quiet,
+      waiting: 2,
+      oldestHours: 50,
+      week: 4,
+      answered: 6,
+      typicalMinutes: 300,
+      recent: {
+        asked: 18,
+        silent: 6,
+        unpriced: 1,
+        top: { source: "google", asked: 9 },
+      },
+      closed: { won: 3, lost: 9 },
+      closedBefore: { won: 6, lost: 6 },
+      reviews: { link: false, unasked: 3 },
+      mail: { agreed: 5, daysSince: null },
+    },
+    plan: {
+      position: false,
+      lostProof: 1,
+      planned: 10000,
+      spent: 10001,
+      quiet: [{ line: "local", spent: 5000 }],
+      askedLastMonth: 5,
+      review: "2026-Q1",
+    },
+  });
+  expect(new Set(keys(busy))).toEqual(
+    new Set([
+      "tracking_missing",
+      "requests_waiting",
+      "slow_answers",
+      "win_rate_down",
+      "one_source",
+      "source_unknown",
+      "jobs_unpriced",
+      "reviews_unasked",
+      "customers_quiet",
+      "no_position",
+      "proof_lost",
+      "plan_over",
+      "line_quiet",
+      "quarter_review",
+    ]),
+  );
+  const first = recommend(busy).find((a) =>
+    a.key.startsWith("requests_waiting"),
+  )!;
+  expect(first).toMatchObject({ impact: 3, metric: "requests_won" });
+  expect(first.evidence[1]!.value).toBe("2 days");
+  expect(first.href).toBe("/workspace/leads/" + busy.wid);
+  expect(brief(busy, scorecards(busy), recommend(busy)).good).toContain(
+    "4 people asked for a quote in the last 7 days.",
+  );
+  // One step below each limit says nothing.
+  const calm = evidence({
+    customers: {
+      ...quiet,
+      waiting: 3,
+      oldestHours: 23,
+      answered: 4,
+      typicalMinutes: 999,
+      recent: {
+        asked: 12,
+        silent: 2,
+        unpriced: 0,
+        top: { source: "google", asked: 6 },
+      },
+      closed: { won: 1, lost: 8 },
+      closedBefore: { won: 9, lost: 0 },
+      reviews: { link: true, unasked: 2 },
+      mail: { agreed: 9, daysSince: 89 },
+    },
+    plan: {
+      ...base.plan,
+      planned: 10000,
+      spent: 10000,
+      quiet: [{ line: "local", spent: 5000 }],
+      askedLastMonth: 4,
+    },
+  });
+  expect(keys(calm)).toEqual(["tracking_missing"]);
+});
+it("asks for a budget once money is spent without a limit", () => {
+  const plan = { ...evidence().plan, spent: 7000 };
+  expect(keys(evidence({ plan }))).toContain("no_budget");
+  const months = {
+    B2B: { current: { ...empty(), budget: 9000 }, previous: null, ads: null },
+    B2C: { current: null, previous: null, ads: null },
+  };
+  // A budget in the monthly figures is a limit too.
+  expect(keys(evidence({ plan, months }))).not.toContain("no_budget");
+  expect(keys(evidence())).not.toContain("no_budget");
+});
+it("sends a business without a form to the form first", () => {
+  const e = evidence();
+  const open = (form: boolean) =>
+    recommend({ ...e, customers: { ...e.customers, form } })[0]!.href;
+  expect(open(true)).toBe("/workspace/insights/" + e.wid);
+  expect(open(false)).toBe("/workspace/leads/" + e.wid);
+});
+it("counts requests and won requests as goals of both markets", () => {
+  const asked = facts({
+    asks: {
+      since: "2026-06-02",
+      days: [
+        { date: "2026-06-02", asked: 2, won: 0 },
+        { date: "2026-06-20", asked: 1, won: 2 },
+      ],
+    },
+  });
+  const june = ["2026-06-01", today] as const;
+  expect(measure(asked, "requests", "B2B", ...june)).toBe(3);
+  expect(measure(asked, "requests_won", "B2C", ...june)).toBe(2);
+  expect(measure(facts(), "requests", "B2B", ...june)).toBeNull();
+  expect(
+    measure(asked, "requests", "B2B", "2026-05-01", "2026-05-31"),
+  ).toBeNull();
 });
 it("asks for enough data before it judges leads and lost deals", () => {
   const days = (visits: number, leads: number, from: number) =>

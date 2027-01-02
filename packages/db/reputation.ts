@@ -7,7 +7,7 @@ import {
   type Desk,
   type Person,
 } from "../contracts/reputation";
-import { current } from "../contracts/sales";
+import { current, type Book } from "../contracts/sales";
 import { read } from "./sales-book";
 type Tx = Prisma.TransactionClient;
 type Ask = Prisma.review_asksGetPayload<object>;
@@ -24,6 +24,7 @@ export async function readDesk(
   tx: Tx,
   workspace_id: string,
   now = Date.now(),
+  known?: Pick<Book, "customers" | "sales">,
 ): Promise<Desk> {
   const { name: business } = await tx.workspace.findUniqueOrThrow({
     where: { id: workspace_id },
@@ -41,7 +42,7 @@ export async function readDesk(
     orderBy: [{ closed_at: "desc" }, { id: "asc" }],
   });
   const asks = await tx.review_asks.findMany({ where: { workspace_id } });
-  const book = await read(tx, workspace_id, false);
+  const book = known ?? (await read(tx, workspace_id, false));
   const people = new Map(book.customers.map((c) => [c.id, c]));
   const found: Person[] = [
     ...requests.map((r) => ({

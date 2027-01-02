@@ -1,5 +1,8 @@
 import { day } from "./planner";
 import { segments, summary, type Figures, type Segment } from "./outcomes";
+import { lines, type Line } from "./budget";
+import { sourceNames, type Source } from "./leads";
+import { quarterName } from "./quarter";
 import { current, totals } from "./sales";
 import {
   adviceShape,
@@ -58,6 +61,42 @@ export type Evidence = {
   goals: GoalView[];
   experiments: ExperimentView[];
   overdueTasks: number;
+  // What people ask for, what they say afterwards and who can be written to.
+  customers: {
+    // A public quote form is open.
+    form: boolean;
+    waiting: number;
+    oldestHours: number;
+    // The last 7 days.
+    week: number;
+    // Form requests of the last 28 days that got an answer.
+    answered: number;
+    typicalMinutes: number | null;
+    // Requests received in the last 90 days.
+    recent: {
+      asked: number;
+      silent: number;
+      unpriced: number;
+      top: { source: Source; asked: number } | null;
+    };
+    // Closed in the last 90 days, and in the 90 days before.
+    closed: { won: number; lost: number };
+    closedBefore: { won: number; lost: number };
+    reviews: { link: boolean; unasked: number };
+    mail: { agreed: number; daysSince: number | null };
+  };
+  plan: {
+    position: boolean;
+    lostProof: number;
+    // This month on the budget page.
+    planned: number | null;
+    spent: number | null;
+    // Lines of last month with a cost and without a request.
+    quiet: { line: Line; spent: number }[];
+    askedLastMonth: number;
+    // The quarter that ended, when it has records and no review.
+    review: string | null;
+  };
 };
 const percent = (n: number) => (n * 100).toFixed(1).replace(/\.0$/, "") + "%";
 const plural = (n: number, one: string, many = one + "s") =>
@@ -113,6 +152,7 @@ export function scorecards(e: Evidence): Scorecard[] {
       contribution: s?.contribution ?? null,
       customers,
       acquisition: spend !== null && customers ? spend / customers : null,
+      returns: spend && net !== null ? net / spend : null,
       value: paying ? totals(entries).net / paying : null,
       openDeals: open.length,
       openValue: open.reduce((n, d) => n + d.value, 0),
@@ -219,18 +259,214 @@ export function recommend(e: Evidence): Advice[] {
       metric: "visits",
     });
 
+  const c = e.customers;
+  if (c.waiting && c.oldestHours >= 24)
+    add({
+      key: at("requests_waiting"),
+      area: "Revenue",
+      title: "Answer the people who wait for a quote",
+      why: "They asked you for work and heard nothing for a day or longer. No campaign brings a buyer closer than this.",
+      evidence: [
+        { label: "Waiting for an answer", value: String(c.waiting) },
+        {
+          label: "Longest wait",
+          value: plural(Math.floor(c.oldestHours / 24), "day"),
+        },
+      ],
+      step: "Call or write to the oldest request first, then mark it as answered.",
+      href: url("leads"),
+      impact: 3,
+      confidence: "high",
+      phase: 30,
+      metric: "requests_won",
+    });
+  if (c.answered >= 5 && c.typicalMinutes !== null && c.typicalMinutes >= 240)
+    add({
+      key: at("slow_answers"),
+      area: "Revenue",
+      title: "Shorten the time until people get an answer",
+      why: "People often ask several businesses at once. Half of yours waited longer than the time below.",
+      evidence: [
+        {
+          label: "Typical answer time, 28 days",
+          value: plural(Math.round(c.typicalMinutes / 60), "hour"),
+        },
+        { label: "Answered requests", value: String(c.answered) },
+      ],
+      step: "Name one person who answers during working hours and turn on phone notices.",
+      href: url("leads"),
+      impact: 2,
+      confidence: c.answered >= 15 ? "high" : "medium",
+      phase: 30,
+      metric: "requests_won",
+    });
+  const closed = c.closed.won + c.closed.lost,
+    closedBefore = c.closedBefore.won + c.closedBefore.lost;
+  if (
+    closed >= 10 &&
+    closedBefore >= 10 &&
+    c.closed.won / closed < (c.closedBefore.won / closedBefore) * 0.8
+  )
+    add({
+      key: at("win_rate_down"),
+      area: "Revenue",
+      title: "Fewer requests become jobs",
+      why: "The share of won requests fell by more than a fifth. More advertising would bring more of the same, so find the reason first.",
+      evidence: [
+        {
+          label: "Won, last 90 days",
+          value:
+            percent(c.closed.won / closed) +
+            " (" +
+            c.closed.won +
+            " of " +
+            closed +
+            ")",
+        },
+        {
+          label: "90 days before",
+          value:
+            percent(c.closedBefore.won / closedBefore) +
+            " (" +
+            c.closedBefore.won +
+            " of " +
+            closedBefore +
+            ")",
+        },
+      ],
+      step: "Call three people who said no and ask what decided it.",
+      href: url("leads"),
+      impact: 2,
+      confidence: closed >= 30 && closedBefore >= 30 ? "high" : "medium",
+      phase: 30,
+      metric: "requests_won",
+    });
+  if (c.recent.top) {
+    const { source, asked } = c.recent.top,
+      named = c.recent.asked - c.recent.silent;
+    if (named >= 10 && asked * 3 > named * 2)
+      add({
+        key: at("one_source"),
+        area: "Risk",
+        title: "Most people find you in one way",
+        why: "When this source slows down, most new work stops with it. Build a second one while the first still works.",
+        evidence: [
+          {
+            label: sourceNames[source] + ", 90 days",
+            value: asked + " of " + named,
+          },
+        ],
+        step: "Choose a second source and give it a line in the budget for three months.",
+        href: url("cmo") + "?view=budget",
+        impact: 2,
+        confidence: named >= 30 ? "high" : "medium",
+        phase: 90,
+        metric: "requests",
+      });
+  }
+  if (c.recent.silent >= 3 && c.recent.silent * 3 >= c.recent.asked)
+    add({
+      key: at("source_unknown"),
+      area: "Measurement",
+      title: "Ask callers how they found you",
+      why: "For a third or more of the requests nobody knows the source, so the budget page cannot show what they cost.",
+      evidence: [
+        { label: "Requests, 90 days", value: String(c.recent.asked) },
+        { label: "Source not known", value: String(c.recent.silent) },
+      ],
+      step: "Ask one question on every call and choose the answer when you add the request.",
+      href: url("leads"),
+      impact: 1,
+      confidence: "high",
+      phase: 30,
+    });
+  if (c.recent.unpriced)
+    add({
+      key: at("jobs_unpriced"),
+      area: "Measurement",
+      title: "Write down what won jobs are worth",
+      why: "Without the value nobody can tell whether a source earns more than it costs.",
+      evidence: [
+        {
+          label: "Won without a value, 90 days",
+          value: String(c.recent.unpriced),
+        },
+      ],
+      step: "Open the won requests and add the value of each job.",
+      href: url("leads"),
+      impact: 1,
+      confidence: "high",
+      phase: 30,
+    });
+  if (c.reviews.unasked >= 3)
+    add({
+      key: at("reviews_unasked"),
+      area: "Reputation",
+      title: "Ask finished customers for a Google review",
+      why: "Reviews are read before people call, and these customers were not asked yet. Ask everybody the same way.",
+      evidence: [
+        {
+          label: "Finished jobs without a question",
+          value: String(c.reviews.unasked),
+        },
+        {
+          label: "Review link",
+          value: c.reviews.link ? "Saved" : "Not saved",
+        },
+      ],
+      step: c.reviews.link
+        ? "Send the prepared message to the newest customers first."
+        : "Save your Google review link, then send the prepared message.",
+      href: url("reputation"),
+      impact: 2,
+      confidence: "high",
+      phase: 30,
+      metric: "requests",
+    });
+  if (
+    c.mail.agreed >= 5 &&
+    (c.mail.daysSince === null || c.mail.daysSince >= 90)
+  )
+    add({
+      key: at("customers_quiet"),
+      area: "Retention",
+      title: "Write to the customers who want to hear from you",
+      why: "They agreed to emails and already know your work, so reaching them costs no advertising.",
+      evidence: [
+        { label: "Agreed to emails", value: String(c.mail.agreed) },
+        {
+          label: "Last email",
+          value:
+            c.mail.daysSince === null
+              ? "Never"
+              : plural(c.mail.daysSince, "day") + " ago",
+        },
+      ],
+      step: "Send one seasonal reminder with a single useful tip.",
+      href: url("customer-mail"),
+      approval: "creative",
+      impact: 2,
+      confidence: "medium",
+      phase: 30,
+      metric: "requests",
+    });
+
   if (!facts.since)
     add({
       key: at("tracking_missing"),
       area: "Measurement",
       title: "Start counting website leads",
-      why: "No website event has arrived yet. Without it the desk cannot tell which work brings quote requests.",
+      why: e.customers.form
+        ? "No website event has arrived yet. Without it the desk cannot tell which work brings quote requests."
+        : "No website event has arrived yet and no quote form is open. Without them the desk cannot tell which work brings quote requests.",
       evidence: [
         { label: "Website events", value: "None" },
         { label: "Published, last 28 days", value: String(content.published) },
       ],
-      step: "Connect the form event under Insights, then send a test.",
-      href: url("insights"),
+      step: e.customers.form
+        ? "Connect the form event under Insights, then send a test."
+        : "Open the quote form and put it on your website. It counts by itself.",
+      href: url(e.customers.form ? "insights" : "leads"),
       impact: 3,
       confidence: "high",
       phase: 30,
@@ -619,6 +855,124 @@ export function recommend(e: Evidence): Advice[] {
       });
   }
 
+  const p = e.plan,
+    budget = url("cmo") + "?view=budget";
+  const busy = !!book.sales.length || !!c.recent.asked || content.published > 0;
+  if (busy && !p.position)
+    add({
+      key: at("no_position"),
+      area: "Strategy",
+      title: "Write down why people choose you",
+      why: "Posts, ads and quotes each tell their own story until one sentence says who you serve and what sets you apart.",
+      evidence: [{ label: "Saved positioning", value: "None" }],
+      step: "Answer five short questions. The writing assistant uses the result.",
+      href: url("cmo") + "?view=position",
+      approval: "claims",
+      impact: 2,
+      confidence: "high",
+      phase: 30,
+    });
+  if (p.lostProof)
+    add({
+      key: at("proof_lost"),
+      area: "Strategy",
+      title: "Your positioning lost its proof",
+      why: "A fact that supports it is no longer approved in the Brand Hub.",
+      evidence: [
+        { label: "Facts no longer approved", value: String(p.lostProof) },
+      ],
+      step: "Approve the fact again or choose another one.",
+      href: url("cmo") + "?view=position",
+      approval: "claims",
+      impact: 2,
+      confidence: "high",
+      phase: 30,
+    });
+  const { months } = e;
+  const monthly = segments.some((m) => months[m].current?.budget != null);
+  const spending =
+    p.spent ??
+    (segments.some((m) => months[m].ads || months[m].current?.spend)
+      ? segments.reduce(
+          (n, m) => n + (months[m].current?.spend ?? months[m].ads ?? 0),
+          0,
+        )
+      : null);
+  if (spending && p.planned === null && !monthly)
+    add({
+      key: at("no_budget"),
+      area: "Strategy",
+      title: "Decide this month’s marketing budget",
+      why: "Money is being spent without a limit. A plan for each way people find you shows early what runs over.",
+      evidence: [
+        { label: "Spent this month", value: usd(spending) },
+        { label: "Planned", value: "Nothing" },
+      ],
+      step: "Set an amount for each line, or zero for what you leave out.",
+      href: budget,
+      approval: "spend",
+      impact: 2,
+      confidence: "high",
+      phase: 30,
+    });
+  if (
+    p.planned !== null &&
+    p.spent !== null &&
+    p.spent > p.planned &&
+    !list.some((a) => a.key.startsWith("over_budget:"))
+  )
+    add({
+      key: at("plan_over"),
+      area: "Risk",
+      title: "Marketing costs passed the monthly plan",
+      why: "The costs on the budget page are higher than the amount you planned for this month.",
+      evidence: [
+        { label: "Planned", value: usd(p.planned) },
+        { label: "Spent", value: usd(p.spent) },
+      ],
+      step: "Stop new spending in the line that runs over, or plan a higher amount.",
+      href: budget,
+      approval: "spend",
+      impact: 3,
+      confidence: "high",
+      phase: 30,
+    });
+  if (p.askedLastMonth >= 5)
+    for (const { line, spent } of p.quiet.slice(0, 2))
+      add({
+        key: at("line_quiet:" + line),
+        area: "Demand",
+        title: "Check what “" + lines[line].name + "” brings",
+        why: "Last month it cost money and nobody who asked for a quote named it. People forget, so ask callers before you stop it.",
+        evidence: [
+          { label: "Spent last month", value: usd(spent) },
+          {
+            label: "Requests that named it",
+            value: "0 of " + p.askedLastMonth,
+          },
+        ],
+        step: "Ask new callers for two weeks, then move the money or keep it.",
+        href: budget,
+        approval: "spend",
+        impact: 2,
+        confidence: p.askedLastMonth >= 15 ? "medium" : "low",
+        phase: 30,
+        metric: "requests",
+      });
+  if (p.review)
+    add({
+      key: "quarter_review:" + p.review,
+      area: "Strategy",
+      title: "Look back at " + quarterName(p.review),
+      why: "The quarter has ended and nothing says what to keep, stop or start. One page holds its numbers, goals and decisions.",
+      evidence: [{ label: "Saved review", value: "None" }],
+      step: "Read the page and answer three questions.",
+      href: url("cmo") + "?view=quarter",
+      impact: 2,
+      confidence: "high",
+      phase: 30,
+    });
+
   for (const g of e.goals)
     if (g.state === "behind" && g.elapsed >= 7)
       add({
@@ -829,6 +1183,13 @@ export function brief(
   if (e.content.published)
     good.push(
       plural(e.content.published, "post") + " published in the last 28 days.",
+    );
+  if (e.customers.week)
+    good.push(
+      (e.customers.week === 1
+        ? "1 person"
+        : e.customers.week.toLocaleString("en-US") + " people") +
+        " asked for a quote in the last 7 days.",
     );
   for (const a of open) if (a.impact === 3) risks.push(a.title + ".");
   const decide = open.slice(0, 5).map((a) => a.title + ". " + a.step);

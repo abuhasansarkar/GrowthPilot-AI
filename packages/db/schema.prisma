@@ -328,6 +328,31 @@ model briefings {
  workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
  @@id([workspace_id,day])
 }
+model positions {
+ workspace_id String @id @db.Uuid
+ content Json
+ revision Int @default(1)
+ updated_at DateTime @updatedAt @default(now()) @db.Timestamptz(6)
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+}
+model budget_plans {
+ workspace_id String @db.Uuid
+ month String
+ content Json
+ revision Int @default(1)
+ updated_at DateTime @updatedAt @default(now()) @db.Timestamptz(6)
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ @@id([workspace_id,month])
+}
+model quarter_reviews {
+ workspace_id String @db.Uuid
+ quarter String
+ content Json
+ revision Int @default(1)
+ updated_at DateTime @updatedAt @default(now()) @db.Timestamptz(6)
+ workspace Workspace @relation(fields:[workspace_id],references:[id],onDelete:Cascade,onUpdate:NoAction)
+ @@id([workspace_id,quarter])
+}
 model office_tasks {
  id String @id @db.Uuid
  workspace_id String @db.Uuid
@@ -442,6 +467,9 @@ model Workspace {
   experiments experiments[]
   decisions decisions[]
   briefing_plans briefing_plans?
+  positions positions?
+  budget_plans budget_plans[]
+  quarter_reviews quarter_reviews[]
   briefings briefings[]
   office_tasks office_tasks[]
   ad_costs ad_costs[]

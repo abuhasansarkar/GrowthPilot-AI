@@ -256,7 +256,9 @@ GET and POST /v1/workspaces/:wid/journeys require an owner. POST actions are `pr
 
 ## CMO desk and tasks
 
-GET /v1/workspaces/:wid/strategy returns the owner desk: scorecards, open recommendations, goals, audiences, tests, decisions, ratings and brief history. POST takes one of `audience`, `audience_archive`, `goal`, `goal_close`, `experiment`, `experiment_close`, `decide`, `outcome`, `score` and `briefing`, and returns the new desk. POST /strategy/advise returns a short AI explanation, or 403 while the quality gate, the model switch or the daily budget is closed.
+GET /v1/workspaces/:wid/strategy returns the owner desk: scorecards, open recommendations, goals, audiences, tests, decisions, ratings and brief history. POST takes one of `audience`, `audience_archive`, `goal`, `goal_close`, `experiment`, `experiment_close`, `decide`, `outcome`, `score`, `briefing` and `position`, and returns the new desk. POST /strategy/advise returns a short AI explanation, or 403 while the quality gate, the model switch or the daily budget is closed.
+
+GET /strategy/budget?month=2027-01 returns the plan of a month with the requests, won jobs and costs of each line, up to three months ahead. POST saves `month`, `revision` and `content`. GET /strategy/review?quarter=2026-Q4 returns the numbers, goals, decisions and tests of a quarter with the owner's answers. POST saves `quarter`, `revision` and `content` with `keep`, `stop` and `start`. Without a parameter both return the running period. A stale revision returns 409. All of them are owner-only and money is in USD cents. See [ADR 0056](adr/0056-marketing-plan.md).
 
 GET and POST /v1/workspaces/:wid/tasks serve owners and editors. An owner uses `create`, `move`, `finish` and `reopen`. An editor may finish or reopen assigned tasks only.
 

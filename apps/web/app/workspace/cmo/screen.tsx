@@ -14,6 +14,7 @@ import {
 } from "../../../../../packages/contracts/strategy";
 import { day } from "../../../../../packages/contracts/planner";
 import { request } from "../../request";
+import { minutes } from "../../../../../packages/contracts/leads";
 import { useShell, useWhen } from "../shell";
 import { Empty, Loading, PageHead, Pill, readable, zone } from "../ui";
 import {
@@ -26,14 +27,20 @@ import {
 } from "../resource";
 import { Audiences, Goals, Tests } from "./plans";
 import { Decisions } from "./decisions";
+import { Budget } from "./budget";
+import { Positioning } from "./positioning";
+import { Quarter } from "./quarter";
 import css from "./cmo.module.css";
 export type Panel = Resource<Desk> & { data: Desk; wid: string };
 const views = {
   desk: "This week",
   goals: "Goals",
+  budget: "Budget",
+  position: "Positioning",
   audiences: "Audiences",
   tests: "Tests",
   decisions: "Decisions",
+  quarter: "Quarter",
 };
 type View = keyof typeof views;
 export const weekdays = [
@@ -90,6 +97,12 @@ function Workspace({ wid }: { wid: string }) {
         <Week {...panel} />
       ) : view === "goals" ? (
         <Goals {...panel} />
+      ) : view === "budget" ? (
+        <Budget {...panel} />
+      ) : view === "position" ? (
+        <Positioning {...panel} />
+      ) : view === "quarter" ? (
+        <Quarter {...panel} />
       ) : view === "audiences" ? (
         <Audiences {...panel} />
       ) : view === "tests" ? (
@@ -168,6 +181,10 @@ function Week(panel: Panel) {
                     c.value === null ? "—" : usd(Math.round(c.value)),
                   ],
                   [
+                    "Sales per $1 spent",
+                    c.returns === null ? "—" : usd(Math.round(c.returns * 100)),
+                  ],
+                  [
                     c.market === "B2B" ? "Open deals" : "Open orders",
                     c.openDeals + (c.openDeals ? " · " + usd(c.openValue) : ""),
                   ],
@@ -182,6 +199,7 @@ function Week(panel: Panel) {
           </div>
         ))}
       </section>
+      <Demand {...panel} />
       <p className="hint">
         Saved monthly figures come first. Without them the desk uses recorded
         payments and imported ad costs for the month so far. A dash means no
@@ -255,6 +273,58 @@ function Week(panel: Panel) {
       </section>
       <Schedule {...panel} />
     </>
+  );
+}
+function Demand({ data, wid }: Panel) {
+  const { demand: d, position } = data;
+  return (
+    <section className={"card stack " + css.demand} aria-labelledby="demand">
+      <div className="row between">
+        <h2 id="demand">People who asked this month</h2>
+        <span className="row">
+          <Link className="link" href={"/workspace/leads/" + wid}>
+            Quote requests
+          </Link>
+          <Link
+            className="link"
+            href={"/workspace/cmo/" + wid + "?view=budget"}
+          >
+            Budget by source
+          </Link>
+        </span>
+      </div>
+      <dl>
+        {(
+          [
+            ["Asked for a quote", d.asked],
+            ["Became customers", d.won],
+            [
+              "Value of these jobs",
+              d.won && d.unpriced === d.won ? "No value yet" : usd(d.value),
+            ],
+            ["Waiting for an answer", d.waiting],
+            [
+              "Typical answer time",
+              d.typicalMinutes === null ? "—" : minutes(d.typicalMinutes),
+            ],
+            [
+              "Cost per request",
+              d.perRequest === null ? "—" : usd(d.perRequest),
+            ],
+          ] as const
+        ).map(([name, value]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {position.statement && (
+        <p>
+          <b>What you stand for:</b> {position.statement}
+        </p>
+      )}
+    </section>
   );
 }
 const urgency = { 3: "Urgent", 2: "Important", 1: "Improve" };

@@ -124,6 +124,7 @@ export const assistance = obj({
     service: str,
     audience: str,
     brandAudience: str.optional(),
+    position: str.optional(),
     location: str.optional(),
     rules: num,
   }),

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { day, type Library } from "../packages/contracts/planner";
 import { preset, type Overview } from "../packages/contracts/journeys";
 import { costRef, type Cost } from "../packages/contracts/economics";
+import { emptyBudget } from "../packages/contracts/budget";
 import type { Desk } from "../packages/contracts/strategy";
 import type { ReportDesk } from "../packages/contracts/office";
 import type { Entry, reasons, Stage } from "../packages/contracts/sales";
@@ -201,7 +202,30 @@ export async function growth(owner: Owner, wid: string) {
     });
     await owner.post(flows, { action: "enable", id, revision: 1 });
   }
-  const { advice } = await read();
+  const { advice, position } = await read();
+  await owner.post(strategy, {
+    action: "position",
+    revision: 0,
+    position: {
+      who: "homeowners and property managers in Tampa",
+      need: "want clean driveways and entrances",
+      what: "a local cleaning team",
+      instead: "renting a machine",
+      difference: "the same two people do the job and protect the plants",
+      proof: position.facts.slice(0, 1).map((f) => f.id),
+    },
+  });
+  const content = emptyBudget();
+  content.lines.ads.planned = 40000;
+  content.lines.search = { planned: 15000, spent: 9500 };
+  content.lines.social = { planned: 10000, spent: 4000 };
+  content.lines.local = { planned: 12000, spent: 12000 };
+  content.lines.tools = { planned: 4900, spent: 4900 };
+  await owner.post(strategy + "/budget", {
+    month: today.slice(0, 7),
+    revision: 0,
+    content,
+  });
   if (advice[0])
     await owner.post(strategy, {
       action: "decide",

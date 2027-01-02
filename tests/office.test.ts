@@ -31,6 +31,7 @@ import {
   preset,
 } from "../packages/contracts/journeys";
 import { day } from "../packages/contracts/planner";
+import { emptyBudget } from "../packages/contracts/budget";
 import { desk } from "../packages/contracts/strategy";
 import { readCosts, economics } from "../packages/contracts/economics";
 import {
@@ -892,6 +893,28 @@ it("exports sales and strategy records without secrets", async () => {
     "INSERT INTO briefings(workspace_id,day,content) VALUES($1,$2,'{}')",
     [wid, today],
   );
+  await admin.query(
+    "INSERT INTO positions(workspace_id,content) VALUES($1,$2)",
+    [
+      wid,
+      {
+        who: "offices",
+        need: "want less work",
+        what: "a studio",
+        instead: "doing it alone",
+        difference: "one person answers",
+        proof: [],
+      },
+    ],
+  );
+  await admin.query(
+    "INSERT INTO budget_plans(workspace_id,month,content) VALUES($1,'2026-01',$2)",
+    [wid, emptyBudget()],
+  );
+  await admin.query(
+    "INSERT INTO quarter_reviews(workspace_id,quarter,content) VALUES($1,'2026-Q1',$2)",
+    [wid, { keep: "Calls", stop: "", start: "" }],
+  );
   const file = await as("owner", () => billing.growth(req, wid));
   expect(growthArchive.parse(JSON.parse(JSON.stringify(file)))).toEqual(file);
   for (const name of [
@@ -902,6 +925,9 @@ it("exports sales and strategy records without secrets", async () => {
     "decisions",
     "office_tasks",
     "briefings",
+    "positions",
+    "budget_plans",
+    "quarter_reviews",
     "experiments",
     "ad_costs",
     "ad_previews",

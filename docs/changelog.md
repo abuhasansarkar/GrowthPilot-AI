@@ -391,3 +391,12 @@ The owner authorized the whole [plan](CUSTOMER-NEEDS-PLAN.md) on 2027-01-01.
 - When the sign-in ends while somebody writes, the page stays and a notice leads to the sign-in in a new tab.
 - The load test also opens signed-in pages, and GitHub names a failed browser test next to the run.
 - Migration [0049_automation_lag](database.md#migration-0049_automation_lag). No new package and no new setting. Defects: [list](bugs.md#reliability-round-2027-01-02).
+
+## CMO round, 2027-01-02
+
+- The CMO desk reads quote requests, Google reviews, customer emails and the budget. Fourteen new kinds of advice, for example people who wait for an answer, fewer requests that become jobs, and one source that brings most people.
+- **Positioning** turns five answers into one sentence with approved proof. The writing assistant uses it and names a draft that leaves the difference out.
+- **Budget** plans each month by the way people find the business and shows requests, won jobs and the cost of each.
+- **Quarter** puts three months of numbers, goals, decisions and tests on one page to print, and keeps what the owner keeps, stops and starts.
+- Goals can count quote requests and won requests. The scorecards show the sales for each dollar spent.
+- New routes `/strategy/budget` and `/strategy/review`, a new action `position`, and new fields in the answer of `/strategy`. Migration [0050_marketing_plan](database.md#migration-0050_marketing_plan), decision [0056](adr/0056-marketing-plan.md), [comparison with the duties of a CMO](CMO-DUTIES.md). No new package and no new setting. Defects: [list](bugs.md#cmo-round-2027-01-02).

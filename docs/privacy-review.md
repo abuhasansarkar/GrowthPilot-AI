@@ -24,6 +24,7 @@ This section replaces the statements above about deletion and retention. Qualifi
 ## Sales, strategy and client reports - 2026-12-30
 
 - **Personal data.** Sales CRM holds customer names and optional addresses. Audience profiles describe groups, and the form asks for no names. Tasks and notes are free text.
+- **Positioning.** The sentence from the CMO desk is part of the input of the writing assistant when the model is on. It describes a group of buyers and names no person. The model stays off by default.
 - **AI explanation.** The input holds totals, goal names and recommendation texts. An address, link, phone-like number or key in it stops the request before it leaves the server. The model stays off by default.
 - **Client reports.** The stored copy has no customer name, cost or margin. A link opens the report without an account, so the owner decides who receives it. The server keeps a digest of the token, the number of views and the time of the last view. It does not store the address of a visitor.
 - **Downloads.** sales-strategy.json contains customer names and addresses. Logos, link digests and account ids are left out. Store the file securely and delete it after use.

@@ -100,6 +100,9 @@ export const growthTables = {
     target: num,
     closed: flag,
   }),
+  positions: obj({ content: json, updated_at: date }),
+  budget_plans: obj({ month: text, content: json, updated_at: date }),
+  quarter_reviews: obj({ quarter: text, content: json, updated_at: date }),
   experiments: obj({ id, design: json, result: json.nullable() }),
   decisions: obj({
     id,

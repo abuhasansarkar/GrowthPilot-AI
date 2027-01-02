@@ -44,6 +44,7 @@ export type Result = {
     audience: string;
     brandAudience?: string;
     location?: string;
+    position?: string;
     rules: number;
   };
   source: string;

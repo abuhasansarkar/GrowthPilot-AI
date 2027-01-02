@@ -261,6 +261,9 @@ INSERT INTO conversion_events(workspace_id,source_event_id,type,digest,occurred_
   INSERT INTO decisions(workspace_id,key,actor,advice,state) VALUES('${first}','example','test','{}','accepted');
   INSERT INTO briefing_plans(workspace_id,actor,weekday,clock) VALUES('${first}','test',1,'09:00');
   INSERT INTO briefings(workspace_id,day,content) VALUES('${first}','2026-01-05','{}');
+  INSERT INTO positions(workspace_id,content) VALUES('${first}','{}');
+  INSERT INTO budget_plans(workspace_id,month,content) VALUES('${first}','2026-01','{}');
+  INSERT INTO quarter_reviews(workspace_id,quarter,content) VALUES('${first}','2026-Q1','{}');
   INSERT INTO office_tasks(id,workspace_id,title,assignee,due) VALUES(gen_random_uuid(),'${first}','Example',gen_random_uuid(),'2026-01-05');
   INSERT INTO ad_costs(workspace_id,ref,day,platform,market,label,currency,amount) VALUES('${first}','COST','2026-01-05','google','B2B','Example','USD',100);
   INSERT INTO ad_previews(id,workspace_id,draft) VALUES(gen_random_uuid(),'${first}','{}');
@@ -304,6 +307,9 @@ INSERT INTO conversion_events(workspace_id,source_event_id,type,digest,occurred_
     "decisions",
     "briefing_plans",
     "briefings",
+    "positions",
+    "budget_plans",
+    "quarter_reviews",
     "office_tasks",
     "ad_costs",
     "ad_previews",
