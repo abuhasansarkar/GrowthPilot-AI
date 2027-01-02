@@ -1,27 +1,50 @@
 import { ForbiddenException } from "@nestjs/common";
-import { demoEmail, steps } from "../../packages/contracts/followups";
+import { steps } from "../../packages/contracts/followups";
 import {
-  enabled,
+  forgotten,
   history,
   mailUrl,
+  oneClick,
+  recipient,
   schedule,
   cancel,
   ttl,
 } from "../../packages/db/followups";
+import { features, rehearsal } from "../../packages/providers/features";
+import { frozen } from "../../packages/providers/release";
 import { asOwner } from "../../packages/db/delivery";
 import { writable } from "../../packages/db/billing";
 import type { Task } from "./automation";
-import { sendMail } from "../../packages/providers/mail";
+import { EmailError, sendMail } from "../../packages/providers/mail";
 
-// Only a confirmed non-delivery is safe to retry. No SMTP path in this worker.
-function refused(error: unknown) {
-  return (
-    error instanceof Error &&
+type Outcome = "ok" | "refused" | "rejected" | "unknown";
+// Only an email that was certainly not accepted may be sent again.
+function failed(error: unknown): Outcome {
+  if (error instanceof EmailError) {
+    if (error.retryable || ["login", "settings"].includes(error.code))
+      return "refused";
+    // The mail server knows that this address does not work.
+    return error.code === "unreachable" ? "unknown" : "rejected";
+  }
+  return error instanceof Error &&
     (error.cause as { code?: string } | undefined)?.code === "ECONNREFUSED"
-  );
+    ? "refused"
+    : "unknown";
 }
+// Minutes until the next attempt. A mail server may ask to come back later.
+const waits = [1, 5, 30, 120];
+// Handbook: a provider gets at most five attempts.
+const retryAfter = (attempts: number) =>
+  rehearsal()
+    ? attempts < 3
+      ? 30000 * attempts
+      : null
+    : attempts <= waits.length
+      ? waits[attempts - 1]! * 60000
+      : null;
 export async function followup(t: Task, mail = sendMail, now = Date.now()) {
-  if (!enabled() || t.kind !== "followup") return;
+  if (!features().followups || t.kind !== "followup") return;
+  const demo = rehearsal();
   const w = t.workspace;
   const message = await asOwner(w, async (tx, owner) => {
     const lease = {
@@ -53,6 +76,10 @@ export async function followup(t: Task, mail = sendMail, now = Date.now()) {
           status,
           revision: { increment: 1 },
           history: history(row, note),
+          // Without an answer there is no permission to keep the address.
+          ...(status === "expired" && !demo
+            ? forgotten(row, note + ". Address removed.")
+            : {}),
         },
       });
     };
@@ -78,7 +105,7 @@ export async function followup(t: Task, mail = sendMail, now = Date.now()) {
       !owner.valid ||
       owner.id !== row.actor ||
       owner.id !== row.flow.actor ||
-      !demoEmail.safeParse(row.email).success
+      !recipient().safeParse(row.email).success
     )
       return close("stopped", "Owner access or destination changed");
     try {
@@ -88,7 +115,8 @@ export async function followup(t: Task, mail = sendMail, now = Date.now()) {
         return close("stopped", "Workspace is read-only");
       throw error;
     }
-    if (!row.flow.active || process.env.OUTBOUND_PAUSED === "true") {
+    const { reply_to, address } = row.flow;
+    if (!row.flow.active || frozen(w) || (!demo && !(reply_to && address))) {
       await schedule(tx, row, new Date(now + 60000));
       return;
     }
@@ -117,6 +145,7 @@ export async function followup(t: Task, mail = sendMail, now = Date.now()) {
           ". The link expires in 24 hours.\n\nConfirm these emails:\n" +
           mailUrl(row, "confirm")
         : item.body + "\n\n" + name) +
+      (address ? "\n" + address : "") +
       "\n\nUnsubscribe from quote emails\n" +
       mailUrl(row, "unsubscribe");
     // Consume this lease before I/O. Only a fresh claim after a crash can flag uncertainty.
@@ -133,14 +162,21 @@ export async function followup(t: Task, mail = sendMail, now = Date.now()) {
         attempts: { increment: 1 },
       },
     });
-    return { confirm, subject, text, email: row.email };
+    const as = demo
+      ? {}
+      : {
+          from: name + " via GrowthPilot",
+          replyTo: reply_to!,
+          unsubscribe: oneClick(row),
+        };
+    return { confirm, subject, text, email: row.email, as };
   });
   if (!message) return;
-  let outcome: "ok" | "refused" | "unknown" = "ok";
+  let outcome: Outcome = "ok";
   try {
-    await mail(message.email, message.subject, message.text);
+    await mail(message.email, message.subject, message.text, message.as);
   } catch (error) {
-    outcome = refused(error) ? "refused" : "unknown";
+    outcome = failed(error);
   }
   await asOwner(w, async (tx) => {
     const row = await tx.followup_contacts.findFirst({
@@ -148,7 +184,8 @@ export async function followup(t: Task, mail = sendMail, now = Date.now()) {
     });
     if (!row) return;
     const list = steps.parse(row.steps);
-    const retry = outcome === "refused" && row.attempts < 3;
+    const pause = outcome === "refused" ? retryAfter(row.attempts) : null,
+      retry = pause !== null;
     const sent = row.sent + Number(!message.confirm && outcome === "ok");
     const status = retry
       ? message.confirm
@@ -156,7 +193,7 @@ export async function followup(t: Task, mail = sendMail, now = Date.now()) {
         : "queued"
       : outcome === "unknown"
         ? "uncertain"
-        : outcome === "refused"
+        : outcome !== "ok"
           ? "failed"
           : message.confirm
             ? "confirm"
@@ -167,20 +204,25 @@ export async function followup(t: Task, mail = sendMail, now = Date.now()) {
     const settledAt = Math.max(now, Date.now());
     const due = new Date(
       retry
-        ? settledAt + 30000 * row.attempts
+        ? settledAt + pause
         : message.confirm
           ? row.requested_at.getTime() + ttl
           : settledAt + (list[sent]?.minutes ?? 0) * 60000,
     );
+    const place = demo ? " to Mailpit" : "",
+      server = demo ? "Local inbox" : "Mail server";
     const event = retry
-      ? "Local inbox unavailable. Retry scheduled."
+      ? server + " unavailable. Retry scheduled."
       : outcome === "unknown"
         ? "Delivery uncertain. No automatic resend."
-        : outcome === "refused"
-          ? "Inbox unavailable after 3 attempts"
-          : message.confirm
-            ? "Confirmation sent to Mailpit"
-            : "Email " + sent + " sent to Mailpit";
+        : outcome === "rejected"
+          ? "The mail server refused this address"
+          : outcome === "refused"
+            ? server + " unavailable after " + row.attempts + " attempts"
+            : message.confirm
+              ? "Confirmation sent" + place
+              : "Email " + sent + " sent" + place;
+    const ended = !demo && status === "failed" && !row.confirmed_at;
     await tx.followup_contacts.update({
       where: { id: row.id },
       data: {
@@ -189,6 +231,7 @@ export async function followup(t: Task, mail = sendMail, now = Date.now()) {
         status,
         attempts: retry ? row.attempts : 0,
         history: history(row, event),
+        ...(ended ? forgotten(row, event + ". Address removed.") : {}),
         revision: { increment: 1 },
       },
     });

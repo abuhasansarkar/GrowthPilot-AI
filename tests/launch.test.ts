@@ -8,6 +8,11 @@ it("blocks local demo flags, misconfigured alerts and unsafe retention settings 
     SMTP_URL: "smtps://mail.acme.invalid",
   };
   expect(deploymentChecks(clean)).toEqual([]);
+  const live = (env: object) =>
+    deploymentChecks({ ...clean, ...env }).map((f) => f.name);
+  expect(live({ FOLLOWUP_LIVE: "true", CRM_LIVE: "true" })).toEqual([]);
+  expect(live({ CRM_LIVE: "true" })).toEqual(["CRM_LIVE"]);
+  expect(live({ FOLLOWUP_LIVE: "yes" })).toEqual(["FOLLOWUP_LIVE"]);
   const found = deploymentChecks({
     ...clean,
     APP_ENV: "local",

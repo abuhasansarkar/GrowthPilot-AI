@@ -67,3 +67,12 @@ The owner approved storing these details on 2027-01-01, together with the privac
 - **Downloads.** sales-strategy.json now contains quote requests, answers to reviews, letters and consents. Keys of public links and stop links are left out.
 - **Processors.** No new one. The email service receives the addresses and contents of client reports and customer emails once they are switched on.
 - **Open.** Legal review. A business in the EU or the UK needs an agreement about processing with us and a privacy text of its own next to the form. The form names the business and links to the privacy page of GrowthPilot only.
+
+## Follow-up emails and the CRM of a customer - 2027-01-01
+
+- **Personal data.** The email address of a person who ticked a box on the website of a business, the time and the text they agreed to. Every other field of the form is still ignored.
+- **Permission.** Two steps, the box and a click in the first email. Without the click the address is removed after 24 hours. An hourly job does it, also when the emails are switched off.
+- **Leaving.** A link in every email, the button of the mail program, or the owner. The address of a person who left stays only to keep them out, until the owner removes it.
+- **Who receives it.** The mail provider. The CRM of the business gets the address and the sales stage, if its owner connects one. After a withdrawal it gets the contact ID and no address.
+- **Roles.** The business decides why it writes and we send for it. A processor agreement with each business is needed.
+- **Open.** Legal review of the new paragraph in the privacy text and of the consent sentence, and the rules for commercial emails in the countries of the customers.

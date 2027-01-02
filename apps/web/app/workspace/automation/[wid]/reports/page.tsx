@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { notFound } from "next/navigation";
+import { offers } from "../../offers";
 import { ReportsScreen } from "../../reports-screen";
 export const metadata = { title: "Weekly reports" };
 export default async function Page({
@@ -8,7 +9,7 @@ export default async function Page({
   params: Promise<{ wid: string }>;
 }) {
   const { wid } = await params;
-  if (process.env.APP_ENV !== "local" || !z.uuid().safeParse(wid).success)
+  if (!z.uuid().safeParse(wid).success || !(await offers("reports")))
     notFound();
   return <ReportsScreen key={wid} wid={wid} />;
 }

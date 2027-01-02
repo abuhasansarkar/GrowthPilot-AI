@@ -1,10 +1,54 @@
-import { createHmac, timingSafeEqual, createHash } from "node:crypto";
+import {
+  createHmac,
+  timingSafeEqual,
+  createHash,
+  randomBytes,
+} from "node:crypto";
 import type { Envelope } from "../contracts/crm";
+import { lock, tokenKeys, unlock } from "./keys";
+import { postPublic } from "./webhook";
+import { validateUrl } from "./website";
+export type Destination = {
+  url: string;
+  key: string;
+  name: string;
+  id: string;
+  // A receiver of a customer on the internet.
+  live: boolean;
+};
+const fingerprint = (url: string) =>
+  createHash("sha256").update(url).digest("hex");
+const keyContext = (workspace: string) => "crm:" + workspace;
+export const newKey = (workspace: string) =>
+  lock(
+    randomBytes(32).toString("hex"),
+    keyContext(workspace),
+    tokenKeys("TOKEN_KEY"),
+  );
+export const readKey = (workspace: string, sealed: string) =>
+  unlock<string>(sealed, keyContext(workspace), tokenKeys("TOKEN_KEY"));
+export function receiverAddress(raw: string) {
+  const { href: url, hostname: name } = validateUrl(raw);
+  return { url, name, id: fingerprint(url) };
+}
+// Throws when nothing is connected yet.
+export function receiver(link: {
+  workspace_id: string;
+  url: string | null;
+  signing_key: string | null;
+}): Destination {
+  if (!link.url || !link.signing_key) throw Error("No receiver connected");
+  return {
+    ...receiverAddress(link.url),
+    key: readKey(link.workspace_id, link.signing_key),
+    live: true,
+  };
+}
 export function target(
   workspace: string,
   secret: string,
   env: Record<string, string | undefined> = process.env,
-) {
+): Destination {
   if (
     env.APP_ENV !== "local" ||
     env.DEMO_ENABLED !== "true" ||
@@ -45,7 +89,8 @@ export function target(
       : custom
         ? "Custom local CRM"
         : "Built-in test inbox",
-    id: createHash("sha256").update(url.href).digest("hex"),
+    id: fingerprint(url.href),
+    live: false,
   };
 }
 export function sign(body: string | Buffer, at: string, key: string) {
@@ -72,33 +117,40 @@ export function authentic(
   );
 }
 export type Result = "accepted" | "temporary" | "rejected";
+const verdict = (status: number): Result =>
+  status >= 200 && status < 300
+    ? "accepted"
+    : status === 408 || status === 429 || status >= 500
+      ? "temporary"
+      : "rejected";
 export async function deliver(
   event: Envelope,
-  destination: ReturnType<typeof target>,
+  destination: Destination,
   send = fetch,
+  post = postPublic,
 ): Promise<Result> {
   const body = JSON.stringify(event),
     at = String(Math.floor(Date.now() / 1000));
+  const headers = {
+    "content-type": "application/json",
+    "idempotency-key": event.eventId,
+    "x-gp-time": at,
+    "x-gp-signature": sign(body, at, destination.key),
+  };
   try {
+    if (destination.live)
+      return verdict(await post(destination.url, headers, body));
     const res = await send(destination.url, {
       method: "POST",
       redirect: "manual",
       signal: AbortSignal.timeout(4000),
-      headers: {
-        "content-type": "application/json",
-        "idempotency-key": event.eventId,
-        "x-gp-time": at,
-        "x-gp-signature": sign(body, at, destination.key),
-      },
+      headers,
       body,
     });
     await res.body?.cancel().catch(() => {});
-    return res.ok
-      ? "accepted"
-      : res.status === 408 || res.status === 429 || res.status >= 500
-        ? "temporary"
-        : "rejected";
+    return verdict(res.status);
   } catch {
+    // A receiver sees the same event ID again and can ignore it.
     return "temporary";
   }
 }

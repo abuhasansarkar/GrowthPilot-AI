@@ -268,3 +268,20 @@ Local PASS on phase/ui-refresh, 2026-12-31. Solo and Agency can be sold by the m
 - The owner asked for it on the preview. Port 3100 runs commit 34c747b after 17 seconds of downtime. No migration was needed, the rows of all 99 tables were the same before and after, and the same 73 pages opened there without an error.
 - GitHub's check of commit 0c5e086 failed in one browser part. Scripts that load after the page had no nonce, which visitors could not notice. Fixed on 2027-01-02, see [the defect log](bugs.md). All five checks passed for commit 082913f. At the owner's request port 3100 has run that commit since then, after 14 seconds of downtime. The rows of all 99 tables were the same before and after, and 73 pages opened there without an error.
 - **Open:** owner acceptance, real customer quotes or results, a decision about counting visits, and a look at the brand rules before a public launch. Nothing was deployed.
+
+## Follow-ups, CRM and weekly reports on a real server
+
+**Local PASS** on phase/live-automation, 2027-01-01. These parts answered 404 without the demo mode. Weekly reports now work on every server. Follow-up emails and the CRM webhook have a switch each, `FOLLOWUP_LIVE` and `CRM_LIVE`, and both are off. [Evidence](evidence/Live-Automation/README.md), [decision](adr/0055-live-follow-ups.md) and [owner steps](OWNER-CHECKLIST.md) in part ঙ২.
+
+- On 2027-01-02 this work was merged into phase/ui-refresh, see the next part.
+- `GET /v1/app` says which parts a server offers, so the phone app and the website hide the others.
+- **Live gate BLOCKED:** a mail provider with a verified domain, the owner's look at the first real email and at its bounces, and one real CRM receiver. The inbox stays a demo until Meta approves the reading of messages. Owner acceptance is open.
+
+## One folder for the project
+
+**Local PASS** on phase/ui-refresh, 2027-01-02. The owner wants to work in `GrowthPilot-AI` only. The work of `GrowthPilot-Live` is merged here. `GrowthPilot-QA` held an older state: each of its 187 test names and 53 API routes is in this folder already. Both states stay in Git as the local branches phase/live-automation and phase/qa-audit.
+
+- The merge showed three defects that customers of a real server would have met. They are fixed, see [the defect log](bugs.md#one-folder-2027-01-02).
+- The compiled product also ran with `APP_ENV=production` and without the demo. Every page opened with the switches off and on, and the parts that a server does not offer answered 404.
+- 452 unit and 287 integration tests passed, with the production build, the replay of all migrations and the deployment script. 42 of 98 browser tests had passed without a failure when the owner asked for the push. The rest runs here and in the checks on GitHub.
+- **Live gate BLOCKED:** unchanged. Nothing was deployed and no live service was called. Owner acceptance is open.

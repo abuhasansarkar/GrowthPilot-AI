@@ -246,8 +246,7 @@ export class CustomerMail {
     try {
       await sendEmail(
         { to: copy.to, ...copy.mail, subject: "Test: " + copy.mail.subject },
-        undefined,
-        copy.from,
+        { from: copy.from.name, replyTo: copy.from.reply },
       );
     } catch (e) {
       console.warn(

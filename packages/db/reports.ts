@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { at, nextWeekly } from "../contracts/agency";
 import { wall } from "../contracts/calendar";
 import { metrics, type Plan, type Digest } from "../contracts/reports";
+import { rehearsal } from "../providers/features";
 type Tx = Prisma.TransactionClient;
 export function priorWeek(end: Date, timezone: string, clock?: string) {
   const local = wall(end.getTime(), timezone);
@@ -25,7 +26,8 @@ export async function snapshot(
     where: {
       workspace_id,
       type: "form_success",
-      simulated: true,
+      // Invented requests never count for a real business.
+      simulated: rehearsal(),
       received_at: interval,
     },
   });

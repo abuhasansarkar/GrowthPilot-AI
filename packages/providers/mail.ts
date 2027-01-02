@@ -9,6 +9,17 @@ import {
 import { systemEmail } from "../contracts/system-mail";
 import { smtpSettings } from "./smtp";
 // Server only. ESLint refuses this folder in the website and the phone client.
+// For emails in the name of a business. The endpoint for single emails has none.
+export type Envelope = {
+  from?: string;
+  replyTo?: string;
+  // An address that ends the emails after one POST, as RFC 8058 describes.
+  unsubscribe?: string;
+};
+const unsubscribeHeaders = (url: string) => ({
+  "List-Unsubscribe": "<" + url + ">",
+  "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+});
 type Reason = "invalid" | "settings" | "login" | "refused" | "unreachable";
 export class EmailError extends Error {
   override name = "EmailError";
@@ -50,6 +61,8 @@ const open: Options["getSocket"] = ({ host, port, secure }, done) => {
     done(null, { connection: socket });
   });
 };
+const bareAddress = (sender: string) =>
+  /<([^<>]+)>/.exec(sender)?.[1] ?? sender;
 let smtp: Transporter | undefined;
 // Any provider with SMTP works. The connection settings are read once.
 function transporter() {
@@ -107,33 +120,19 @@ function explain(error: unknown) {
     error,
   );
 }
-// Mail programs show their own button for this address.
-const headers = (stop?: string) =>
-  stop
-    ? {
-        "List-Unsubscribe": "<" + stop + ">",
-        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-      }
-    : undefined;
-// A business writes under its own name, but from our address. Mail servers
-// refuse an address of somebody else. Answers go to the business.
-export type Sender = { name: string; reply: string };
-const bare = (from: string) => /<([^<>]+)>\s*$/.exec(from)?.[1] ?? from;
-async function toServer(message: EmailInput, stop?: string, sender?: Sender) {
+async function toServer(message: EmailInput, as: Envelope) {
   const transport = transporter();
   try {
     const { messageId } = await transport.sendMail({
       ...message,
-      ...(sender
-        ? {
-            from: {
-              name: sender.name,
-              address: bare(smtpSettings(process.env)!.from),
-            },
-            replyTo: sender.reply,
-          }
-        : {}),
-      headers: headers(stop),
+      ...(as.from && {
+        from: {
+          name: as.from,
+          address: bareAddress(smtpSettings(process.env)!.from),
+        },
+      }),
+      ...(as.replyTo && { replyTo: as.replyTo }),
+      ...(as.unsubscribe && { headers: unsubscribeHeaders(as.unsubscribe) }),
       disableUrlAccess: true,
       disableFileAccess: true,
     });
@@ -143,11 +142,7 @@ async function toServer(message: EmailInput, stop?: string, sender?: Sender) {
   }
 }
 // Local development uses the Mailpit inbox instead.
-async function toInbox(
-  { to, subject, html, text }: EmailInput,
-  stop?: string,
-  sender?: Sender,
-) {
+async function toInbox({ to, subject, html, text }: EmailInput, as: Envelope) {
   const response = await fetch("http://127.0.0.1:58025/api/v1/send", {
     method: "POST",
     redirect: "error",
@@ -155,15 +150,15 @@ async function toInbox(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       From: {
-        Name: sender?.name ?? "GrowthPilot",
+        Name: as.from ?? "GrowthPilot",
         Email: "accounts@growthpilot.test",
       },
-      ...(sender ? { ReplyTo: [{ Email: sender.reply }] } : {}),
+      ...(as.replyTo && { ReplyTo: [{ Email: as.replyTo }] }),
+      ...(as.unsubscribe && { Headers: unsubscribeHeaders(as.unsubscribe) }),
       To: [{ Email: to }],
       Subject: subject,
       HTML: html,
       Text: text,
-      Headers: headers(stop),
     }),
   });
   if (!response.ok) throw Error("Local inbox unavailable");
@@ -191,11 +186,9 @@ export function newsHourly() {
   const n = Number(process.env.CUSTOMER_MAIL_HOURLY || 40);
   return Number.isInteger(n) && n > 0 ? n : 40;
 }
-// The second value is the address that ends a series of emails with one POST.
 export async function sendEmail(
   input: EmailInput,
-  stop?: string,
-  sender?: Sender,
+  as: Envelope = {},
 ): Promise<EmailReceipt> {
   const message = emailInput.safeParse(input);
   if (!message.success)
@@ -204,16 +197,25 @@ export async function sendEmail(
       "An email needs one address, a subject in one line, and html or text",
     );
   return staysLocal(message.data.to)
-    ? toInbox(message.data, stop, sender)
-    : toServer(message.data, stop, sender);
+    ? toInbox(message.data, as)
+    : toServer(message.data, as);
 }
 // Plain text from our own code. A business name in the subject can hold a break.
-export async function sendMail(to: string, subject: string, text: string) {
-  const line = subject.replace(/[\s\p{Cc}]+/gu, " ").trim();
-  await sendEmail({
-    to,
-    subject: [...line].slice(0, 200).join(""),
-    text,
-    html: systemEmail(text),
-  });
+const oneLine = (value: string, max: number) =>
+  [...value.replace(/[\s\p{Cc}]+/gu, " ").trim()].slice(0, max).join("");
+export async function sendMail(
+  to: string,
+  subject: string,
+  text: string,
+  as: Envelope = {},
+) {
+  await sendEmail(
+    {
+      to,
+      subject: oneLine(subject, 200),
+      text,
+      html: systemEmail(text, as.from),
+    },
+    { ...as, ...(as.from && { from: oneLine(as.from, 80) }) },
+  );
 }

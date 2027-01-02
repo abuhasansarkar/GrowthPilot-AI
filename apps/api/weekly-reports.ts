@@ -28,7 +28,7 @@ export class WeeklyReports {
     @Req() req: Request,
     @Param("wid") workspace_id: string,
   ): Promise<ReportView> {
-    return automationOwner(req, workspace_id, async (tx) => {
+    return automationOwner(req, workspace_id, "reports", async (tx) => {
       const plan = await tx.report_plans.findUnique({
         where: { workspace_id },
       });
@@ -70,7 +70,7 @@ export class WeeklyReports {
     @Body() raw: unknown,
   ) {
     const plan = parse(reportPlan, raw);
-    return automationOwner(req, workspace_id, async (tx, actor) => {
+    return automationOwner(req, workspace_id, "reports", async (tx, actor) => {
       const current = await tx.report_plans.findUnique({
         where: { workspace_id },
       });

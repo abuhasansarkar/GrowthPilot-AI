@@ -13,7 +13,11 @@ import { processTask, type Task } from "../apps/worker/automation";
 import { expo } from "../apps/worker/push";
 import type { MailDesk } from "../packages/contracts/report-mail";
 import { db } from "../packages/db";
-import { EmailError, sendMail } from "../packages/providers/mail";
+import {
+  EmailError,
+  sendMail,
+  type Envelope,
+} from "../packages/providers/mail";
 import type { EmailInput } from "../packages/contracts/email";
 import { documented } from "./documented";
 import {
@@ -336,8 +340,8 @@ const force = () =>
     [wid],
   );
 const mails: { mail: EmailInput; stop?: string }[] = [];
-const letters = async (mail: EmailInput, stop?: string) => {
-  mails.push({ mail, stop });
+const letters = async (mail: EmailInput, as: Envelope = {}) => {
+  mails.push({ mail, stop: as.unsubscribe });
   return { status: "sent" as const, id: "1", live: false };
 };
 const linkOf = (text: string, page: string) =>
@@ -442,11 +446,11 @@ it("tries again when the server was busy, and names a bad address", async () => 
   await force();
   mails.length = 0;
   let busy = true;
-  const shaky = async (mail: EmailInput, stop?: string) => {
+  const shaky = async (mail: EmailInput, as?: Envelope) => {
     if (mail.to.startsWith("pat"))
       throw new EmailError("refused", "No such address");
     if (busy) throw new EmailError("unreachable", "Busy", true);
-    return letters(mail, stop);
+    return letters(mail, as);
   };
   const again = await work("client_report", "weekly", Date.now(), shaky);
   expect(again!.getTime()).toBeLessThan(Date.now() + 700000);

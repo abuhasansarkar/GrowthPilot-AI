@@ -195,9 +195,8 @@ export function ReportsScreen({ wid }: { wid: string }) {
                 </h2>
                 <Counts item={view.preview} />
                 <small>
-                  Preview through the last full minute. Counts include local
-                  test activity only. They measure events, so one person may
-                  appear in several totals.
+                  Preview through the last full minute. The totals count events,
+                  so one person may appear in several of them.
                 </small>
               </section>
               <section className="card stack">

@@ -2,12 +2,12 @@ import { planStop } from "../../packages/contracts/billing";
 import { ForbiddenException } from "@nestjs/common";
 import { asOwner } from "../../packages/db/delivery";
 import { writable } from "../../packages/db/billing";
-import { enabled } from "../../packages/db/followups";
 import { reportKey, snapshot } from "../../packages/db/reports";
+import { features } from "../../packages/providers/features";
 import { nextWeekly } from "../../packages/contracts/agency";
 import type { Task } from "./automation";
 export async function reportTask(t: Task, now = Date.now()) {
-  if (!enabled() || t.kind !== "report") return;
+  if (!features().reports || t.kind !== "report") return;
   const workspace_id = t.workspace;
   await asOwner(workspace_id, async (tx, owner) => {
     const lease = {

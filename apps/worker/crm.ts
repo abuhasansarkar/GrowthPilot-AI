@@ -2,12 +2,19 @@ import { frozen } from "../../packages/providers/release";
 import { ForbiddenException } from "@nestjs/common";
 import { asOwner } from "../../packages/db/delivery";
 import { writable } from "../../packages/db/billing";
-import { enabled } from "../../packages/db/followups";
 import { enqueueCrm, payload } from "../../packages/db/crm";
-import { deliver, target } from "../../packages/providers/crm";
+import { deliver, receiver, target } from "../../packages/providers/crm";
+import { features, rehearsal } from "../../packages/providers/features";
 import type { Task } from "./automation";
+// Minutes until the next attempt. A receiver may be down for an evening.
+const waits = [1, 5, 30, 120];
+// The owner looks at a test, so it says at once what went wrong.
+const attemptsAllowed = (kind: string) =>
+  rehearsal() ? 3 : kind === "test" ? 1 : waits.length + 1;
+const pause = (attempts: number) =>
+  rehearsal() ? 30000 * attempts : waits[attempts - 1]! * 60000;
 export async function crmTask(t: Task, send = deliver) {
-  if (!enabled() || t.kind !== "crm") return;
+  if (!features().crm || t.kind !== "crm") return;
   const workspace_id = t.workspace,
     id = t.subject;
   const lease = {
@@ -60,12 +67,15 @@ export async function crmTask(t: Task, send = deliver) {
       }
     }
     if (e.received_at) return stop("Local receipt verified", "delivered");
-    if (e.attempts >= 3) return stop("Check receiver before retrying");
+    if (e.attempts >= attemptsAllowed(e.kind))
+      return stop("Check receiver before retrying");
     const body = payload(e.link, e, e.contact);
     if (!body) return stop("No longer eligible", "cancelled");
     let destination;
     try {
-      destination = target(workspace_id, e.link.secret);
+      destination = rehearsal()
+        ? target(workspace_id, e.link.secret)
+        : receiver(e.link);
     } catch {
       return stop("Check receiver settings");
     }
@@ -95,8 +105,11 @@ export async function crmTask(t: Task, send = deliver) {
     });
     if (!event) return;
     const ok = result === "accepted" || !!event.received_at;
-    const retry = !ok && result === "temporary" && job.attempts < 3;
-    const next_at = retry ? new Date(Date.now() + 30000 * job.attempts) : null;
+    const retry =
+      !ok &&
+      result === "temporary" &&
+      job.attempts < attemptsAllowed(event.kind);
+    const next_at = retry ? new Date(Date.now() + pause(job.attempts)) : null;
     const status = ok ? "delivered" : retry ? "retry" : "failed";
     const detail = ok
       ? "Receiver accepted"

@@ -21,18 +21,34 @@ export async function enqueueCrm(tx: Tx, event: Event, when = new Date()) {
     update: { next_at: when, lease_until: null, lease_token: null },
   });
 }
+// Another receiver knows nothing about what went to the one before.
+export const sinceConnected = (link: Link | null) =>
+  link?.connected_at ? { created_at: { gte: link.connected_at } } : {};
 export async function changeCrm(tx: Tx, row: Contact, manual = false) {
-  const { workspace_id, id: contact_id, revision: version } = row,
+  const { workspace_id, id: contact_id } = row,
     withdraw = !!row.withdrawn_at;
+  let version = row.revision;
   if (!row.confirmed_at || (!withdraw && !row.stage)) return;
   const link = await tx.crm_links.findUnique({ where: { workspace_id } });
   if (!link || link.actor !== row.actor) return;
   const same = { workspace_id, contact_id };
-  const last = await tx.crm_events.findFirst({
+  const newest = await tx.crm_events.findFirst({
     where: same,
     orderBy: { version: "desc" },
   });
+  const last =
+    newest && (!link.connected_at || newest.created_at >= link.connected_at)
+      ? newest
+      : null;
   if (!last && (withdraw || !link.active)) return;
+  // Each version of a contact goes out once, also to a new receiver.
+  if (newest && !last && newest.version >= version) {
+    version = newest.version + 1;
+    await tx.followup_contacts.update({
+      where: { id: contact_id },
+      data: { revision: version },
+    });
+  }
   if (
     last &&
     (last.version >= version ||

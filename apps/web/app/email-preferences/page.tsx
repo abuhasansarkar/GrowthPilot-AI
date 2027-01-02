@@ -30,7 +30,7 @@ export default function Preferences() {
     <main className="page grid min-h-svh place-items-center">
       <section className="card stack max-w-lg">
         <MailCheck size={32} aria-hidden />
-        <small>GrowthPilot · Local email preferences</small>
+        <small>GrowthPilot email preferences</small>
         <h1>
           {done
             ? stop

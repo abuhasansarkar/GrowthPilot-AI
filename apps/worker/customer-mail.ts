@@ -149,8 +149,11 @@ export async function newsTask(
           to: person.email,
           ...newsEmail(content, from, { name: person.name, stop: stop.page }),
         },
-        stop.oneClick,
-        from,
+        {
+          from: from.name,
+          replyTo: from.reply,
+          unsubscribe: stop.oneClick,
+        },
       );
     } catch (e) {
       const known = e instanceof EmailError ? e : null;

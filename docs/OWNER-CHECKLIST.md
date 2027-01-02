@@ -162,6 +162,22 @@ Setting: `BILLING_PROVIDER=polar`। Polar বাংলাদেশে টাক
 
 - [ ] OpenAI API key আর দৈনিক খরচের সীমা। Code এখন `gpt-6-luna` model ব্যবহার করে, কারণ আগেরটি ২০২৭-০১-১৪-এ বন্ধ হচ্ছে। Setting: `OPENAI_API_KEY`, `AI_DAILY_CENTS`, `PLANNER_LIVE`, `MARKETING_AI_LIVE`। না দিলে app নিজের template দিয়ে চলে, কোনো AI খরচ হয় না।
 
+## ঙ২. Follow-up email, CRM ও সাপ্তাহিক রিপোর্ট
+
+সাপ্তাহিক রিপোর্ট server চালু হলেই কাজ করে, কোনো setting লাগে না। বাকি দুটো ইচ্ছা হলে। বিস্তারিত [সিদ্ধান্ত ০০৫৫](adr/0055-live-follow-ups.md)-এ।
+
+- [ ] **আগে ক অংশের email শেষ করুন।** নিজের domain-এ SPF, DKIM ও DMARC ছাড়া চালু করবেন না, কারণ email তখন spam-এ যায়।
+- [ ] **SendPulse-এর plan দেখুন।** Free plan-এ ঘণ্টায় ৫০টি ও দিনে ৪০০টি email, sign-in-এর email-সহ। একজন customer কমপক্ষে ৩টি email পান: নিশ্চিত করার একটি আর sequence-এর দুটি।
+- [ ] `FOLLOWUP_LIVE=true`, তারপর app restart।
+- [ ] **নিজেকে দিয়ে প্রথম পরীক্ষা।** Automation → Email follow-up-এ উত্তরের ঠিকানা ও ডাক ঠিকানা দিন। Website-এর form-এ `followup_email` ও `followup_consent` নামে দুটি ঘর যোগ করুন, form link পাবেন Insights-এ। নিজে form জমা দিন, email থেকে নিশ্চিত করুন, তারপর Gmail-এর Unsubscribe বাটন চাপুন। কী কী দেখবেন তা [testing guide](testing.md)-এর শেষ অংশে আছে।
+- [ ] **প্রতি সপ্তাহে একবার SendPulse-এর Sending history দেখুন।** যে email পরে ফেরত আসে বা যে কেউ spam বলে জানান, সেটা আমাদের app এখনো জানতে পারে না। পেলে app-এ সেই ঠিকানায় "Remove address" চাপুন।
+- [ ] **CRM লাগলে:** `CRM_LIVE=true`, app restart, তারপর Automation → CRM webhook-এ নিজের CRM, Make, Zapier বা n8n-এর webhook ঠিকানা দিন। "Send test" সফল হলে তবেই sync চালু করা যায়।
+- [ ] **আইনজীবীকে দেখান:** form-এর সম্মতির বাক্য, আর Privacy পাতার "People who ask for follow-up emails" অংশ।
+
+বন্ধ করতে দুটোই `false` করে restart দিন। Unsubscribe তখনও কাজ করবে।
+
+Inbox এই তালিকায় নেই। আসল message পড়তে Meta-র আলাদা অনুমোদন লাগে, তাই ওটা live server ও app দুই জায়গাতেই লুকানো থাকে।
+
 ## চ. চালু করার ক্রম
 
 1. ক অংশ শেষ করে `deploy.sh`। তখনো কিছুই publish হবে না। Server-এ নতুন খালি database বসবে। এই computer-এর database, demo business বা test account সেখানে কপি করবেন না।

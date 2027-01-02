@@ -8,12 +8,14 @@ type Result = {
   invitations: number;
   sessions: number;
 } | null;
-// Erases workspaces whose waiting time is over and removes expired sign-in data.
+// Erases workspaces whose waiting time is over, removes expired sign-in data and
+// forgets addresses that nobody confirmed.
 export async function maintain() {
   const [row] = await db.$queryRaw<
     { result: Result }[]
   >`SELECT maintain() AS result`;
   const result = row?.result ?? null;
+  await db.$queryRaw`SELECT forget_signups()`;
   for (const workspace of result?.erased ?? [])
     console.info(JSON.stringify({ event: "workspace_erased", workspace }));
   return result;

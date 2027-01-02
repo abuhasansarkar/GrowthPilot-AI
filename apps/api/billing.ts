@@ -28,7 +28,7 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 import { randomBytes, randomUUID } from "node:crypto";
-import { enabled } from "../../packages/db/followups";
+import { features } from "../../packages/providers/features";
 import { automationOwner } from "./followups";
 import { origin, principal } from "./identity";
 import { scoped, member, owned, parse, audit } from "./workspaces";
@@ -116,7 +116,7 @@ export class Billing {
         online: online(),
         partner: online() ? partners[serviceOf(process.env)] : "",
         test: online() && stripe.keyMode() === "test",
-        automationExport: enabled(),
+        automationExport: features().reports,
         contact: process.env.SUPPORT_EMAIL ?? "",
       };
     });
@@ -352,7 +352,7 @@ export class Billing {
   @Header("Cache-Control", "private, no-store")
   @Header("Content-Disposition", 'attachment; filename="automation.json"')
   archive(@Req() req: Request, @Param("wid") workspace_id: string) {
-    return automationOwner(req, workspace_id, async (tx, actor) => {
+    return automationOwner(req, workspace_id, "reports", async (tx, actor) => {
       const where = { workspace_id };
       await audit(tx, actor, workspace_id, "automation_export");
       return {

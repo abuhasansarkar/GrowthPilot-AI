@@ -1,5 +1,7 @@
 # 0027 · Local email follow-up and CRM handoff
 
+Real servers follow [decision 0055](0055-live-follow-ups.md). This text describes the demo.
+
 ## Scope
 
 A single owner-managed sequence per workspace handles local quote requests. Existing conversion measurement consent is unrelated. The website event contract still rejects email and arbitrary form content. The owner-only demo endpoint accepts a separate explicit signup accompanying a form event. Event acceptance and enrollment share one transaction, including replay protection.

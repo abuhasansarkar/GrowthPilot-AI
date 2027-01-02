@@ -991,6 +991,7 @@ it("counts a lead from a form tool once", async () => {
       { rawBody: Buffer.from(body) } as RawBodyRequest<Request>,
       at,
       k,
+      { name: body.slice(5) },
     );
   const first = await send("name=Ana");
   expect(first.status).not.toBe("duplicate");

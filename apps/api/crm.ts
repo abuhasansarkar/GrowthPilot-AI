@@ -1,11 +1,14 @@
 import { ApiHeader } from "@nestjs/swagger";
 import {
+  crmKey,
   crmView,
   changed,
   crmReceipt,
 } from "../../packages/contracts/automation-responses";
 import { Creates, Returns, JsonBody } from "./api-body";
+import type { Prisma } from "@prisma/client";
 import {
+  BadRequestException,
   Body,
   Controller,
   Post,
@@ -22,15 +25,104 @@ import type { Request } from "express";
 import { isDeepStrictEqual } from "node:util";
 import {
   crmCommand,
+  crmKeyRequest,
   envelope,
   type CrmView,
 } from "../../packages/contracts/crm";
 import { asOwner } from "../../packages/db/delivery";
-import { enabled } from "../../packages/db/followups";
-import { payload, changeCrm, enqueueCrm } from "../../packages/db/crm";
-import { authentic, target } from "../../packages/providers/crm";
+import {
+  payload,
+  changeCrm,
+  enqueueCrm,
+  sinceConnected,
+} from "../../packages/db/crm";
+import {
+  authentic,
+  newKey,
+  readKey,
+  receiverAddress,
+  target,
+} from "../../packages/providers/crm";
+import { rehearsal } from "../../packages/providers/features";
+import { reason } from "../../packages/providers/website";
 import { audit, parse } from "./workspaces";
 import { automationOwner } from "./followups";
+type Tx = Prisma.TransactionClient;
+type Link = Prisma.crm_linksGetPayload<object>;
+// A test that the current receiver accepted. An older receiver does not count.
+const tested = async (tx: Tx, link: Link | null) =>
+  !!link?.connected_at &&
+  !!(await tx.crm_events.count({
+    where: {
+      workspace_id: link.workspace_id,
+      kind: "test",
+      status: "delivered",
+      created_at: { gte: link.connected_at },
+    },
+  }));
+async function connect(
+  tx: Tx,
+  workspace_id: string,
+  actor: string,
+  link: Link | null,
+  raw: string,
+) {
+  let receiver;
+  try {
+    receiver = receiverAddress(raw);
+  } catch (e) {
+    throw new BadRequestException(reason(e));
+  }
+  const { url, id: destination } = receiver;
+  if (link?.url === url)
+    throw new ConflictException("This receiver is already connected.");
+  // Somebody withdrew consent. The receiver that knows them has to hear it.
+  if (
+    await tx.crm_events.count({
+      where: {
+        workspace_id,
+        kind: "contact.withdraw",
+        status: { in: ["queued", "retry", "sending"] },
+      },
+    })
+  )
+    throw new ConflictException(
+      "A withdrawal is still on its way to the current receiver. Try again later.",
+    );
+  const open = {
+    workspace_id,
+    status: { in: ["queued", "retry", "sending", "failed"] },
+  };
+  const left = await tx.crm_events.findMany({
+    where: open,
+    select: { id: true },
+  });
+  await tx.automation_queue.deleteMany({
+    where: {
+      workspace_id,
+      kind: "crm",
+      subject: { in: left.map((e) => e.id) },
+    },
+  });
+  await tx.crm_events.updateMany({
+    where: open,
+    data: { status: "cancelled", detail: "Receiver changed", next_at: null },
+  });
+  const data = {
+    url,
+    destination,
+    // Another receiver never learns the key of the one before.
+    signing_key: newKey(workspace_id),
+    connected_at: new Date(),
+    active: false,
+  };
+  if (link)
+    await tx.crm_links.update({
+      where: { workspace_id },
+      data: { ...data, revision: { increment: 1 } },
+    });
+  else await tx.crm_links.create({ data: { ...data, workspace_id, actor } });
+}
 @Controller("v1")
 export class Crm {
   @Post("crm-receiver")
@@ -40,7 +132,7 @@ export class Crm {
   @ApiHeader({ name: "x-gp-time", required: true })
   @ApiHeader({ name: "x-gp-signature", required: true })
   receive(@Req() req: RawBodyRequest<Request>, @Body() raw: unknown) {
-    if (!enabled() || !req.rawBody) throw new NotFoundException();
+    if (!rehearsal() || !req.rawBody) throw new NotFoundException();
     const body = req.rawBody,
       input = parse(envelope, raw);
     const { workspace: workspace_id, eventId: id } = input;
@@ -85,10 +177,15 @@ export class Crm {
     @Req() req: Request,
     @Param("wid") workspace_id: string,
   ): Promise<CrmView> {
-    return automationOwner(req, workspace_id, async (tx, actor) => {
+    return automationOwner(req, workspace_id, "crm", async (tx, actor) => {
       const link = await tx.crm_links.findUnique({ where: { workspace_id } });
       if (link && link.actor !== actor.id) throw new ForbiddenException();
-      const destination = target(workspace_id, link?.secret ?? "0".repeat(32));
+      const live = !rehearsal();
+      const destination = live
+        ? link?.url
+          ? new URL(link.url).hostname
+          : ""
+        : target(workspace_id, link?.secret ?? "0".repeat(32)).name;
       const contacts = await tx.followup_contacts.findMany({
         where: {
           workspace_id,
@@ -112,15 +209,19 @@ export class Crm {
               workspace_id,
               contact_id: { in: contacts.map((c) => c.id) },
               status: { not: "cancelled" },
+              ...sinceConnected(link),
             },
             select: { contact_id: true },
           })
         ).map((e) => e.contact_id),
       );
       return {
+        live,
+        url: link?.url ?? null,
+        tested: live ? await tested(tx, link) : true,
         active: link?.active ?? false,
         revision: link?.revision ?? 0,
-        destination: destination.name,
+        destination,
         contacts: contacts
           .filter((c) => !synced.has(c.id))
           .map((c) => ({
@@ -144,6 +245,38 @@ export class Crm {
       };
     });
   }
+  // Only a request of the owner shows the key, and the history keeps a note.
+  @Post("workspaces/:wid/crm/key")
+  @Creates(crmKey)
+  @JsonBody(crmKeyRequest)
+  @Header("Cache-Control", "private, no-store")
+  key(
+    @Req() req: Request,
+    @Param("wid") workspace_id: string,
+    @Body() raw: unknown,
+  ) {
+    const { replace, revision } = parse(crmKeyRequest, raw);
+    return automationOwner(req, workspace_id, "crm", async (tx, actor) => {
+      const link = await tx.crm_links.findUnique({ where: { workspace_id } });
+      if (!link?.signing_key) throw new NotFoundException();
+      if (link.actor !== actor.id) throw new ForbiddenException();
+      if (link.revision !== revision)
+        throw new ConflictException("Refresh the connection and try again.");
+      const signing_key = replace ? newKey(workspace_id) : link.signing_key;
+      if (replace)
+        await tx.crm_links.update({
+          where: { workspace_id },
+          data: { signing_key, revision: { increment: 1 } },
+        });
+      await audit(
+        tx,
+        actor,
+        workspace_id,
+        replace ? "crm_key_replace" : "crm_key_show",
+      );
+      return { key: readKey(workspace_id, signing_key) };
+    });
+  }
   @Post("workspaces/:wid/crm")
   @Creates(changed)
   @JsonBody(crmCommand)
@@ -153,17 +286,35 @@ export class Crm {
     @Body() raw: unknown,
   ) {
     const input = parse(crmCommand, raw);
-    return automationOwner(req, workspace_id, async (tx, actor) => {
+    return automationOwner(req, workspace_id, "crm", async (tx, actor) => {
       let link = await tx.crm_links.findUnique({ where: { workspace_id } });
+      const live = !rehearsal();
       const conflict = new ConflictException(
         "Refresh the connection and try again.",
       );
       if (link && link.actor !== actor.id) throw new ForbiddenException();
       if (input.revision !== (link?.revision ?? 0)) throw conflict;
-      const destination = target(
-        workspace_id,
-        link?.secret ?? "0".repeat(32),
-      ).id;
+      if (input.action === "connect") {
+        if (!live)
+          throw new BadRequestException("The demo has its own receiver.");
+        await connect(tx, workspace_id, actor.id, link, input.url);
+        await audit(tx, actor, workspace_id, "crm_connect");
+        return { ok: true };
+      }
+      if (live && !link?.url)
+        throw new BadRequestException("Connect your receiver first.");
+      if (
+        live &&
+        input.action === "configure" &&
+        input.active &&
+        !(await tested(tx, link))
+      )
+        throw new ConflictException(
+          "Send a test first. Updates start after your receiver accepts it.",
+        );
+      const destination = live
+        ? receiverAddress(link!.url!).id
+        : target(workspace_id, link?.secret ?? "0".repeat(32)).id;
       if (link && link.destination !== destination)
         throw new ConflictException(
           "Receiver changed. Review the previous destination first.",

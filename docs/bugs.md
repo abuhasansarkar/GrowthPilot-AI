@@ -322,3 +322,23 @@ Found while the page was rebuilt for [decision 0054](adr/0054-landing-funnel.md)
 - The functions for winning customers stood in a single question at the end of the page.
 - While the slider for the value of a job was built, its label named the result instead of the slider. Found by the new test before it was released.
 - The scripts of the 3D scene load after the page, and their tags had no nonce. Every browser still ran them, because the page policy trusts what a trusted script adds, so visitors saw nothing wrong. tests/site.spec.ts noticed it only when it looked during that short moment: never on Windows, in 2 of 12 loads in a Linux browser, and in the GitHub run of commit 0c5e086. The same could have happened since the first 3D scene. apps/web/instrumentation-client.ts now gives webpack the nonce. The test notes every script tag at the moment it is added, and failed each time before the fix.
+
+## Live follow-ups - 2027-01-01
+
+- Follow-ups, CRM, weekly reports and the inbox answered 404 on a server without the demo mode, while the website and the phone app still linked to them. The first three now work there, and links to the rest are hidden. Covered in tests/live-automation.test.ts.
+- Found during this work: the unsubscribe button was refused (400) when a mail program sent it as `multipart/form-data`, which RFC 8058 prefers. Both forms are accepted now. Covered in tests/live-automation.test.ts, which failed first.
+- Found during this work: the second page of contacts could skip people who joined in the same millisecond. Pages now continue after a contact, not after a time.
+- Found during this work: when the mail server took the confirmation email but its answer got lost, the person could not confirm (409), and the address stayed for good. The click now counts, because it proves that the email arrived. Covered in tests/live-automation.test.ts, which failed first.
+- Found during this work: an address without a yes also stayed when the owner had stopped the emails or the switch was off, against the privacy review. The hourly cleanup now forgets every unconfirmed address after a day. Covered in tests/live-automation.test.ts, which failed first.
+- Found during this work: the weekly report page told every customer "Counts include local test activity only". That was true while the page only worked in the demo. The sentence now only explains how the totals count. Covered in tests/reports.spec.ts.
+- tests/office.test.ts "lists two agencies apart" failed on the first day of every month, because yesterday belongs to the month before. The expected amount now follows the date. The product was right.
+
+## One folder, 2027-01-02
+
+Found while the work of the second folder was merged and the product ran with `APP_ENV=production`.
+
+- Email follow-up, CRM webhook and Weekly reports still answered 404 on a real server. Their pages asked for the local mode, and the earlier check had run in it. The pages now ask the API what the server offers. Covered in tests/offered.test.ts.
+- The home page never named emails to past customers on a real server, because `CUSTOMER_MAIL_LIVE` did not reach the website. Covered in tests/offered.test.ts.
+- A new settings file from `setup.sh` did not name `CUSTOMER_MAIL_LIVE`, `CUSTOMER_MAIL_HOURLY`, `FOLLOWUP_LIVE`, `CRM_LIVE`, `MARKETING_AI_LIVE` and `OUTBOUND_CANARY`. Covered in tests/offered.test.ts.
+- The Workflow builder had no link on a real server, although the home page names it. Solved by the merge.
+- Two tests in tests/payments.test.ts failed between 21:00 and 07:00 UTC, because emails wait for the end of the quiet hours. The product was right, and the tests now have no quiet hours.

@@ -50,6 +50,10 @@ sh infra/production/setup.sh app.example.com
 | `INSTAGRAM_LIVE`, `LINKEDIN_*`, `GOOGLE_BUSINESS_LIVE`, `THREADS_*`, `PINTEREST_*` | পরে   | প্রতিটির অনুমোদনের পর। বিস্তারিত [মালিকের তালিকায়](OWNER-CHECKLIST.md)                                       |
 | `CHANNEL_TEST_WORKSPACE`                                                           | ইচ্ছা  | অনুমোদনের আগে নিজের একটি workspace-এর ID                                                                   |
 | `BILLING_LIVE`, `BILLING_PROVIDER`, `STRIPE_*` বা `POLAR_*`                        | পরে   | Staging-এ test card দিয়ে পরীক্ষার পর। ধাপগুলো [মালিকের তালিকার খ অংশে](OWNER-CHECKLIST.md)                  |
+| `CUSTOMER_MAIL_LIVE`, `CUSTOMER_MAIL_HOURLY`                                       | পরে   | পুরোনো customer-দের email। SendPulse-এর অনুমতি ও আইনজীবীর মত নেওয়ার পর `true`                               |
+| `FOLLOWUP_LIVE`, `CRM_LIVE`                                                        | পরে   | Form থেকে আসা follow-up email ও customer-এর CRM। [মালিকের তালিকার ঙ২ অংশ](OWNER-CHECKLIST.md)             |
+| `OUTBOUND_CANARY`                                                                  | ইচ্ছা  | প্রথম পরীক্ষায় শুধু এই workspace publish করতে পারে। খালি মানে সবাই                                            |
+| `OPENAI_API_KEY`, `AI_DAILY_CENTS`, `PLANNER_LIVE`, `MARKETING_AI_LIVE`            | ইচ্ছা  | AI দিয়ে লেখা ও command পড়া। দৈনিক সীমা ০ থাকলে বন্ধ                                                        |
 
 পুরনো `.env.production`-এ `SMTP_URL` ও `MAIL_FROM` থাকলে সেগুলোও চলবে। দুটোই ভরা থাকলে `SMTP_URL` ব্যবহার হবে।
 

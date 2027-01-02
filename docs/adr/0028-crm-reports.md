@@ -1,5 +1,7 @@
 # 0028 · Custom CRM webhook and weekly reports
 
+Real servers follow [decision 0055](0055-live-follow-ups.md) for the receiver, its key and its attempts. The contract below is the same for both.
+
 ## Scope
 
 The owner selected a custom CRM or webhook. This is a one-way push from confirmed quote contacts. No vendor API, OAuth grant, paid subscription or third-party SDK is used. The current source is the synthetic local quote workflow. Both APIs require a local demo with live publishing disabled. The built-in receiver is the default and uses a per-workspace signing key. The client cannot set a destination or read a key.

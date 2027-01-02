@@ -191,7 +191,12 @@ export async function clientReportTask(
     });
     if (!letter) continue;
     try {
-      await send({ to: letter.email, ...letter.mail }, letter.stop);
+      await send(
+        { to: letter.email, ...letter.mail },
+        {
+          unsubscribe: letter.stop,
+        },
+      );
     } catch (e) {
       const again =
         e instanceof EmailError && e.retryable && letter.attempt < tries;

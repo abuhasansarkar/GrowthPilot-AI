@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { portalView } from "./automation-responses";
+import { features } from "./features";
 import { overview } from "./responses";
 // What the phone app sends and receives. The web app uses the list of sessions.
 const text = z.string(),
@@ -140,6 +141,9 @@ export const appInfo = obj({
   push: z.boolean(),
   google: z.boolean(),
   signUp: z.enum(["open", "invite"]),
+  features: features
+    .optional()
+    .describe("Missing on an older server, which offers every part."),
   links: obj({
     website: text,
     privacy: text,

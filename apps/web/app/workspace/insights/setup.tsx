@@ -213,9 +213,10 @@ export function Setup({
           <h3>Website form events</h3>
           <p>
             Webflow, Wix, Shopify Flow and Zapier can send each new form to the
-            form link. The form answers are not stored. A website with its own
-            server signs its events with the key instead, and can also match a
-            lead to a post.
+            form link. The form answers are not stored, except an email address
+            that comes with its consent for follow-up emails. A website with its
+            own server signs its events with the key instead, and can also match
+            a lead to a post.
           </p>
           <div className="row">
             <Button variant="outline" onClick={() => show(false)}>

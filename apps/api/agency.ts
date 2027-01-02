@@ -28,7 +28,7 @@ import {
 import type { Prisma } from "@prisma/client";
 import * as shape from "../../packages/contracts/responses";
 import { z } from "zod";
-import { enabled as localFollowups } from "../../packages/db/followups";
+import { features } from "../../packages/providers/features";
 import { principal, type Actor } from "./identity";
 import { audit, limited, member, parse, scoped } from "./workspaces";
 import { demoName } from "../../packages/contracts/demo";
@@ -363,7 +363,7 @@ export class Agency {
         timezone: workspace.timezone,
         defaultReviewer: settings?.default_reviewer ?? null,
         waiting: await readRules(tx, workspace_id),
-        followups: localFollowups(),
+        features: features(),
         reviewers: seats.map((s) => ({
           id: s.id,
           email: s.user.email,

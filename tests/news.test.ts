@@ -19,7 +19,11 @@ import { processTask } from "../apps/worker/automation";
 import { expo } from "../apps/worker/push";
 import type { EmailInput } from "../packages/contracts/email";
 import { db, transaction } from "../packages/db";
-import { EmailError, sendMail, type Sender } from "../packages/providers/mail";
+import {
+  EmailError,
+  sendMail,
+  type Envelope,
+} from "../packages/providers/mail";
 import { documented } from "./documented";
 const fixture = vi.hoisted(() => ({ actor: "" }));
 vi.mock("../apps/api/identity", () => ({
@@ -99,10 +103,18 @@ const draft = async (over: object = {}) => {
   });
   return desk.letters.find((l) => l.id === id)!;
 };
-type Sent = { mail: EmailInput; stop?: string; sender?: Sender };
+type Sent = {
+  mail: EmailInput;
+  stop?: string;
+  sender: { name?: string; reply?: string };
+};
 let sent: Sent[] = [];
-const letters = async (mail: EmailInput, stop?: string, sender?: Sender) => {
-  sent.push({ mail, stop, sender });
+const letters = async (mail: EmailInput, as: Envelope = {}) => {
+  sent.push({
+    mail,
+    stop: as.unsubscribe,
+    sender: { name: as.from, reply: as.replyTo },
+  });
   return { status: "sent", id: "x", live: false } as const;
 };
 async function work(id: string, send: typeof letters = letters) {
@@ -397,12 +409,12 @@ it("tries again, gives up on one address and pauses when nobody can get it", asy
   const one = await draft({ subject: "Third" });
   await write({ action: "send", id: one.id, revision: 1, people: 2 });
   let tries = 0;
-  const shaky: typeof letters = async (mail, stop, sender) => {
+  const shaky: typeof letters = async (mail, as) => {
     if (mail.to === "cal@example.test") {
       tries++;
       throw new EmailError("refused", "busy", true);
     }
-    return letters(mail, stop, sender);
+    return letters(mail, as);
   };
   // The mail service may only need a rest, so the letter waits longer each time.
   const waits: number[] = [];

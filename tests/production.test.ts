@@ -67,6 +67,7 @@ it("names missing and placeholder settings without showing a value", () => {
       OFFSITE_BUCKET: "b",
       MEDIA_STORE: "r2",
       LIVE_PUBLISH_ENABLED: "true",
+      FOLLOWUP_LIVE: "true",
       SIGNUP_MODE: "open",
     }),
   ).toEqual([]);

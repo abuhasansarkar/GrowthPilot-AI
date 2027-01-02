@@ -5,6 +5,7 @@ import {
   appleLinks,
   appSettings,
 } from "../../packages/providers/app";
+import { features } from "../../packages/providers/features";
 import { pushReady } from "../../packages/providers/push";
 import { Returns } from "./api-body";
 import { googleReady, origin } from "./identity";
@@ -26,6 +27,7 @@ export class AppInfo {
         process.env.APP_ENV === "local" || process.env.SIGNUP_MODE === "open"
           ? "open"
           : "invite",
+      features: features(),
       links: {
         website: origin,
         privacy: origin + "/privacy",

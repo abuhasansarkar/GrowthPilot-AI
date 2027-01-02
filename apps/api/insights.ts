@@ -32,7 +32,11 @@ import type { Request, Response } from "express";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { signup } from "../../packages/contracts/followups";
+import {
+  formSignup,
+  realSignup,
+  signup,
+} from "../../packages/contracts/followups";
 import { enroll } from "../../packages/db/followups";
 import { principal, origin, type Actor } from "./identity";
 import { providerReturn } from "./connect";
@@ -64,6 +68,7 @@ import {
   signingKey,
   verify,
 } from "../../packages/providers/events";
+import { features, rehearsal } from "../../packages/providers/features";
 import { lock, tokenKeys, unlock } from "../../packages/providers/keys";
 import {
   challenge,
@@ -95,6 +100,10 @@ async function read(actor: Actor, w: string, input: Range) {
   const connection = await asOwner(w, (tx) => connectionView(tx, w));
   return scoped(actor, w, (tx) => report(tx, w, role, connection, input));
 }
+// Real people only join on a server without the demo.
+const taking = () => !rehearsal() && features().followups;
+// The signed event of a website, alone or together with a signup.
+const signedSignup = z.strictObject({ event: siteEvent, signup: realSignup });
 async function accept(w: string, raw: Buffer | undefined, header: unknown) {
   const denied = new UnauthorizedException("Invalid signature.");
   if (
@@ -128,13 +137,30 @@ async function accept(w: string, raw: Buffer | undefined, header: unknown) {
   } catch {
     throw new BadRequestException("Invalid event.");
   }
-  const event = parse(siteEvent, body);
+  const joined =
+    taking() && body && typeof body === "object" && "signup" in body
+      ? parse(signedSignup, body)
+      : null;
+  if (joined && joined.event.type !== "form_success")
+    throw new BadRequestException("Only a sent form can have a signup.");
+  const event = joined?.event ?? parse(siteEvent, body);
   return async (simulated: boolean, opt?: { actor: string; email: string }) => {
     try {
       return await asOwner(w, async (tx, owner) => {
         if (opt && (!owner.valid || owner.id !== opt.actor))
           throw new ForbiddenException();
         const status = await ingest(tx, w, event, simulated);
+        if (joined && owner.valid && status === "accepted")
+          return {
+            status,
+            enrollment: await enroll(
+              tx,
+              w,
+              owner.id,
+              event.id,
+              joined.signup.email,
+            ),
+          };
         if (
           simulated &&
           opt &&
@@ -181,7 +207,7 @@ const changeRequest = z.discriminatedUnion("action", [
 export class SiteEvents {
   @Post(":wid")
   @Returns(reply.event)
-  @JsonBody(siteEvent)
+  @JsonBody(z.union([siteEvent, signedSignup]))
   @ApiHeader({ name: "x-growthpilot-signature", required: true })
   @HttpCode(200)
   async receive(@Req() req: RawBodyRequest<Request>, @Param("wid") w: string) {
@@ -194,10 +220,12 @@ export class SiteEvents {
   }
 }
 // Form tools of website platforms send the whole form. Only the fact that it
-// was sent is kept. Without consent it is never matched to a post.
+// was sent is kept. Without consent it is never matched to a post. The address
+// is read when the form has both fields for follow-up emails, and only then.
 @Controller("v1/forms")
 export class FormLink {
-  // Any form tool may send its own fields. They are not stored.
+  // Any form tool may send its own fields. They are not stored, except an
+  // address that came with its consent.
   @Post(":wid/:key")
   @Returns(reply.form)
   @JsonBody(z.looseObject({}))
@@ -206,6 +234,7 @@ export class FormLink {
     @Req() req: RawBodyRequest<Request>,
     @Param("wid") w: string,
     @Param("key") key: string,
+    @Body() body: unknown,
   ) {
     const denied = new NotFoundException();
     if (!z.uuid().safeParse(w).success || key.length > 100) throw denied;
@@ -215,21 +244,27 @@ export class FormLink {
     ).catch(() => null);
     if (!version || !sameKey(formKey(master, w, version.version), key))
       throw denied;
-    const status = await asOwner(w, (tx) =>
-      ingest(
+    const joined = taking() ? formSignup(body) : null;
+    const id = req.rawBody?.length
+      ? formEvent(master, w, req.rawBody)
+      : "form-" + randomUUID();
+    const status = await asOwner(w, async (tx, owner) => {
+      const saved = await ingest(
         tx,
         w,
         {
-          id: req.rawBody?.length
-            ? formEvent(master, w, req.rawBody)
-            : "form-" + randomUUID(),
+          id,
           at: new Date().toISOString(),
           consent: false,
           type: "form_success",
         },
         false,
-      ),
-    ).catch((e: unknown) => {
+      );
+      // The answer never tells a stranger whether an address is known here.
+      if (joined && owner.valid && saved === "accepted")
+        await enroll(tx, w, owner.id, id, joined.email);
+      return saved;
+    }).catch((e: unknown) => {
       // The tool sent the same form again.
       if (e instanceof EventError && e.conflict) return "duplicate";
       throw e;

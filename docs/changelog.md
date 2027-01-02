@@ -352,3 +352,20 @@ The owner authorized the whole [plan](CUSTOMER-NEEDS-PLAN.md) on 2027-01-01.
 ## 2027-01-02 · Screenshots leave Git
 
 `.gitignore` now leaves out pictures and recordings under `docs`, database copies, release archives and the settings folders of editors. 1,082 screenshots are no longer tracked and stay on the owner's computer. The tracked files shrink from about 159 MB to 8 MB. Older commits still hold the pictures. No code, migration or setting changed.
+
+## Follow-ups, CRM and weekly reports on a real server, 2027-01-01
+
+- Weekly reports work without the demo mode. Follow-up emails and the CRM webhook work with `FOLLOWUP_LIVE=true` and `CRM_LIVE=true`.
+- A website form can ask for follow-up emails with two fields. The person confirms by email first, and can leave with the button of the mail program.
+- The owner sets a reply address and a postal address, searches and pages through all contacts, and removes an address for good.
+- The owner connects an own CRM receiver, tests it, and shows or replaces its signing key.
+- The website and the phone app hide the inbox and the client pilot where the server does not offer them.
+- The privacy text has a paragraph about people who ask for follow-up emails.
+- Migration 0048_live_followups. No new package. Decision [0055](adr/0055-live-follow-ups.md), [evidence](evidence/Live-Automation/README.md).
+
+## One folder for the project, 2027-01-02
+
+- The live follow-ups, the CRM webhook and the weekly reports are merged into phase/ui-refresh. Their migration is now 0048 and their decision 0055, because the old numbers were taken.
+- All emails for a business go through one way to name its sender, its reply address and its stop address. Follow-up emails have the layout of our other emails, with the name of the business on top.
+- `setup.sh` lists every switch of the server. Defects: [list](bugs.md#one-folder-2027-01-02).
+- `docs/evidence` and the finished reports and raw results in `docs/qa` are no longer in Git. The guides stay. The files remain on the owner's computer.

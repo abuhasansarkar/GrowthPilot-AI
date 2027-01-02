@@ -71,6 +71,17 @@ OFFSITE_SECRET_KEY=
 
 # Nothing is published until this is true.
 LIVE_PUBLISH_ENABLED=false
+# For the first tests: only this workspace ID may publish. Empty means all of them.
+OUTBOUND_CANARY=
+
+# Emails to past customers, and how many may leave in one hour. Ask your mail
+# provider first. Sign-in emails use the same account and the same limits.
+CUSTOMER_MAIL_LIVE=false
+CUSTOMER_MAIL_HOURLY=40
+# Follow-up emails to people who agreed on a website form.
+FOLLOWUP_LIVE=false
+# Updates to the CRM of a customer. Needs FOLLOWUP_LIVE=true as well.
+CRM_LIVE=false
 
 # Google sign-in and Search Console. GSC_LIVE needs Google's verification first.
 GOOGLE_CLIENT_ID=
@@ -139,8 +150,10 @@ IOS_APP_ID=
 ANDROID_PACKAGE=
 ANDROID_CERT_SHA256=
 
-# Optional paid reading of campaign commands.
+# Optional paid AI: reading campaign commands, and writing strategy and posts.
+# Both need the key and a daily limit in US cents above 0.
 PLANNER_LIVE=false
+MARKETING_AI_LIVE=false
 AI_DAILY_CENTS=0
 OPENAI_API_KEY=
 EOF

@@ -1,15 +1,24 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Prisma, followup_contacts as Contact } from "@prisma/client";
 import { ConflictException, NotFoundException } from "@nestjs/common";
-import { choice, steps, consentText, demoEmail } from "../contracts/followups";
+import {
+  choice,
+  steps,
+  consentText,
+  customerEmail,
+  demoEmail,
+  removedEmail,
+} from "../contracts/followups";
+import { features, rehearsal } from "../providers/features";
 import type { z } from "zod";
 import { changeCrm } from "./crm";
 import { asOwner } from "./delivery";
 type Tx = Prisma.TransactionClient;
-export const enabled = () =>
-  process.env.APP_ENV === "local" &&
-  process.env.DEMO_ENABLED === "true" &&
-  process.env.LIVE_PUBLISH_ENABLED !== "true";
+// The demo never takes a real address, and a server never a fictional one.
+export const recipient = () => (rehearsal() ? demoEmail : customerEmail);
+// A form on a website is open to everybody, so one workspace can only ask this
+// many people a day to confirm.
+export const dailySignups = 200;
 export const history = (row: Contact, event: string) => [
   ...(row.history as { at: string; event: string }[]),
   { at: new Date().toISOString(), event },
@@ -19,16 +28,31 @@ export const token = (row: Contact, action: "confirm" | "unsubscribe") =>
   createHmac("sha256", row.secret)
     .update([row.workspace_id, row.id, action].join(":"))
     .digest("hex");
-export function mailUrl(row: Contact, action: "confirm" | "unsubscribe") {
+// A computer of a developer has no HTTPS address. Nothing else may send without.
+function linkOrigin() {
   const base = new URL(process.env.APP_URL!);
+  const here =
+    process.env.APP_ENV === "local" &&
+    base.protocol === "http:" &&
+    ["localhost", "127.0.0.1"].includes(base.hostname);
   if (
-    !enabled() ||
-    base.protocol !== "http:" ||
-    !["localhost", "127.0.0.1"].includes(base.hostname)
+    !features().followups ||
+    !(here || (!rehearsal() && base.protocol === "https:"))
   )
-    throw Error("Local inbox only");
+    throw Error("Follow-up links need an HTTPS address");
+  return base.origin;
+}
+// The unsubscribe button of a mail program calls this address by itself.
+export const oneClick = (row: Contact) =>
+  [
+    linkOrigin() + "/v1/email-choice",
+    row.workspace_id,
+    row.id,
+    token(row, "unsubscribe"),
+  ].join("/");
+export function mailUrl(row: Contact, action: "confirm" | "unsubscribe") {
   return (
-    base.origin +
+    linkOrigin() +
     "/email-preferences#" +
     new URLSearchParams({
       workspace: row.workspace_id,
@@ -60,14 +84,18 @@ export async function enroll(
   source_event_id: string,
   address: string,
 ) {
-  if (!enabled()) throw new NotFoundException();
-  const email = demoEmail.parse(address);
+  if (!features().followups) throw new NotFoundException();
+  const demo = rehearsal();
+  const email = recipient().parse(address);
   if (
     await tx.sales_customers.findFirst({
       where: { workspace_id, email, blocked: true },
     })
-  )
+  ) {
+    // A website must still count the quote request.
+    if (!demo) return "opted_out";
     throw new ConflictException("This address has opted out.");
+  }
   const flow = await tx.followup_flows.findUnique({ where: { workspace_id } });
   if (!flow?.active || flow.actor !== actor) return "inactive";
   const event = await tx.conversion_events.findFirst({
@@ -75,16 +103,26 @@ export async function enroll(
       workspace_id,
       source_event_id,
       type: "form_success",
-      simulated: true,
+      simulated: demo,
     },
   });
-  if (!event) throw new ConflictException("No local quote request.");
+  if (!event) throw new ConflictException("No quote request for this address.");
   if (
     await tx.followup_contacts.findFirst({
       where: { workspace_id, OR: [{ email }, { source_event_id }] },
     })
   )
     return "duplicate";
+  if (
+    !demo &&
+    (await tx.followup_contacts.count({
+      where: {
+        workspace_id,
+        requested_at: { gt: new Date(Date.now() - 86400000) },
+      },
+    })) >= dailySignups
+  )
+    return "limited";
   const row = await tx.followup_contacts.create({
     data: {
       workspace_id,
@@ -125,8 +163,31 @@ export async function withdraw(tx: Tx, row: Contact) {
     await wake(tx, row.workspace_id);
   }
 }
+// Keeps the numbers and the reason, and forgets who it was. A new request with
+// the same address starts again.
+export const forgotten = (row: Contact, event: string) => ({
+  email: removedEmail(row.id),
+  history: [{ at: new Date().toISOString(), event }],
+});
+export async function erase(tx: Tx, row: Contact) {
+  await withdraw(tx, row);
+  // The sales profile knows the opt-out only through this address.
+  await tx.sales_customers.updateMany({
+    where: { workspace_id: row.workspace_id, email: row.email, blocked: false },
+    data: { blocked: true, due: null, revision: { increment: 1 } },
+  });
+  await tx.followup_contacts.update({
+    where: { id: row.id },
+    data: {
+      ...forgotten(row, "Address removed by the owner"),
+      revision: { increment: 1 },
+    },
+  });
+}
 export async function preference(input: z.infer<typeof choice>) {
-  if (!enabled()) throw new NotFoundException();
+  // Nobody has to wait for a switch to stop getting emails.
+  if (input.action !== "unsubscribe" && !features().followups)
+    throw new NotFoundException();
   const { workspace: workspace_id, id, action } = input;
   return asOwner(workspace_id, async (tx, owner) => {
     const row = await tx.followup_contacts.findFirst({
@@ -150,7 +211,8 @@ export async function preference(input: z.infer<typeof choice>) {
     if (
       !owner.valid ||
       row.actor !== owner.id ||
-      row.status !== "confirm" ||
+      // A click proves that the email arrived, also when nobody told us so.
+      !["confirm", "uncertain"].includes(row.status) ||
       Date.now() >= row.requested_at.getTime() + ttl
     )
       throw new ConflictException("Confirmation unavailable or expired.");

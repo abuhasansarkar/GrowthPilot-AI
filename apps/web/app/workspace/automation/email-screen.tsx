@@ -14,6 +14,10 @@ import {
 } from "lucide-react";
 import { Button } from "../../../../../packages/ui/components/button";
 import {
+  consentText,
+  formFields,
+  isRemoved,
+  sender,
   steps,
   initial,
   type FlowView,
@@ -33,32 +37,53 @@ export function EmailScreen({ wid }: { wid: string }) {
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [info, tell] = useState(""),
-    [query, filter] = useState("");
+    [query, filter] = useState(""),
+    [found, search] = useState(""),
+    [older, append] = useState<FlowView["contacts"]>([]),
+    [next, follow] = useState<string | null>(null),
+    [replyTo, answer] = useState(""),
+    [address, locate] = useState("");
   const when = useWhen();
-  const { current } = useShell();
+  const { current, user } = useShell();
   useGuard(dirty, "Discard the email changes?");
   const load = useCallback(
     async (reset = false, signal?: AbortSignal) => {
-      const next = await request<FlowView>(root, undefined, undefined, signal);
+      const fresh = await request<FlowView>(
+        root + (found ? "?find=" + encodeURIComponent(found) : ""),
+        undefined,
+        undefined,
+        signal,
+      );
       if (signal?.aborted) return;
-      set(next);
+      set(fresh);
+      append([]);
+      follow(fresh.next);
       if (reset) {
-        edit(next.steps);
-        pick((i) => Math.min(i, next.steps.length - 1));
+        edit(fresh.steps);
+        pick((i) => Math.min(i, fresh.steps.length - 1));
+        answer(fresh.sender?.replyTo ?? user.email);
+        locate(fresh.sender?.address ?? "");
         mark(false);
       }
     },
-    [root],
+    [root, found, user.email],
   );
+  // Searching asks the server, so it also finds people who are not on screen.
+  useEffect(() => {
+    const id = setTimeout(() => search(query.trim()), 400);
+    return () => clearTimeout(id);
+  }, [query]);
+  const started = !!data;
   useEffect(() => {
     const c = new AbortController();
-    void load(true, c.signal).catch((e) => {
+    // A search must not throw away changes that are not saved yet.
+    void load(!started, c.signal).catch((e) => {
       if (!c.signal.aborted) fail(e.message);
     });
     return () => c.abort();
   }, [load]);
   useEffect(() => {
-    if (!data || busy || dirty) return;
+    if (!data || busy || dirty || older.length) return;
     const c = new AbortController();
     const id = setInterval(() => {
       if (!document.hidden) void load(true, c.signal).catch(() => {});
@@ -67,7 +92,7 @@ export function EmailScreen({ wid }: { wid: string }) {
       c.abort();
       clearInterval(id);
     };
-  }, [!!data, busy, dirty, load]);
+  }, [!!data, busy, dirty, older.length, load]);
   async function run(body: MailCommand, success: string) {
     wait(true);
     fail("");
@@ -91,7 +116,8 @@ export function EmailScreen({ wid }: { wid: string }) {
   const patch = (i: number, v: Partial<Steps[number]>) =>
     update(list.map((s, n) => (n === i ? { ...s, ...v } : s)));
   const selected = list[index] ?? list[0]!;
-  const contacts = data?.contacts ?? [];
+  const contacts = [...(data?.contacts ?? []), ...older];
+  const live = !!data?.live;
   const status: Record<string, string> = {
     pending: "Confirmation queued",
     confirm: "Awaiting confirmation",
@@ -101,7 +127,7 @@ export function EmailScreen({ wid }: { wid: string }) {
     stopped: "Stopped",
     unsubscribed: "Unsubscribed",
     failed: "Failed",
-    uncertain: "Check Mailpit",
+    uncertain: live ? "Delivery not confirmed" : "Check Mailpit",
     expired: "Expired",
   };
   return (
@@ -114,19 +140,22 @@ export function EmailScreen({ wid }: { wid: string }) {
         }
         title="Email follow-up"
         actions={
-          <a
-            className="btn-link"
-            href="http://127.0.0.1:58025"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Open Mailpit
-            <ExternalLink size={15} aria-hidden />
-          </a>
+          data &&
+          !live && (
+            <a
+              className="btn-link"
+              href="http://127.0.0.1:58025"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open Mailpit
+              <ExternalLink size={15} aria-hidden />
+            </a>
+          )
         }
       >
-        Build a sequence for people who confirm their quote requests. Local
-        testing only.
+        Build a sequence for people who confirm their quote requests.
+        {data && !live ? " Local testing only." : ""}
       </PageHead>
       {error && (
         <div role="alert" className="banner bad pinned">
@@ -167,7 +196,9 @@ export function EmailScreen({ wid }: { wid: string }) {
                 </span>
               </h2>
               <p>
-                Only @example.test addresses can join. Emails go to Mailpit.
+                {live
+                  ? "People join through the form on your website and confirm by email first."
+                  : "Only @example.test addresses can join. Emails go to Mailpit."}
               </p>
             </div>
             <div className="row">
@@ -190,7 +221,7 @@ export function EmailScreen({ wid }: { wid: string }) {
                   {data.active ? "Pause sequence" : "Resume sequence"}
                 </Button>
               )}
-              {data.active && (
+              {data.active && !live && (
                 <Link
                   className="btn-link"
                   prefetch={false}
@@ -218,16 +249,26 @@ export function EmailScreen({ wid }: { wid: string }) {
                   );
                   return;
                 }
+                const from = sender.safeParse({ replyTo, address });
+                if (live && !from.success) {
+                  fail(
+                    "Enter an email address for replies and your full postal address in one line.",
+                  );
+                  return;
+                }
                 void run(
                   {
                     action: "save",
                     revision: data.revision,
                     steps: parsed.data,
                     active: data.active || !data.revision,
+                    ...(live && { sender: from.data }),
                   },
                   data.revision
                     ? "Sequence saved for new signups."
-                    : "Sequence enabled. Use the test quote form to try it.",
+                    : live
+                      ? "Sequence enabled. Connect your form to start."
+                      : "Sequence enabled. Use the test quote form to try it.",
                 );
               }}
             >
@@ -314,6 +355,42 @@ export function EmailScreen({ wid }: { wid: string }) {
                   </label>
                 </fieldset>
               ))}
+              {live && (
+                <fieldset disabled={busy} className="stack gp-mail-step">
+                  <legend>Sender</legend>
+                  <label>
+                    Reply address
+                    <input
+                      required
+                      type="email"
+                      maxLength={254}
+                      value={replyTo}
+                      onChange={(e) => {
+                        mark(true);
+                        answer(e.target.value);
+                      }}
+                    />
+                  </label>
+                  <small>Answers of customers arrive here.</small>
+                  <label>
+                    Postal address
+                    <input
+                      required
+                      minLength={10}
+                      maxLength={200}
+                      autoComplete="street-address"
+                      value={address}
+                      onChange={(e) => {
+                        mark(true);
+                        locate(e.target.value);
+                      }}
+                    />
+                  </label>
+                  <small>
+                    Shown at the end of every email. Many countries require it.
+                  </small>
+                </fieldset>
+              )}
               <div className="row between">
                 {list.length < 3 && (
                   <Button
@@ -354,20 +431,55 @@ export function EmailScreen({ wid }: { wid: string }) {
                   <p>{selected.body || "Your message"}</p>
                   <small>
                     {current?.name}
+                    {live && address && (
+                      <>
+                        <br />
+                        {address}
+                      </>
+                    )}
                     <br />
                     Unsubscribe link added automatically
                   </small>
                 </article>
               </section>
-              <section className="card stack">
-                <h2>Test the sequence</h2>
-                <p>1. Enable the sequence and open the test quote form.</p>
-                <p>2. Choose email follow-up and enter a test address.</p>
-                <p>
-                  3. Open the confirmation in Mailpit. Confirm within 24 hours
-                  to start the timer.
-                </p>
-              </section>
+              {live ? (
+                <section className="card stack">
+                  <h2>Connect your form</h2>
+                  <p>
+                    1. Copy the form link from{" "}
+                    <Link
+                      className="link"
+                      href={"/workspace/insights/" + wid + "#setup"}
+                    >
+                      Insights, Website form events
+                    </Link>{" "}
+                    into your form tool.
+                  </p>
+                  <p>
+                    2. Name the email field <strong>{formFields[0]}</strong>.
+                  </p>
+                  <p>
+                    3. Add a checkbox named <strong>{formFields[1]}</strong>{" "}
+                    with the value <strong>yes</strong>. Leave it unticked and
+                    write next to it:
+                  </p>
+                  <blockquote>{consentText}</blockquote>
+                  <p>
+                    4. Send the form yourself. You get a confirmation email, and
+                    your address shows up below.
+                  </p>
+                </section>
+              ) : (
+                <section className="card stack">
+                  <h2>Test the sequence</h2>
+                  <p>1. Enable the sequence and open the test quote form.</p>
+                  <p>2. Choose email follow-up and enter a test address.</p>
+                  <p>
+                    3. Open the confirmation in Mailpit. Confirm within 24 hours
+                    to start the timer.
+                  </p>
+                </section>
+              )}
             </aside>
           </div>
           <section className="card stack" aria-label="Follow-up activity">
@@ -377,12 +489,14 @@ export function EmailScreen({ wid }: { wid: string }) {
                 Contact activity
               </h2>
               <div className="row">
-                <Link
-                  href={"/workspace/automation/" + wid + "/crm"}
-                  className="btn-link"
-                >
-                  CRM webhook
-                </Link>
+                {!live && (
+                  <Link
+                    href={"/workspace/automation/" + wid + "/crm"}
+                    className="btn-link"
+                  >
+                    CRM webhook
+                  </Link>
+                )}
                 <Button
                   variant="outline"
                   disabled={busy || dirty}
@@ -392,10 +506,10 @@ export function EmailScreen({ wid }: { wid: string }) {
                 </Button>
               </div>
             </div>
-            {contacts.length > 0 ? (
+            {contacts.length > 0 || query ? (
               <>
                 <label>
-                  Search latest 100 contacts
+                  Search all contacts
                   <input
                     type="search"
                     value={query}
@@ -409,122 +523,175 @@ export function EmailScreen({ wid }: { wid: string }) {
                 </p>
               </>
             ) : (
-              <p>Confirmed and pending test signups will appear here.</p>
+              <p>
+                {live
+                  ? "People who ask for follow-up emails will appear here."
+                  : "Confirmed and pending test signups will appear here."}
+              </p>
             )}
-            {contacts
-              .filter((r) => r.email.includes(query.trim().toLowerCase()))
-              .map((r) => (
-                <article key={r.id} className="gp-contact stack">
-                  <div className="row between">
-                    <div>
-                      <strong>{r.email}</strong>
-                      <p>
-                        {!data.active &&
-                        ["queued", "pending"].includes(r.status)
-                          ? "Paused"
-                          : status[r.status]}{" "}
-                        · {r.sent} of {r.total} sent · Version {r.version}
-                      </p>
-                      {data.active && r.status === "queued" && (
-                        <small>Next email · {when(r.due)}</small>
-                      )}
-                    </div>
-                    <div className="row">
-                      {r.confirmed &&
-                        r.status !== "unsubscribed" &&
-                        (r.stage ? (
-                          <label>
-                            CRM stage
-                            <select
-                              disabled={busy || dirty}
-                              value={r.stage}
-                              onChange={(e) => {
-                                const stage = e.target.value as NonNullable<
-                                  typeof r.stage
-                                >;
-                                if (
-                                  stage !== "new" &&
-                                  r.status === "queued" &&
-                                  !confirm(
-                                    "Stop future emails and update this contact?",
-                                  )
-                                )
-                                  return;
-                                void run(
-                                  {
-                                    action: "stage",
-                                    id: r.id,
-                                    revision: r.revision,
-                                    stage,
-                                  },
-                                  "CRM stage saved.",
-                                );
-                              }}
-                            >
-                              <option value="new">New</option>
-                              <option value="contacted">Contacted</option>
-                              <option value="won">Won</option>
-                              <option value="lost">Lost</option>
-                            </select>
-                          </label>
-                        ) : (
-                          <Button
+            {!contacts.length && query && <p>No contact with this address.</p>}
+            {contacts.map((r) => (
+              <article key={r.id} className="gp-contact stack">
+                <div className="row between">
+                  <div>
+                    <strong>
+                      {isRemoved(r.email) ? "Address removed" : r.email}
+                    </strong>
+                    <p>
+                      {!data.active && ["queued", "pending"].includes(r.status)
+                        ? "Paused"
+                        : status[r.status]}{" "}
+                      · {r.sent} of {r.total} sent · Version {r.version}
+                    </p>
+                    {data.active && r.status === "queued" && (
+                      <small>Next email · {when(r.due)}</small>
+                    )}
+                  </div>
+                  <div className="row">
+                    {r.confirmed &&
+                      r.status !== "unsubscribed" &&
+                      (r.stage ? (
+                        <label>
+                          CRM stage
+                          <select
                             disabled={busy || dirty}
-                            variant="outline"
-                            onClick={() =>
-                              run(
+                            value={r.stage}
+                            onChange={(e) => {
+                              const stage = e.target.value as NonNullable<
+                                typeof r.stage
+                              >;
+                              if (
+                                stage !== "new" &&
+                                r.status === "queued" &&
+                                !confirm(
+                                  "Stop future emails and update this contact?",
+                                )
+                              )
+                                return;
+                              void run(
                                 {
                                   action: "stage",
-                                  stage: "new",
                                   id: r.id,
                                   revision: r.revision,
+                                  stage,
                                 },
-                                "Contact added to the local CRM.",
-                              )
-                            }
+                                "CRM stage saved.",
+                              );
+                            }}
                           >
-                            Add to CRM
-                          </Button>
-                        ))}
-                      {["pending", "confirm", "queued"].includes(r.status) && (
+                            <option value="new">New</option>
+                            <option value="contacted">Contacted</option>
+                            <option value="won">Won</option>
+                            <option value="lost">Lost</option>
+                          </select>
+                        </label>
+                      ) : (
                         <Button
                           disabled={busy || dirty}
                           variant="outline"
-                          onClick={() => {
-                            if (
-                              confirm(
-                                "Stop all future emails for this contact?",
-                              )
+                          onClick={() =>
+                            run(
+                              {
+                                action: "stage",
+                                stage: "new",
+                                id: r.id,
+                                revision: r.revision,
+                              },
+                              live
+                                ? "Contact added."
+                                : "Contact added to the local CRM.",
                             )
-                              void run(
-                                {
-                                  action: "stop",
-                                  id: r.id,
-                                  revision: r.revision,
-                                },
-                                "Follow-up stopped.",
-                              );
-                          }}
+                          }
                         >
-                          Stop emails
+                          Add to CRM
                         </Button>
-                      )}
-                    </div>
+                      ))}
+                    {["pending", "confirm", "queued"].includes(r.status) && (
+                      <Button
+                        disabled={busy || dirty}
+                        variant="outline"
+                        onClick={() => {
+                          if (
+                            confirm("Stop all future emails for this contact?")
+                          )
+                            void run(
+                              {
+                                action: "stop",
+                                id: r.id,
+                                revision: r.revision,
+                              },
+                              "Follow-up stopped.",
+                            );
+                        }}
+                      >
+                        Stop emails
+                      </Button>
+                    )}
+                    {live && !isRemoved(r.email) && (
+                      <Button
+                        disabled={busy || dirty || r.status === "sending"}
+                        variant="outline"
+                        aria-label={"Remove address " + r.email}
+                        onClick={() => {
+                          if (
+                            confirm(
+                              "Remove " +
+                                r.email +
+                                " for good? All emails stop and the address cannot be restored.",
+                            )
+                          )
+                            void run(
+                              {
+                                action: "erase",
+                                id: r.id,
+                                revision: r.revision,
+                              },
+                              "Address removed.",
+                            );
+                        }}
+                      >
+                        Remove address
+                      </Button>
+                    )}
                   </div>
-                  <details className="more">
-                    <summary>Activity history</summary>
-                    {r.history.map((h, i) => (
-                      <p key={i}>
-                        {when(h.at)} · {h.event}
-                      </p>
-                    ))}
-                  </details>
-                </article>
-              ))}
-            {contacts.length > 0 &&
-              !contacts.some((c) =>
-                c.email.includes(query.trim().toLowerCase()),
-              ) && <p>No matching contacts.</p>}
+                </div>
+                <details className="more">
+                  <summary>Activity history</summary>
+                  {r.history.map((h, i) => (
+                    <p key={i}>
+                      {when(h.at)} · {h.event}
+                    </p>
+                  ))}
+                </details>
+              </article>
+            ))}
+            {next && (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={async () => {
+                  wait(true);
+                  try {
+                    const page = await request<FlowView>(
+                      root +
+                        "?" +
+                        new URLSearchParams({
+                          before: next,
+                          ...(found && { find: found }),
+                        }),
+                    );
+                    append((list) => [...list, ...page.contacts]);
+                    follow(page.next);
+                  } catch (e) {
+                    fail((e as Error).message);
+                  } finally {
+                    wait(false);
+                  }
+                }}
+              >
+                Show older contacts
+              </Button>
+            )}
           </section>
         </div>
       )}

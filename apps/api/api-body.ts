@@ -29,17 +29,22 @@ export const Accepted = (contract: z.ZodType) =>
     description: "Scan queued. Read statusUrl for progress.",
     schema: inputSchema(contract),
   });
-export const BrowserReturn = () =>
+export const PageReturn = (description: string, location: string) =>
   ApiResponse({
     status: 303,
-    description: "Continue in the browser after provider authorization.",
+    description,
     headers: {
       Location: {
-        description: "Workspace settings URL",
+        description: location,
         schema: { type: "string", format: "uri" },
       },
     },
   });
+export const BrowserReturn = () =>
+  PageReturn(
+    "Continue in the browser after provider authorization.",
+    "Workspace settings URL",
+  );
 const attachment = {
   "Content-Disposition": {
     description: "Attachment filename",

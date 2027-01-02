@@ -28,6 +28,8 @@ async function main() {
       "PLANNER_LIVE",
       "MARKETING_AI_LIVE",
       "CUSTOMER_MAIL_LIVE",
+      "FOLLOWUP_LIVE",
+      "CRM_LIVE",
     ].some((k) => env[k] === "true")
   )
     throw Error("Local demo only");

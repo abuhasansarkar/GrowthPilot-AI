@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { instants, wall, type Status } from "./calendar";
 import { brand } from "./access";
+import type { Features } from "./features";
 import { waitingRules, type WaitingRules } from "./waiting";
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const inside = (time: string, from: string, to: string) =>
@@ -193,7 +194,7 @@ export const automation = z.discriminatedUnion("action", [
 ]);
 export type AutomationCommand = z.infer<typeof automation>;
 export type AutomationData = {
-  followups?: boolean;
+  features?: Features;
   name: string;
   timezone: string;
   reviewers: { id: string; email: string; role: string }[];

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { demoEmail, stage } from "./followups";
+import { stage } from "./followups";
 const base = {
   schema: z.literal(1),
   workspace: z.uuid(),
@@ -14,7 +14,8 @@ export const envelope = z.discriminatedUnion("type", [
     type: z.literal("contact.upsert"),
     contactId: z.uuid(),
     stage,
-    email: demoEmail,
+    // Checked when a contact signs up. The demo takes fictional ones only.
+    email: z.email().max(254),
   }),
   z.strictObject({
     ...base,
@@ -33,9 +34,24 @@ export const crmCommand = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("test"), revision }),
   z.strictObject({ action: z.literal("retry"), id: z.uuid(), revision }),
   z.strictObject({ action: z.literal("sync"), id: z.uuid(), revision }),
+  z.strictObject({
+    action: z.literal("connect"),
+    url: z.string().trim().max(1024),
+    revision,
+  }),
 ]);
+// Only after a request of the owner. A replaced key stops working at once.
+export const crmKeyRequest = z.strictObject({
+  replace: z.boolean(),
+  revision,
+});
 export type CrmAction = z.infer<typeof crmCommand>;
 export type CrmView = {
+  // A receiver on the internet. False for the built-in local one.
+  live: boolean;
+  url: string | null;
+  // The current receiver accepted a test, so updates can be switched on.
+  tested: boolean;
   active: boolean;
   revision: number;
   destination: string;

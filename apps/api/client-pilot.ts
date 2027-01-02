@@ -32,7 +32,7 @@ export class ClientPilot {
   @ApiOkResponse(result)
   @Header("Cache-Control", "private, no-store")
   read(@Req() req: Request, @Param("wid") workspace_id: string): Promise<View> {
-    return automationOwner(req, workspace_id, async (tx) => {
+    return automationOwner(req, workspace_id, "pilot", async (tx) => {
       const row = await tx.client_pilots.findUnique({
         where: { workspace_id },
       });
@@ -51,7 +51,7 @@ export class ClientPilot {
     @Param("wid") workspace_id: string,
     @Body() raw: unknown,
   ): Promise<View> {
-    return automationOwner(req, workspace_id, async (tx, actor) => {
+    return automationOwner(req, workspace_id, "pilot", async (tx, actor) => {
       const input = parse(command, raw);
       const row = await tx.client_pilots.findUnique({
         where: { workspace_id },

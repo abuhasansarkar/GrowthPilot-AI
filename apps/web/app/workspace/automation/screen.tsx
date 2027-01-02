@@ -152,7 +152,7 @@ export function AutomationScreen({ wid }: { wid: string }) {
       <PageHead
         title="Automation"
         actions={
-          data?.followups && (
+          data && (
             <>
               <Link
                 className="btn-link"
@@ -162,46 +162,56 @@ export function AutomationScreen({ wid }: { wid: string }) {
                 <Workflow aria-hidden size={17} />
                 Workflow builder
               </Link>
-              <Link
-                className="btn-link"
-                prefetch={false}
-                href={"/workspace/automation/" + wid + "/crm"}
-              >
-                <Webhook aria-hidden size={17} />
-                CRM webhook
-              </Link>
-              <Link
-                className="btn-link"
-                prefetch={false}
-                href={"/workspace/automation/" + wid + "/reports"}
-              >
-                <ChartColumn aria-hidden size={17} />
-                Weekly reports
-              </Link>
-              <Link
-                className="btn-link"
-                prefetch={false}
-                href={"/workspace/automation/" + wid + "/emails"}
-              >
-                <Mail aria-hidden size={17} />
-                Email follow-up
-              </Link>
-              <Link
-                className="btn-link"
-                prefetch={false}
-                href={"/workspace/inbox/" + wid}
-              >
-                <MessageSquareText size={17} aria-hidden />
-                Open inbox
-              </Link>
-              <Link
-                className="btn-link"
-                prefetch={false}
-                href={"/workspace/automation/" + wid + "/pilot"}
-              >
-                <Flag size={17} aria-hidden />
-                Client pilot
-              </Link>
+              {data.features?.crm && (
+                <Link
+                  className="btn-link"
+                  prefetch={false}
+                  href={"/workspace/automation/" + wid + "/crm"}
+                >
+                  <Webhook aria-hidden size={17} />
+                  CRM webhook
+                </Link>
+              )}
+              {data.features?.reports && (
+                <Link
+                  className="btn-link"
+                  prefetch={false}
+                  href={"/workspace/automation/" + wid + "/reports"}
+                >
+                  <ChartColumn aria-hidden size={17} />
+                  Weekly reports
+                </Link>
+              )}
+              {data.features?.followups && (
+                <Link
+                  className="btn-link"
+                  prefetch={false}
+                  href={"/workspace/automation/" + wid + "/emails"}
+                >
+                  <Mail aria-hidden size={17} />
+                  Email follow-up
+                </Link>
+              )}
+              {data.features?.inbox && (
+                <Link
+                  className="btn-link"
+                  prefetch={false}
+                  href={"/workspace/inbox/" + wid}
+                >
+                  <MessageSquareText size={17} aria-hidden />
+                  Open inbox
+                </Link>
+              )}
+              {data.features?.pilot && (
+                <Link
+                  className="btn-link"
+                  prefetch={false}
+                  href={"/workspace/automation/" + wid + "/pilot"}
+                >
+                  <Flag size={17} aria-hidden />
+                  Client pilot
+                </Link>
+              )}
             </>
           )
         }

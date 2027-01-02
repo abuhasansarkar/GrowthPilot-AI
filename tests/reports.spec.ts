@@ -22,6 +22,9 @@ test("owner previews a private weekly report, edits the time and pauses it", asy
   await p.goto(base);
   await p.getByRole("link", { name: "Weekly reports", exact: true }).click();
   await expect(p.getByText("Not scheduled", { exact: true })).toBeVisible();
+  // The page is the same for real customers, so it never speaks of test data.
+  await expect(p.getByText(/The totals count events/)).toBeVisible();
+  await expect(p.getByText(/local test/i)).toHaveCount(0);
   const day = p.getByLabel("Day of week"),
     clock = p.getByLabel("Report time");
   await day.selectOption("4");

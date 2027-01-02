@@ -202,3 +202,9 @@ Five migrations for the customer needs of [the plan](CUSTOMER-NEEDS-PLAN.md). Th
 - Each migration widens the check on automation_queue.kind: lead, ask, waiting, client_report, google and news.
 
 Take a dump, stop the app, then run pnpm migrate and pnpm generate. For rollback stop the worker and run `DELETE FROM automation_queue WHERE kind IN ('lead','ask','waiting','client_report','google','news')` as the migration role, because an older worker does not know these jobs. Keep the tables. The triggers watch_reviews and watch_google keep planning such jobs, so also drop both triggers before the older build starts.
+
+## Migration 0048_live_followups
+
+Allows real addresses in `followup_contacts`, where only `@example.test` was accepted. Adds `reply_to` and `address` to `followup_flows`, and `url`, `signing_key` and `connected_at` to `crm_links`. The new columns are empty for existing rows and follow the same row security. `signing_key` is sealed with `TOKEN_KEY`. The function `forget_signups()` replaces addresses that nobody confirmed within a day. The worker calls it every hour after `maintain()`, and only `gp_runtime` may run it.
+
+Take a dump, stop the app, then run pnpm migrate and pnpm generate. For rollback set FOLLOWUP_LIVE=false and CRM_LIVE=false first and keep the columns. Restore the old address check only when `followup_contacts` holds no real address.

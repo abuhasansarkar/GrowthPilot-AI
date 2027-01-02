@@ -86,6 +86,12 @@ async function owner() {
   const id = (made.body.workspace_id ?? made.body.id) as string,
     root = "/v1/workspaces/" + id + "/billing",
     token = body.token as string;
+  // Without quiet hours. With them the emails of this file wait until the morning
+  // when it runs at night.
+  await admin.query(
+    `INSERT INTO notification_preferences(workspace_id,user_id,mode,digest,quiet_start,quiet_end,timezone) SELECT $1,id,'instant','09:00','00:00','00:00','UTC' FROM "user" WHERE email=$2`,
+    [id, email],
+  );
   return {
     id,
     email,

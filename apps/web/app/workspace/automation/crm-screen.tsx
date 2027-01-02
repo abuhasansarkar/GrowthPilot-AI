@@ -23,6 +23,9 @@ export function CrmScreen({ wid }: { wid: string }) {
   const [view, set] = useState<CrmView>(),
     [error, fail] = useState(""),
     [info, tell] = useState(""),
+    [url, type] = useState(""),
+    [changing, change] = useState(false),
+    [key, reveal] = useState(""),
     [busy, wait] = useState(false);
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -68,16 +71,44 @@ export function CrmScreen({ wid }: { wid: string }) {
           ? body.active
             ? "Sync enabled for future CRM changes."
             : "Sync paused. Withdrawals still go through."
-          : body
-            ? "Queued. Check the delivery log below."
-            : "Delivery log refreshed.",
+          : body?.action === "connect"
+            ? "Receiver saved. Copy the signing key, then send a test."
+            : body
+              ? "Queued. Check the delivery log below."
+              : "Delivery log refreshed.",
       );
+      if (body?.action === "connect") {
+        change(false);
+        type("");
+        reveal("");
+      }
     } catch (e) {
       fail((e as Error).message);
     } finally {
       wait(false);
     }
   }
+  async function show(replace: boolean) {
+    wait(true);
+    fail("");
+    tell("");
+    try {
+      const answer = await request<{ key: string }>(api + "/key", {
+        replace,
+        revision: view!.revision,
+      });
+      reveal(answer.key);
+      if (replace) {
+        await load();
+        tell("New key created. Put it into your receiver now.");
+      }
+    } catch (e) {
+      fail((e as Error).message);
+    } finally {
+      wait(false);
+    }
+  }
+  const live = !!view?.live;
   return (
     <main className="page gp-emails gp-crm">
       <PageHead
@@ -94,8 +125,8 @@ export function CrmScreen({ wid }: { wid: string }) {
           </Link>
         }
       >
-        Send confirmed quote contacts to your CRM. Only test addresses are
-        available here.
+        Send confirmed quote contacts to your CRM.
+        {view && !live ? " Only test addresses are available here." : ""}
       </PageHead>
       {error && (
         <div role="alert" className="banner bad">
@@ -114,45 +145,157 @@ export function CrmScreen({ wid }: { wid: string }) {
         !error && <Loading />
       ) : (
         <div className="stack">
-          <section className="card row between gp-mail-head">
-            <div>
+          {live && (!view.url || changing) && (
+            <form
+              className="card stack"
+              method="post"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void act({
+                  action: "connect",
+                  url: url.trim(),
+                  revision: view.revision,
+                });
+              }}
+            >
               <h2>
-                <Webhook aria-hidden />
-                {view.destination}{" "}
-                <span>{view.active ? "Sync on" : "Sync off"}</span>
+                <Webhook size={18} aria-hidden />
+                {view.url ? "Change the receiver" : "Connect your CRM"}
               </h2>
               <p>
-                {view.destination === "Built-in test inbox"
-                  ? "Local preview · No data leaves this computer."
-                  : "Custom test endpoint · Check the destination before syncing."}
+                {view.url
+                  ? "Updates stop until the new receiver accepts a test. Contacts that the current receiver already has stay there."
+                  : "Create an incoming webhook in your CRM, Make, Zapier or n8n and paste its address."}
               </p>
-            </div>
-            <div className="row">
-              <Button
-                disabled={busy}
-                variant="outline"
-                onClick={() =>
-                  void act({ action: "test", revision: view.revision })
-                }
-              >
-                <Send size={16} aria-hidden />
-                Send test
-              </Button>
-              <button
-                className="btn-link"
-                disabled={busy}
-                onClick={() =>
-                  void act({
-                    action: "configure",
-                    active: !view.active,
-                    revision: view.revision,
-                  })
-                }
-              >
-                {view.active ? "Pause sync" : "Enable sync"}
-              </button>
-            </div>
-          </section>
+              <label>
+                Webhook address
+                <input
+                  required
+                  type="url"
+                  maxLength={1024}
+                  placeholder="https://"
+                  value={url}
+                  onChange={(e) => type(e.target.value)}
+                />
+              </label>
+              <small>
+                A public HTTPS address without a port, a login or anything after
+                a question mark.
+              </small>
+              <div className="row">
+                <Button type="submit" disabled={busy}>
+                  Save receiver
+                </Button>
+                {changing && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => change(false)}
+                  >
+                    Cancel
+                  </Button>
+                )}
+              </div>
+            </form>
+          )}
+          {(!live || view.url) && (
+            <section className="card row between gp-mail-head">
+              <div>
+                <h2>
+                  <Webhook aria-hidden />
+                  {view.destination}{" "}
+                  <span>{view.active ? "Sync on" : "Sync off"}</span>
+                </h2>
+                <p>
+                  {live
+                    ? view.active
+                      ? "New stage changes go to this receiver."
+                      : view.tested
+                        ? "The receiver accepted a test. You can enable the sync."
+                        : "Send a test first. The sync starts after the receiver accepts it."
+                    : view.destination === "Built-in test inbox"
+                      ? "Local preview · No data leaves this computer."
+                      : "Custom test endpoint · Check the destination before syncing."}
+                </p>
+              </div>
+              <div className="row">
+                <Button
+                  disabled={busy}
+                  variant="outline"
+                  onClick={() =>
+                    void act({ action: "test", revision: view.revision })
+                  }
+                >
+                  <Send size={16} aria-hidden />
+                  Send test
+                </Button>
+                {(view.active || view.tested) && (
+                  <button
+                    className="btn-link"
+                    disabled={busy}
+                    onClick={() =>
+                      void act({
+                        action: "configure",
+                        active: !view.active,
+                        revision: view.revision,
+                      })
+                    }
+                  >
+                    {view.active ? "Pause sync" : "Enable sync"}
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
+          {live && view.url && !changing && (
+            <details className="card stack">
+              <summary>Receiver and signing key</summary>
+              <p>
+                <code className="code">{view.url}</code>
+              </p>
+              <p>
+                Every delivery has the headers x-gp-time and x-gp-signature. The
+                signature is HMAC-SHA256 of the time, a dot and the body, made
+                with this key. Check it so nobody else can send you contacts.
+              </p>
+              {key && (
+                <div className="stack tight">
+                  <p>Signing key. Store it like a password.</p>
+                  <code className="code">{key}</code>
+                </div>
+              )}
+              <div className="row">
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => (key ? reveal("") : void show(false))}
+                >
+                  {key ? "Hide key" : "Show key"}
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => {
+                    if (
+                      confirm(
+                        "Create a new key? Your receiver refuses updates until it has the new one.",
+                      )
+                    )
+                      void show(true);
+                  }}
+                >
+                  Replace key
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => change(true)}
+                >
+                  Change receiver
+                </Button>
+              </div>
+            </details>
+          )}
           <div className="cols main-aside">
             <div className="stack">
               <section className="card stack">
@@ -280,7 +423,8 @@ export function CrmScreen({ wid }: { wid: string }) {
                 <p>
                   <strong>Contact updates</strong>
                   <br />
-                  Contact ID, test email and CRM stage.
+                  Contact ID, {live ? "email address" : "test email"} and CRM
+                  stage.
                 </p>
                 <p>
                   <strong>Withdrawals</strong>
@@ -290,7 +434,8 @@ export function CrmScreen({ wid }: { wid: string }) {
                 </p>
                 <small>
                   Each event includes workspace, time and version. Failed
-                  connections get up to two automatic retries.
+                  connections get up to {live ? "four" : "two"} automatic
+                  retries.
                 </small>
               </section>
             </aside>

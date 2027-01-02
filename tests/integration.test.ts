@@ -101,7 +101,10 @@ it("documents every HTTP success with its actual status and media type", () => {
         )
           gaps.push(method + " " + path + " missing " + name);
 
-      const redirect = path.endsWith("/callback");
+      // The same address is a page in a browser and a button in a mail program.
+      const button = path === "/v1/email-choice/{workspace}/{id}/{token}";
+      const redirect =
+        path.endsWith("/callback") || (button && method === "get");
       const code = redirect
         ? "303"
         : path.endsWith("/scans")
@@ -116,6 +119,7 @@ it("documents every HTTP success with its actual status and media type", () => {
                 "/v1/quote/{key}",
                 "/v1/stop-emails",
                 "/v1/workspaces/{wid}/insights/demo",
+                "/v1/email-choice/{workspace}/{id}/{token}",
               ].includes(path)
             ? "201"
             : "200";
@@ -202,11 +206,15 @@ it("documents every request body, signed input and bodyless command", () => {
         continue;
       }
       const media = /\/(assets|logo|photo-posts)$/.test(url)
-        ? "multipart/form-data"
-        : "application/json";
+        ? ["multipart/form-data"]
+        : url.startsWith("/v1/email-choice/")
+          ? ["multipart/form-data", "application/x-www-form-urlencoded"]
+          : ["application/json"];
       expect(op.requestBody, url).toMatchObject({
         required: true,
-        content: { [media]: { schema: expect.any(Object) } },
+        content: Object.fromEntries(
+          media.map((type) => [type, { schema: expect.any(Object) }]),
+        ),
       });
     }
   }

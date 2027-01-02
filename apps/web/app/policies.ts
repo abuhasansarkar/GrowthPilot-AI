@@ -175,6 +175,10 @@ export function policies(s: Install): Policies {
       ],
       ...customers,
       [
+        "People who ask for follow-up emails",
+        "If a business offers follow-up emails on its form and a person ticks the box, we store the email address for that business. Nothing but a confirmation goes out before the person agrees in that email. An address that nobody confirms within a day is removed. Every email has a link to unsubscribe, and the business can remove an address at any time. If the business connects its own CRM, that system receives the address and the sales stage.",
+      ],
+      [
         "Who receives data",
         "Our hosting, file storage, email and backup providers process data for us. " +
           (s.checkout

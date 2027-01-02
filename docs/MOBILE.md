@@ -130,6 +130,10 @@ const done = await api.connect(["channels", wid, "threads"], (url, back) =>
 
 The network opens in the browser of the phone, never inside the app, and its password never touches the app. Facebook is `["facebook", wid]` and Search Console is `["google-search", wid]`.
 
+## Parts that a server may not offer
+
+`info()` can hold `features` with `followups`, `crm`, `reports`, `inbox` and `pilot`. Hide the pages that are false, because their routes answer 404. An older server sends no list and offers every part. See [decision 0047](adr/0055-live-follow-ups.md).
+
 ## Editing with a phone
 
 Use `api.brand(wid)` to read the latest facts. Pass the fact ID, current revision and action to `api.reviseFact(wid, id, revision, { action: "approve" })`. The client quotes the revision for If-Match. On HTTP 412 reload the fact and ask for review again.

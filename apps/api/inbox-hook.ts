@@ -15,7 +15,7 @@ import type { Request } from "express";
 import { z } from "zod";
 import { sample } from "../../packages/contracts/inbox";
 import { authentic } from "../../packages/providers/crm";
-import { enabled } from "../../packages/db/followups";
+import { features } from "../../packages/providers/features";
 import { asOwner } from "../../packages/db/delivery";
 import { writable } from "../../packages/db/billing";
 import { actInbox } from "../../packages/db/inbox";
@@ -34,7 +34,7 @@ export class InboxHook {
   ) {
     const key = process.env.INBOX_TEST_KEY;
     if (
-      !enabled() ||
+      !features().inbox ||
       process.env.INBOX_TEST_ENABLED !== "true" ||
       process.env.INBOX_TEST_WORKSPACE !== wid ||
       !key ||

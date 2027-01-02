@@ -314,6 +314,16 @@ By hand, with the demo data and the local test inbox:
 5. Under Automation, set the reminder and the second person. Under Client reports, add an address for the weekly email and press the stop link in the test inbox.
 6. Open Customer emails, save the sender, mark one person, send a test and then the letter. Press "Stop these emails" in the test inbox and expect that person under "Stopped your emails".
 
-## Screenshots stay out of Git
+## Records stay out of Git
 
-Since 2027-01-02 `.gitignore` leaves out every picture and recording under `docs`. Tests still write them there, and the reports next to them stay in Git, so picture links in the reports open only on the computer that made them. Pictures from before that date are in the Git history. Do not add new ones with `git add -f`. Switching to a branch from before that date and back removes the local copies of its pictures; get them back with `git restore --source=c91c939 --worktree -- 'docs/*.png' 'docs/*.webp'`.
+Since 2027-01-02 `.gitignore` leaves out `docs/evidence`, the finished reports and raw results in `docs/qa`, and every picture under `docs`. Checks still write their records there, so links to them open only on the computer that made them. Keep a backup of that computer, because new records have no copy on GitHub. Do not add them with `git add -f`.
+
+Older records are in the Git history. Switching to a branch from before that date and back removes the local copies. Get them back with `git restore --source=3983d84 --worktree -- docs/evidence docs/qa` and the pictures with `git restore --source=c91c939 --worktree -- 'docs/*.png' 'docs/*.webp'`. The first command also resets the guides in `docs/qa`.
+
+## Follow-ups, CRM and weekly reports without the demo
+
+- tests/live-automation.test.ts runs the whole way with a real database and a caught mailbox: form, confirmation, emails, the button of a mail program, removal, limits, attempts, and a receiver with its key.
+- tests/webhook.test.ts covers private addresses, redirects, slow receivers and the one lookup of a name.
+- tests/live.test.ts and tests/launch.test.ts cover the switches and what a server offers.
+
+First test with real email, after parts ক and ঙ২ of [the owner list](OWNER-CHECKLIST.md): set up the sequence with your own addresses, send your own form and confirm. Then open the source of the second email. `DKIM=PASS` has to be there, and the list `h=` of the signature has to name `list-unsubscribe` and `list-unsubscribe-post`. Press "Unsubscribe" in Gmail and expect "Unsubscribed" in the contact list.

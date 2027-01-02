@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { steps, stage, type FlowView } from "./followups";
+import { sender, steps, stage, type FlowView } from "./followups";
 import type { CrmView } from "./crm";
+import { features } from "./features";
 import { replies, channels, type Desk } from "./inbox";
 const id = z.uuid(),
   stamp = z.iso.datetime(),
@@ -13,6 +14,9 @@ export const preferenceReceipt = obj({
   status: z.enum(["confirmed", "unsubscribed"]),
 });
 export const followupView = obj({
+  live: z.boolean(),
+  sender: sender.nullable(),
+  next: id.nullable(),
   active: z.boolean(),
   revision: count,
   steps,
@@ -33,7 +37,13 @@ export const followupView = obj({
   ),
 }) satisfies z.ZodType<FlowView>;
 export const crmReceipt = obj({ accepted: id });
+export const crmKey = obj({
+  key: text.describe("Signs each delivery. Show it only to the owner."),
+});
 export const crmView = obj({
+  live: z.boolean(),
+  url: text.nullable(),
+  tested: z.boolean(),
   active: z.boolean(),
   revision: count,
   destination: text,
@@ -110,7 +120,7 @@ const preview = obj({
 }) satisfies z.ZodType<RulePreview>;
 export const automationResult = z.union([changed, check, preview]);
 export const automationView = obj({
-  followups: z.boolean().optional(),
+  features: features.optional(),
   name: text,
   timezone: text,
   reviewers: z.array(obj({ id, email: text, role: text })),

@@ -14,13 +14,31 @@ test-results/
 *.key
 .DS_Store
 
-!docs/qa/test-results/
-!docs/qa/test-results/*.json
-
 control/
 
-# Screenshots and recordings of test runs. They stay on this computer; the reports
-# next to them (.md, .csv, .json) are in Git.
+# Records of finished checks. They stay on this computer. The guides in docs/qa and
+# pilot-input.example.json, which a test reads, are in Git.
+docs/evidence/
+docs/qa/evidence/
+docs/qa/engine/
+docs/qa/screenshots/
+docs/qa/workspace/
+docs/qa/*-REPORT.md
+docs/qa/FEATURE-INVENTORY.md
+docs/qa/FIX-HISTORY.md
+docs/qa/GAP-PLAN.md
+docs/qa/INTEGRATION-STATUS.md
+docs/qa/LOCAL-AUDIT.md
+docs/qa/PRODUCTION-PLAN.md
+docs/qa/PRODUCTION-READINESS.md
+docs/qa/PROGRESS.md
+docs/qa/TEST-CASES.md
+docs/qa/TEST-PLAN.md
+docs/qa/TEST-RESULTS.md
+docs/qa/TRACEABILITY-MATRIX.md
+docs/qa/UI-UX-AUDIT.md
+
+# Screenshots and recordings
 docs/**/*.png
 docs/**/*.webp
 docs/**/*.jpg

@@ -87,6 +87,25 @@ it("signs in encrypted on every port and keeps one connection", async () => {
     disableFileAccess: true,
   });
   expect(post.send.mock.calls[1]![0].subject).toBe("News from Bcc: Harbor");
+  expect(post.send.mock.calls[1]![0]).not.toHaveProperty("from");
+  // In the name of a business, but always from the verified address.
+  const unsubscribe = "https://app.acme.invalid/v1/email-choice/a/b/c";
+  await mail.sendMail("ana@customer.dk", "Hi", "Hello", {
+    from: 'Harbor "Wash"\r\nBcc: eve@x.dk via GrowthPilot',
+    replyTo: "quotes@harbor.dk",
+    unsubscribe,
+  });
+  expect(post.send.mock.calls[2]![0]).toMatchObject({
+    from: {
+      name: 'Harbor "Wash" Bcc: eve@x.dk via GrowthPilot',
+      address: "accounts@acme.invalid",
+    },
+    replyTo: "quotes@harbor.dk",
+    headers: {
+      "List-Unsubscribe": "<" + unsubscribe + ">",
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    },
+  });
 });
 it("refuses a message without an address, a subject or a body before it connects", async () => {
   for (const wrong of [

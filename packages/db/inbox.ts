@@ -11,11 +11,11 @@ import {
   type InboxAction,
   type Desk,
 } from "../contracts/inbox";
-import { enabled } from "./followups";
+import { features } from "../providers/features";
 type Tx = Prisma.TransactionClient;
 type Seat = { id: string; user_id: string; role: string; workspace_id: string };
 function guard(seat: Seat) {
-  if (!enabled()) throw new NotFoundException();
+  if (!features().inbox) throw new NotFoundException();
   if (!["owner", "editor"].includes(seat.role)) throw new ForbiddenException();
 }
 const roster = async (tx: Tx, workspace_id: string) =>

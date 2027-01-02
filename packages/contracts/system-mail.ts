@@ -6,7 +6,8 @@ import { safe } from "./report-mail";
 // real one stands below it as text, so a password link can always be opened.
 const para = (html: string) =>
   `<p style="margin:0 0 14px;white-space:pre-line">${html}</p>`;
-export function systemEmail(text: string) {
+// A business that writes through us stands on top with its own name.
+export function systemEmail(text: string, name = "GrowthPilot") {
   const blocks = text.trim().split(/\n{2,}/);
   const html = blocks.map((block) => {
     const code = /^(.*\bcode is) (\d{6})$/.exec(block);
@@ -24,7 +25,7 @@ export function systemEmail(text: string) {
       ),
     );
   });
-  return `<!doctype html><html lang="en"><body style="margin:0;background:#f3f6f5;font-family:Arial,Helvetica,sans-serif;color:#17312e"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:100%;background:#ffffff;border-radius:12px"><tr><td style="padding:26px;font-size:16px;line-height:1.55"><p style="margin:0 0 20px;font-size:18px;font-weight:bold;color:#0b6b5f">GrowthPilot</p>${html.join("")}</td></tr></table></td></tr></table></body></html>`;
+  return `<!doctype html><html lang="en"><body style="margin:0;background:#f3f6f5;font-family:Arial,Helvetica,sans-serif;color:#17312e"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:100%;background:#ffffff;border-radius:12px"><tr><td style="padding:26px;font-size:16px;line-height:1.55"><p style="margin:0 0 20px;font-size:18px;font-weight:bold;color:#0b6b5f">${safe(name)}</p>${html.join("")}</td></tr></table></td></tr></table></body></html>`;
 }
 // Anybody can name a workspace, and an invitation goes to any address. A name
 // with a web address in it could send a stranger somewhere, so it stays out.

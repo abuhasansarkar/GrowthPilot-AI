@@ -97,6 +97,11 @@ export function advice(env: Env) {
     "is not true, so nothing is published",
   );
   note(
+    env.FOLLOWUP_LIVE !== "true",
+    "FOLLOWUP_LIVE",
+    "is not true, so nobody gets follow-up emails",
+  );
+  note(
     env.SIGNUP_MODE !== "open" && !env.SIGNUP_EMAILS,
     "SIGNUP_EMAILS",
     "is empty, so nobody can create the first account",
@@ -144,6 +149,14 @@ export function deploymentChecks(env: Env): Finding[] {
       requireFix(name, "must be a positive interval within range");
   }
   findings.push(...brokenConnections(env));
+  for (const name of ["FOLLOWUP_LIVE", "CRM_LIVE"])
+    if (env[name] && !["true", "false"].includes(env[name]))
+      requireFix(name, "must be true or false");
+  if (env.CRM_LIVE === "true" && env.FOLLOWUP_LIVE !== "true")
+    requireFix(
+      "CRM_LIVE",
+      "needs FOLLOWUP_LIVE, because its contacts come from there",
+    );
   if (
     env.BILLING_PROVIDER?.trim() &&
     !(env.BILLING_PROVIDER.trim() in partners)
