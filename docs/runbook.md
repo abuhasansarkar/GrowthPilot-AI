@@ -1,6 +1,6 @@
 # Release and support runbook
 
-On a production server follow [the deployment guide](deployment.md) for commands. The sections below describe the local rehearsal and the rules that apply everywhere. On a server the pause marker is `control/outbound.pause`, the monitor runs by itself every minute, and it reports by email or webhook. It also reports a late backup. It cannot report that the whole server is down, so an outside uptime check of `/api/ready` is needed.
+On a production server follow [the deployment guide](deployment.md) for commands. The sections below describe the local rehearsal and the rules that apply everywhere. On a server the pause marker is `control/outbound.pause`, the monitor runs by itself every minute, and it reports by email or webhook. It also reports a late backup, a disk with less than 15% free space and automatic work that is more than 15 minutes late. It cannot report that the whole server is down, so an outside uptime check of `/api/ready` is needed.
 
 ## First response
 

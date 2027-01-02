@@ -8,6 +8,7 @@ import { processScan } from "./scan";
 import { claim, processDelivery, unclaim } from "./delivery";
 import { claimTasks, processTask, type Task } from "./automation";
 import { runInsights } from "./insights";
+import { inLanes } from "./lanes";
 import { maintainHourly } from "./maintain";
 import { assertReady } from "../../packages/providers/environment";
 import { report } from "../../packages/providers/errors";
@@ -81,8 +82,9 @@ function poll(imports: boolean, run: (task: Task) => Promise<unknown>) {
     if (busy) return;
     busy = true;
     try {
-      for (const task of await claimTasks(undefined, imports))
-        await run(task).catch((e: unknown) => report(e, "task " + task.kind));
+      await inLanes(await claimTasks(undefined, imports), (task) =>
+        run(task).catch((e: unknown) => report(e, "task " + task.kind)),
+      );
     } catch {
       if (Date.now() - lastWarning > 10000) {
         console.warn("Automation unavailable");

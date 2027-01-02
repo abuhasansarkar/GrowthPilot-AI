@@ -15,6 +15,7 @@ import { AppModule } from "../apps/api/app";
 import { redis } from "../apps/api/limits";
 import { configure } from "../apps/api/setup";
 import { channels } from "../packages/contracts/planner";
+import { db, transaction } from "../packages/db";
 import { sign } from "../packages/providers/crm";
 import { sign as billingSign, trial } from "../packages/providers/billing";
 const localKey = vi.hoisted(() => {
@@ -1069,6 +1070,69 @@ it("keeps pasted text and refuses impossible values without a server error", asy
   // An old tab can still ask for a workspace that is gone.
   const gone = "/v1/workspaces/" + randomUUID() + "/journeys/mine";
   await call("get", gone, token).expect(404);
+});
+it("reads a business side by side, and lets a change wait for its turn", async () => {
+  const { token, id } = await phone(),
+    { body } = await createWorkspace(token).expect(201),
+    base = "/v1/workspaces/" + body.id;
+  // Another page of the same business is still being read.
+  let free = () => {};
+  const held = new Promise<void>((done) => (free = done));
+  let started = () => {};
+  const ready = new Promise<void>((done) => (started = done));
+  const other = transaction(
+    id,
+    body.id,
+    async () => {
+      started();
+      await held;
+    },
+    true,
+  );
+  await ready;
+  let saved = false;
+  const change = call("post", base + "/ideas", token)
+    .send({ action: "create", title: "Autumn offer", note: "", tags: [] })
+    .then((r) => ((saved = true), r.status));
+  try {
+    // With a lock for one reader only, this answer could not come before free().
+    const answer = await Promise.race([
+      call("get", base + "/ideas", token).then((r) => r.status),
+      new Promise((done) => setTimeout(() => done("still waiting"), 4000)),
+    ]);
+    expect(answer).toBe(200);
+    expect(saved).toBe(false);
+  } finally {
+    free();
+  }
+  await other;
+  expect(await change).toBe(201);
+}, 20000);
+it("opens Billing for the first time in several tabs at once", async () => {
+  const { token } = await phone(),
+    { body } = await createWorkspace(token).expect(201);
+  const answers = await Promise.all(
+    Array.from({ length: 8 }, () =>
+      call("get", "/v1/workspaces/" + body.id + "/billing", token),
+    ),
+  );
+  expect(answers.map((r) => r.status)).toEqual(Array(8).fill(200));
+});
+it("tells the monitor how late the automatic work is, and nothing else", async () => {
+  const { token } = await phone(),
+    { body } = await createWorkspace(token).expect(201);
+  await admin.query(
+    "INSERT INTO automation_queue(workspace_id,kind,subject,next_at) VALUES($1,'waiting','late',now()-interval '20 minutes')",
+    [body.id],
+  );
+  const [row] = await db.$queryRaw<
+    { late: number }[]
+  >`SELECT automation_lag() AS late`;
+  expect(row!.late).toBeGreaterThanOrEqual(1200);
+  await admin.query(
+    "DELETE FROM automation_queue WHERE workspace_id=$1 AND subject='late'",
+    [body.id],
+  );
 });
 it("matched the document with every answer above", () => {
   const rows = readFileSync(log, "utf8").trim().split("\n");

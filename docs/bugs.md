@@ -354,3 +354,14 @@ Found with 8,454 broken requests to the API, a press on every button and a walk 
 - Nobody reached the page of an email link when they had to sign in first. They landed on the workspace list. Covered in tests/return.spec.ts and tests/google.test.ts.
 - A sign-in that ended while somebody wrote a form led away from the page, and the text was lost. Covered in tests/return.spec.ts.
 - robots.txt, sitemap.xml, the manifest and favicon.ico answered 404, and a shared link of the preview pointed to localhost for its picture. The website in compose.production.yaml did not know its own address either. Covered in tests/offered.test.ts, which failed first.
+
+## Reliability round, 2027-01-02
+
+Found with a load of 40 people who open eight requests each, on five database connections as on a server with two processors.
+
+- 709 of 2,896 answers were server errors. Requests of one business waited for each other and held a database connection while they waited. The earlier load test only asked for the public demo, so it could not show this. Covered in tests/app-api.test.ts and infra/load.mjs.
+- Billing failed when it was opened for the first time in two tabs at once, because both added the same row. Covered in tests/app-api.test.ts, which failed first.
+- One business with a slow CRM or mail server held up the automatic work of every other business. Covered in tests/lanes.test.ts.
+- A full disk and automatic work that stands still gave no alert. Covered in tests/lanes.test.ts and tests/app-api.test.ts.
+- GitHub's check of commit 25f9c19 failed in tests/return.spec.ts. The test pressed "Sign in" more often than the limit allows and did not wait. The test now signs in like the others.
+- The same test then found a defect that the last round had fixed only in part. The page reads by itself every minute and when somebody comes back to the tab. When the sign-in had ended, that read led to the sign-in page, and a half written text was lost. A page where somebody has typed now stays and says so. Covered in tests/return.spec.ts.

@@ -320,7 +320,7 @@ The app uses the same routes as the website. [Guide for the app](MOBILE.md) · [
 | GET /v1/workspaces/:wid/reviews/:rid/image | `?width=320`, 640 or 1080 returns a smaller JPEG                                               |
 | POST /v1/connect                           | The app collects the result of a provider sign-in with the ticket from the link                |
 
-**Errors.** Every refusal has `statusCode`, `code`, `retryable` and `message`. Codes: sign_in_required, mfa_required, plan_ended, plan_needed, forbidden, not_found, conflict, in_progress, already_done, idempotency_mismatch, invalid_idempotency_key, invalid_fields with `field` and `fields`, invalid_request, too_large (more than 1 MB of JSON), rate_limited with Retry-After, unavailable and server_error with `trace`.
+**Errors.** Every refusal has `statusCode`, `code`, `retryable` and `message`. Codes: sign_in_required, mfa_required, plan_ended, plan_needed, forbidden, not_found, conflict, in_progress, already_done, idempotency_mismatch, invalid_idempotency_key, invalid_fields with `field` and `fields`, invalid_request, too_large (more than 1 MB of JSON), rate_limited with Retry-After, unavailable and server_error with `trace`. When every database connection is taken, a GET answers unavailable with Retry-After and `retryable: true`. A change answers `retryable: false`, because a part of it may be saved.
 
 **Brand updates.** PATCH /v1/workspaces/:wid/facts/:id requires the current revision in If-Match, including double quotes. A stale value returns 412 with `precondition_failed`. Reload the latest fact before offering the action again. An updated revision needs a new replay key.
 

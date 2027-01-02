@@ -380,3 +380,14 @@ The owner authorized the whole [plan](CUSTOMER-NEEDS-PLAN.md) on 2027-01-01.
 - Broken input gets a clear answer instead of a server error. Defects: [list](bugs.md#full-tester-round-2027-01-02).
 - `GET /v1/workspaces/:wid/leads/export` is new, and `GET /leads` takes `find`. No migration, no new package and no new setting.
 - [AUTOMATION-PLAN.md](AUTOMATION-PLAN.md) lists every outside service, where the owner gets it and in which order.
+
+## Reliability round, 2027-01-02
+
+- Pages of one business are read side by side instead of one after another. A server with two processors gets 20 database connections for the API and for the worker instead of five.
+- When every connection is taken, people read that the server is busy. A change that may not be saved says so.
+- The worker handles up to four businesses at once. A slow CRM or mail server of one business does not delay the others. Customer emails stay in one line because of the hourly limit.
+- An update removes the images of older versions. The running one and two before it stay for a rollback.
+- The monitor warns when less than 15% of the disk is free and when automatic work is more than 15 minutes late.
+- When the sign-in ends while somebody writes, the page stays and a notice leads to the sign-in in a new tab.
+- The load test also opens signed-in pages, and GitHub names a failed browser test next to the run.
+- Migration [0049_automation_lag](database.md#migration-0049_automation_lag). No new package and no new setting. Defects: [list](bugs.md#reliability-round-2027-01-02).

@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { errorSummary } from "../packages/providers/ops-metrics";
-import { statSync } from "node:fs";
+import { statfsSync, statSync } from "node:fs";
 import { Pool } from "pg";
 import { Redis } from "ioredis";
 import { alerts, notifyChanges } from "../packages/providers/release";
@@ -21,6 +21,15 @@ const age = (file: string) => {
   const found = statSync(file, { throwIfNoEntry: false });
   return found ? (Date.now() - found.mtimeMs) / 60000 : Infinity;
 };
+// The backups are on the same disk as the database.
+const free = (folder: string) => {
+  try {
+    const { bavail, blocks } = statfsSync(folder);
+    return blocks ? bavail / blocks : 1;
+  } catch {
+    return 1;
+  }
+};
 async function check() {
   const issues: string[] = [];
   const row = await pg
@@ -30,6 +39,11 @@ async function check() {
       issues.push("database_down");
       return { lag: 0, uncertain: 0 };
     });
+  const tasks = await pg
+    .query<{ late: number }>("SELECT automation_lag() AS late")
+    .then((r) => r.rows[0]!.late)
+    .catch(() => 0);
+  const space = free(env.BACKUP_DIR || ".");
   const minute = Math.floor(Date.now() / 60000);
   const recent = await Promise.all(
     Array.from({ length: 5 }, (_, i) =>
@@ -48,6 +62,8 @@ async function check() {
       sum("auth"),
       row.lag,
       row.uncertain,
+      tasks,
+      space,
     ),
   );
   const beat = await redis.get("foundation:heartbeat").catch(() => null);
@@ -72,6 +88,8 @@ async function check() {
       authFailures: sum("auth"),
       oldestDueSeconds: Math.max(0, row.lag),
       uncertain: row.uncertain,
+      oldestTaskSeconds: tasks,
+      diskFreePercent: Math.round(space * 100),
       issues,
     }),
   );

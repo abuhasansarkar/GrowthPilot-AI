@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - run: sh tests/deploy-check.sh
@@ -23,11 +23,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -51,7 +51,7 @@ jobs:
         run: |
           git archive --format=tar.gz -o candidate.tar.gz HEAD
           sha256sum candidate.tar.gz > candidate.sha256
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: github.event_name == 'workflow_dispatch'
         with:
           name: candidate-${{ github.sha }}
@@ -69,11 +69,11 @@ jobs:
       # Real answers are compared with the API document.
       CONTRACT_LOG: /tmp/answers.log
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -84,7 +84,7 @@ jobs:
       - run: pnpm build
       - run: pnpm exec playwright test --shard=${{ matrix.part }}/3
       - run: node infra/contract-report.mjs /tmp/answers.log
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: wordpress-staging-evidence-${{ github.sha }}-${{ matrix.part }}

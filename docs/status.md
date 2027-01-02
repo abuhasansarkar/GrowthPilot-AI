@@ -295,3 +295,16 @@ Local PASS on phase/ui-refresh, 2026-12-31. Solo and Agency can be sold by the m
 - No migration, so the migration replay, the backup restore and the load test were not repeated.
 - Port 3100 runs the new build with the same database.
 - **Live gate BLOCKED:** unchanged. Nothing was deployed. Owner acceptance is open.
+
+## Reliability round
+
+**Local PASS** on phase/ui-refresh, 2027-01-02. The owner asked what can still be improved, where the problems are and for their solution. [Changes](changelog.md#reliability-round-2027-01-02), [defects](bugs.md#reliability-round-2027-01-02), [locks and connections](database.md#locks-and-connections).
+
+- With 40 people who open eight requests each and the five database connections of a server with two processors, 709 of 2,896 answers were server errors. With the changes and 20 connections there was none, and 95% of the answers took less than 2 seconds. This was measured on the development computer. A rented server is slower, so the same test has to run there.
+- 462 unit, 278 integration and 100 browser tests passed, with format, lint, typecheck, the production build, the replay of all migrations and the deployment script. The long group of integration tests failed four times while other checks ran next to it, and passed alone. One of the four was a limit in a new test that was too strict, which is corrected.
+- Correction: the last two rounds name 287 and 289 integration tests. That is 14 too many, the number of tests in tests/live-automation.test.ts, which was counted twice. The commands ran the right tests.
+- All reading routes ran once in read-only transactions, by themselves and through the browser tests. Only Brand Hub, Billing and the downloads write something. Billing was not safe for two tabs and is fixed.
+- The backup restore was not repeated. The migration adds one function and no table.
+- GitHub's check of commit 25f9c19 is red because of one test. The correction is in this round.
+- **Open:** the product does not learn when an email to a customer could not be delivered or was reported as spam. This needs the webhook of the mail service and a public address. It should exist before customer emails go to many people.
+- **Live gate BLOCKED:** unchanged. Nothing was deployed. Owner acceptance is open.

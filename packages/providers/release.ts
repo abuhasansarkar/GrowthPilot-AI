@@ -21,12 +21,17 @@ export function alerts(
   auth: number,
   lag: number,
   uncertain: number,
+  // Seconds the oldest task is late, and the free part of the disk from 0 to 1.
+  tasks = 0,
+  free = 1,
 ) {
   return [
     ...(requests && errors / requests > 0.02 ? ["high_5xx"] : []),
     ...(auth >= 5 ? ["auth_failures"] : []),
     ...(lag > 120 ? ["queue_lag"] : []),
     ...(uncertain ? ["uncertain_delivery"] : []),
+    ...(tasks > 900 ? ["tasks_late"] : []),
+    ...(free < 0.15 ? ["disk_low"] : []),
   ];
 }
 const meaning: Record<string, string> = {
@@ -34,6 +39,10 @@ const meaning: Record<string, string> = {
   auth_failures: "Many failed sign-ins in the last five minutes.",
   queue_lag: "A scheduled post is more than two minutes late.",
   uncertain_delivery: "A delivery has an unknown result. Check the channel.",
+  tasks_late:
+    "Automatic work such as emails, rules or reports is more than 15 minutes late. Look at the worker log.",
+  disk_low:
+    "Less than 15% of the disk is free. A full disk stops the database. Remove old images or add space.",
   worker_missing: "The worker is not running. Nothing is sent or scanned.",
   api_unready: "The API is not ready.",
   database_down: "The database cannot be reached.",

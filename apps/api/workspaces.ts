@@ -70,17 +70,22 @@ export function scoped<T>(
   run: (tx: Tx) => Promise<T>,
 ) {
   if (id) parse(z.uuid(), id);
-  return transaction(actor.id, id, async (tx) => {
-    if (
-      actor.checkWrite &&
-      id &&
-      (await tx.memberships.count({
-        where: { workspace_id: id, user_id: actor.id },
-      }))
-    )
-      await writable(tx, id);
-    return run(tx);
-  });
+  return transaction(
+    actor.id,
+    id,
+    async (tx) => {
+      if (
+        actor.checkWrite &&
+        id &&
+        (await tx.memberships.count({
+          where: { workspace_id: id, user_id: actor.id },
+        }))
+      )
+        await writable(tx, id);
+      return run(tx);
+    },
+    actor.reading,
+  );
 }
 export const mfaNeeded = (message: string) =>
   new ForbiddenException({ code: "mfa_required", message });

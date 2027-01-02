@@ -412,6 +412,8 @@ export async function principal(req: Request) {
   return {
     ...session.user,
     checkWrite: req.method !== "GET" && !openAfterEnd(req.path),
+    // The return from a provider is a GET too, but it saves the new connection.
+    reading: req.method === "GET" && !req.path.endsWith("/callback"),
     sessionId: session.sessionId,
     expiresAt: session.expiresAt,
     google: session.google,

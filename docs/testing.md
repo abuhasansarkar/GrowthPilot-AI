@@ -120,7 +120,7 @@ If numbers look wrong, check that the website keeps the UTM parameters after red
 3. Pause the workspace and check the queue. Review delivery evidence before resuming. Never resend an uncertain delivery without checking the destination.
 4. Check [readiness](http://127.0.0.1:4000/ready) and run pnpm ops:check. Review [recovery instructions](runbook.md) and [evidence](evidence/P12/report.md).
 
-Stop preview workers before pnpm verify. The suite stops and restarts local Redis. Use pnpm release:load after build for 20 virtual clients with one second between completed reads. For a short check use node infra/load.mjs --quick. The separate database dispatcher fixture invokes the delivery handler twice per job. It excludes third-party latency.
+Stop preview workers before pnpm verify. The suite stops and restarts local Redis. Use pnpm release:load after build for 20 virtual clients with one second between completed reads. For a short check use node infra/load.mjs --quick. A second part opens the pages of one business for 40 signed-in people, or 10 in the short check, and accepts no answer other than 200. It needs Mailpit. The separate database dispatcher fixture invokes the delivery handler twice per job. It excludes third-party latency.
 
 ## P13 owner check
 

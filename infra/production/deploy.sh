@@ -41,6 +41,13 @@ for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
     docker tag "$IMAGE" growthpilot:latest
     docker tag "$BACKUP_IMAGE" growthpilot-backup:latest
     echo "Running: https://$domain, version $version"
+    # Each update leaves an image behind. This one and the two before it stay, for
+    # a rollback. The others would fill the disk.
+    if [ "${1:-}" != rollback ]; then
+      docker image ls growthpilot --format '{{.Tag}}' | grep -vxF -e latest -e "$version" | tail -n +3 | while read -r old; do
+        docker image rm "growthpilot:$old" "growthpilot-backup:$old" >/dev/null 2>&1 || true
+      done
+    fi
     exit 0
   fi
   sleep 5

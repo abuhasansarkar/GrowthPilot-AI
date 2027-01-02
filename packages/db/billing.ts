@@ -106,10 +106,13 @@ async function subscription(tx: Tx, workspace_id: string) {
     where: { workspace_id },
   });
   if (existing) return existing;
+  // Two tabs can open Billing at once. Only one of them adds the row.
   const state = await entitlement(tx, workspace_id);
-  return tx.subscriptions.create({
-    data: { workspace_id, entitlement: state, provider_state: { state } },
+  await tx.subscriptions.createMany({
+    data: [{ workspace_id, entitlement: state, provider_state: { state } }],
+    skipDuplicates: true,
   });
+  return tx.subscriptions.findUniqueOrThrow({ where: { workspace_id } });
 }
 type Row = { entitlement: unknown; provider_state: unknown };
 export const linked = (row: Row) =>

@@ -2,6 +2,7 @@ import {
   Catch,
   HttpException,
   NotFoundException,
+  ServiceUnavailableException,
   type ArgumentsHost,
   type ExceptionFilter,
 } from "@nestjs/common";
@@ -37,15 +38,37 @@ export function fail(e: unknown, req: Request, res: Response) {
     trace,
   });
 }
+// Every database connection was taken. A page can simply be read again. A change can
+// have several steps, so nobody is told to repeat it blindly.
+const busy = (e: unknown) => {
+  const { code, message } = (e ?? {}) as { code?: unknown; message?: unknown };
+  return (
+    code === "P2024" ||
+    (code === "P2028" && /unable to start a transaction/i.test(String(message)))
+  );
+};
 // Expected refusals keep their message. Anything else is logged with a code.
 @Catch()
 export class Errors implements ExceptionFilter {
   catch(error: unknown, host: ArgumentsHost) {
     // An old tab or an old link can still name a workspace that was deleted.
+    const full = busy(error);
     const e =
       error instanceof MissingOwner
         ? new NotFoundException("This workspace does not exist any more.")
-        : error;
+        : full
+          ? new ServiceUnavailableException(
+              host.switchToHttp().getRequest<Request>().method === "GET"
+                ? "GrowthPilot is very busy. Try again in a few seconds."
+                : {
+                    statusCode: 503,
+                    code: "unavailable",
+                    retryable: false,
+                    message:
+                      "GrowthPilot is very busy, so this may not be saved. Reload the page and check before you try again.",
+                  },
+            )
+          : error;
     const http = host.switchToHttp(),
       res = http.getResponse<Response>();
     const status =
@@ -56,7 +79,9 @@ export class Errors implements ExceptionFilter {
       return fail(e, http.getRequest<Request>(), res);
     if (e instanceof StorageError)
       report(e, http.getRequest<Request>().method + " picture");
+    if (full) report(error, "database connections");
     if (res.headersSent) return res.end();
+    if (full) res.setHeader("Retry-After", "5");
     if (status === 429 && !res.hasHeader("Retry-After"))
       res.setHeader("Retry-After", "60");
     const body =

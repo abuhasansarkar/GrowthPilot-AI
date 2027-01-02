@@ -1,4 +1,5 @@
 import { signInAt } from "../../../packages/contracts/access";
+import { endSession, hasTyped, provenSession } from "./session";
 export async function request<T = unknown>(
   path: string,
   data?: unknown,
@@ -12,6 +13,7 @@ export async function request<T = unknown>(
     method !== "GET"
   )
     throw Error("Offline. Reconnect before submitting your changes.");
+  const sent = performance.now();
   const response = await fetch(path, {
     method,
     cache: "no-store",
@@ -57,8 +59,15 @@ export async function request<T = unknown>(
       path.startsWith("/v1/") &&
       result?.message !== "Reauthentication failed"
     ) {
-      // Going away now would lose what somebody has just written.
-      if (method !== "GET" && location.pathname.startsWith("/workspace"))
+      // Going away now would lose what somebody has just written. The page also
+      // reads by itself, so this can happen while nobody presses anything.
+      const write =
+        method !== "GET" && location.pathname.startsWith("/workspace");
+      if (write || hasTyped()) endSession();
+      // Without a status the page takes it for an outage and keeps what it shows.
+      if (!write && hasTyped())
+        throw Error("You have been signed out. Your text is still here.");
+      if (write)
         throw Error(
           "You have been signed out, so this was not saved. Sign in again in a new tab, then come back and save it here.",
         );
@@ -73,6 +82,7 @@ export async function request<T = unknown>(
       { code: result?.code as string | undefined, status: response.status },
     );
   }
+  if (path.startsWith("/v1/")) provenSession(sent);
   return result;
 }
 // No answer, or a fault that passes. It says nothing about the access of a

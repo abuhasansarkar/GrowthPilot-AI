@@ -1,6 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { button, create, email, origin, register, root } from "./helpers";
+import {
+  button,
+  create,
+  email,
+  origin,
+  register,
+  root,
+  signIn,
+} from "./helpers";
 test("a link from an email opens after the sign-in, and a lost sign-in keeps the text", async ({
   page: p,
 }) => {
@@ -10,18 +18,13 @@ test("a link from an email opens after the sign-in, and a lost sign-in keeps the
   await register(p, address, password);
   const wid = await create(p, "Harbor Wash", "Tampa"),
     ideas = "/workspace/ideas/" + wid;
-  const signIn = async () => {
-    await p.getByLabel("Email address").fill(address);
-    await p.getByLabel("Password", { exact: true }).fill(password);
-    await button(p, "Sign in").click();
-  };
   await p.context().clearCookies();
   await p.goto(ideas);
   await expect(p).toHaveURL(origin + "/account?next=" + ideas);
   await expect(
     p.getByText("Sign in to open the page you asked for."),
   ).toBeVisible();
-  await signIn();
+  await signIn(p, address, password);
   await expect(p).toHaveURL(origin + ideas);
 
   // The session ends while somebody writes.
@@ -29,6 +32,11 @@ test("a link from an email opens after the sign-in, and a lost sign-in keeps the
   const title = p.getByLabel("Idea", { exact: true });
   await title.fill("Written for a long time");
   await p.context().clearCookies();
+  // The page reads by itself when somebody comes back to the tab.
+  await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  const notice = p.getByText("You have been signed out.", { exact: true });
+  await expect(notice).toBeVisible();
+  await expect(title).toHaveValue("Written for a long time");
   await p
     .locator("form")
     .getByRole("button", { name: /save|add/i })
@@ -38,9 +46,29 @@ test("a link from an email opens after the sign-in, and a lost sign-in keeps the
   );
   await expect(title).toHaveValue("Written for a long time");
 
+  // After the sign-in in another tab the text is saved here.
+  const other = await p.context().newPage();
+  await other.goto("/account");
+  await signIn(other, address, password);
+  await expect(other).toHaveURL(origin + "/workspace");
+  await other.close();
+  await p
+    .locator("form")
+    .getByRole("button", { name: /save|add/i })
+    .click();
+  await expect(p.getByText("Written for a long time")).toBeVisible();
+  await expect(notice).toHaveCount(0);
+
+  // Nobody has typed here, so the page leads to the sign-in at once.
+  await p.goto("/workspace/tasks/" + wid);
+  await expect(p.getByRole("heading", { level: 1 })).toBeVisible();
+  await p.context().clearCookies();
+  await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(p).toHaveURL(origin + "/account?next=/workspace/tasks/" + wid);
+
   // Another website cannot use the sign-in to send people away.
   await p.goto("/account?next=https://invalid.test/workspace");
-  await signIn();
+  await signIn(p, address, password);
   await expect(p).toHaveURL(origin + "/workspace");
 });
 test("the tab counts who waits, and the owner finds a request again", async ({

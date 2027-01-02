@@ -17,7 +17,9 @@ x-common: &common
   DEMO_ENABLED: "false"
   APP_URL: https://${DOMAIN:?Set DOMAIN}
   API_URL: http://api:4000
-  DATABASE_URL: postgresql://gp_runtime:${APP_PASSWORD:?Set APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-growthpilot}
+  # Prisma takes only five connections on two processors, too few for a busy minute.
+  # PostgreSQL allows 100 for all services together.
+  DATABASE_URL: postgresql://gp_runtime:${APP_PASSWORD:?Set APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-growthpilot}?connection_limit=20
   REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379
   # Either SMTP_URL or the separate names. The services refuse to start without.
   SMTP_URL: ${SMTP_URL:-}

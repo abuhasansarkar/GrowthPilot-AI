@@ -208,3 +208,17 @@ Take a dump, stop the app, then run pnpm migrate and pnpm generate. For rollback
 Allows real addresses in `followup_contacts`, where only `@example.test` was accepted. Adds `reply_to` and `address` to `followup_flows`, and `url`, `signing_key` and `connected_at` to `crm_links`. The new columns are empty for existing rows and follow the same row security. `signing_key` is sealed with `TOKEN_KEY`. The function `forget_signups()` replaces addresses that nobody confirmed within a day. The worker calls it every hour after `maintain()`, and only `gp_runtime` may run it.
 
 Take a dump, stop the app, then run pnpm migrate and pnpm generate. For rollback set FOLLOWUP_LIVE=false and CRM_LIVE=false first and keep the columns. Restore the old address check only when `followup_contacts` holds no real address.
+
+## Migration 0049_automation_lag
+
+Adds the function `automation_lag()`. It returns how many seconds the oldest task of `automation_queue` is late, and nothing about the task or its business. Only `gp_runtime` may run it. No table changes.
+
+Run pnpm migrate. An older build works with it. For rollback run `DROP FUNCTION automation_lag()` after the monitor of the older build has started.
+
+## Locks and connections
+
+Every request of one business takes the lock of that business. A change takes it alone. A request that only reads takes it together with other readers, so the pages of a team open side by side and still never show half a change. `principal()` in apps/api/identity.ts decides it from the method. The return from a provider is a GET that saves something, so it counts as a change.
+
+A GET route must not change data that another request could change at the same moment. An added line in the access history is fine.
+
+compose.production.yaml gives the API and the worker 20 connections each. Prisma alone would take five on a server with two processors.

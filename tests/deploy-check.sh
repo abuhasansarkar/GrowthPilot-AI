@@ -18,24 +18,33 @@ run_case() (
     case "$*" in
       "volume ls"*) if [ "$mode" = stopped ]; then echo old_volume; fi ;;
       *"ps -q postgres") if [ "$mode" != stopped ]; then echo active; fi ;;
+      "image ls"*) printf '%s\n' latest rehearsal v4 v3 v2 v1 ;;
       *"backup.sh once") if [ "$mode" = backup_failed ]; then return 1; fi ;;
     esac
     return 0
   }
   curl() { if [ "$mode" = redirect ]; then printf 302; else printf 200; fi; }
   sleep() { :; }
-  set -- rollback rehearsal
+  git() { echo rehearsal; }
+  if [ "$mode" != update ]; then set -- rollback rehearsal; else set --; fi
   . "$script"
 )
 # Preserve errexit in the isolated deployment subshell.
-for mode in stopped backup_failed redirect healthy; do
+for mode in stopped backup_failed redirect healthy update; do
   result=0
   set +e
   (set -e; run_case "$mode") >"$tmp/output" 2>&1
   result=$?
   set -e
-  if [ "$mode" = healthy ]; then
+  if [ "$mode" = update ]; then
     [ "$result" = 0 ]
+    # The running version and two older ones stay.
+    grep -q "image rm growthpilot:v2 " "$tmp/$mode"
+    grep -q "image rm growthpilot:v1 " "$tmp/$mode"
+    if grep -qE "image rm growthpilot:(v3|v4|latest|rehearsal) " "$tmp/$mode"; then exit 1; fi
+  elif [ "$mode" = healthy ]; then
+    [ "$result" = 0 ]
+    if grep -q "image rm" "$tmp/$mode"; then exit 1; fi
     grep -q "tag growthpilot:rehearsal growthpilot:latest" "$tmp/$mode"
   else
     [ "$result" != 0 ]

@@ -43,6 +43,7 @@ import type { Inbox } from "../../../../packages/contracts/agency";
 import type { Overview } from "../../../../packages/contracts/tools";
 import { when } from "../../../../packages/ui/lib/when";
 import { passing, request } from "../request";
+import { sessionOver, watchSession, watchTyping } from "../session";
 import { Bar } from "./bar";
 import { PlanBanner } from "./plan-banner";
 const path = "/v1/workspaces";
@@ -175,6 +176,26 @@ function ConnectionStatus() {
     <p role="status" className="banner bad mx-4 my-2">
       <strong>You’re offline.</strong> Keep this tab open. Check your changes
       before saving again once connected.
+    </p>
+  ) : null;
+}
+// The sign-in ended while somebody wrote. The page stays until the text is safe.
+function SignedOut() {
+  const [over, setOver] = useState(false);
+  useEffect(watchTyping, []);
+  useEffect(() => watchSession(() => setOver(sessionOver())), []);
+  return over ? (
+    <p role="status" className="banner bad mx-4 my-2">
+      <strong>You have been signed out.</strong> Your text is still here.{" "}
+      <a
+        href="/account"
+        target="_blank"
+        rel="noreferrer"
+        className="font-semibold underline"
+      >
+        Sign in again in a new tab
+      </a>
+      , then come back and save it.
     </p>
   ) : null;
 }
@@ -546,6 +567,7 @@ export function Shell({
             count={(overview?.waiting ?? 0) + (overview?.awaiting ?? 0)}
           />
           <ConnectionStatus />
+          <SignedOut />
           {/* The Billing page says the same in more detail. */}
           {loaded && overview && section !== "billing" && (
             <PlanBanner
